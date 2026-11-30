@@ -2,7 +2,6 @@
 import datetime as dt
 from io import BytesIO
 
-from django.db import transaction
 from django.db.models import Q
 from django.http import HttpResponse
 from django.utils import timezone
@@ -10,7 +9,6 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 from rest_framework import serializers
-from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.views import APIView
 
@@ -19,9 +17,9 @@ from apps.accounts.scope import scope_queryset
 from apps.branches.models import Branch
 from apps.common.responses import success_response
 from apps.employees.models import Employee
-from apps.shifts.models import ShiftAssignment
 
-from .models import Attendance, AttendanceAdjustment, AttendanceAdjustmentAudit
+from .attendance_adjustment_service import apply_attendance_adjustments, week_off_pairs as _week_off_pairs
+from .models import Attendance, AttendanceAdjustment
 
 MAX_GRID_DAYS = 31
 MAX_PAGE_SIZE = 100
@@ -87,31 +85,6 @@ def _scoped_employees(user, branch=None):
     if branch:
         query = query.filter(branch_id=branch)
     return query
-
-
-def _week_off_pairs(employee_ids, days):
-    days = list(days)
-    if not employee_ids or not days:
-        return set()
-    start, end = min(days), max(days)
-    assignments = {}
-    query = ShiftAssignment.objects.filter(employee_id__in=employee_ids, effective_from__lte=end).filter(
-        Q(effective_to__isnull=True) | Q(effective_to__gte=start)
-    ).prefetch_related("week_offs").order_by("employee_id", "-effective_from", "-pk")
-    for assignment in query:
-        assignments.setdefault(assignment.employee_id, []).append((
-            assignment.effective_from, assignment.effective_to,
-            {week_off.weekday for week_off in assignment.week_offs.all()},
-        ))
-    return {
-        (employee_id, day)
-        for employee_id in employee_ids
-        for day in days
-        if any(
-            effective_from <= day and (effective_to is None or effective_to >= day) and day.strftime("%A").upper() in week_offs
-            for effective_from, effective_to, week_offs in assignments.get(employee_id, [])
-        )
-    }
 
 
 def _payload_for_employees(employees, start, end):
@@ -196,64 +169,7 @@ class AttendanceAdjustmentBulkUpdateView(APIView):
         serializer = BulkUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         changes = serializer.validated_data["changes"]
-        employee_ids = {item["employee_id"] for item in changes}
-        employees = _scoped_employees(request.user).filter(pk__in=employee_ids)
-        employee_map = {employee.pk: employee for employee in employees}
-        missing = employee_ids - employee_map.keys()
-        if missing:
-            raise ValidationError({"employees": "One or more employees do not exist or are outside your branch access."})
-        pre_joining = [
-            {"employee_id": item["employee_id"], "attendance_date": item["attendance_date"].isoformat(), "message": "This employee had not joined yet."}
-            for item in changes
-            if employee_map[item["employee_id"]].joining_date and item["attendance_date"] < employee_map[item["employee_id"]].joining_date
-        ]
-        if pre_joining:
-            raise ValidationError({"changes": pre_joining})
-
-        with transaction.atomic():
-            # Employee row locks also serialize creation when no adjustment row exists yet.
-            locked_employees = list(_scoped_employees(request.user).select_for_update(of=("self",)).filter(pk__in=employee_ids).order_by("pk"))
-            if len(locked_employees) != len(employee_ids):
-                raise ValidationError({"employees": "One or more employees are no longer available in your branch access."})
-            # Lock existing override rows so concurrent editors cannot silently replace one another.
-            existing = {
-                (item.employee_id, item.attendance_date): item
-                for item in AttendanceAdjustment.objects.select_for_update().filter(
-                    employee_id__in=employee_ids,
-                    attendance_date__in={item["attendance_date"] for item in changes},
-                )
-            }
-            present_keys = set(Attendance.objects.filter(
-                employee_id__in=employee_ids,
-                attendance_date__in={item["attendance_date"] for item in changes},
-            ).values_list("employee_id", "attendance_date"))
-            week_off_keys = _week_off_pairs(employee_ids, {item["attendance_date"] for item in changes})
-            changed = 0
-            for item in changes:
-                key = (item["employee_id"], item["attendance_date"])
-                adjustment = existing.get(key)
-                old_code = adjustment.code if adjustment else (
-                    AttendanceAdjustment.Code.FULL_DAY if key in present_keys else AttendanceAdjustment.Code.WEEK_OFF if key in week_off_keys else AttendanceAdjustment.Code.ABSENT
-                )
-                if old_code == item["code"]:
-                    continue
-                if adjustment:
-                    adjustment.code = item["code"]
-                    adjustment.updated_by = request.user
-                    adjustment.reason = item.get("reason", "")
-                    adjustment.save(update_fields=("code", "updated_by", "reason", "updated_at"))
-                else:
-                    adjustment = AttendanceAdjustment.objects.create(
-                        employee=employee_map[item["employee_id"]], attendance_date=item["attendance_date"],
-                        code=item["code"], updated_by=request.user, reason=item.get("reason", ""),
-                    )
-                    existing[key] = adjustment
-                AttendanceAdjustmentAudit.objects.create(
-                    adjustment=adjustment, employee=employee_map[item["employee_id"]],
-                    attendance_date=item["attendance_date"], previous_code=old_code, new_code=item["code"],
-                    actor=request.user, reason=item.get("reason", ""),
-                )
-                changed += 1
+        changed = apply_attendance_adjustments(request.user, changes)
         return success_response({"saved": changed}, f"Saved {changed} attendance adjustment(s).")
 
 

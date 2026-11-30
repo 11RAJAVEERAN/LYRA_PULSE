@@ -4,6 +4,7 @@ import { colors, palette } from '../../../theme/colors'
 import { typography } from '../../../theme/typography'
 import { ReportTableStyles } from '../components/ReportTableStyles'
 import { downloadReport, reportsApi } from '../api/reportsApi'
+import { AttendanceLogDrawer } from '../../attendance/components/attendance-log/AttendanceLogDrawer'
 
 const REPORT_COLUMNS = {
   'daily-punch': [
@@ -86,6 +87,8 @@ export default function ReportDataPage({ report, title }) {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [exporting, setExporting] = useState('')
+  const [refreshKey, setRefreshKey] = useState(0)
+  const [logContext, setLogContext] = useState(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -121,7 +124,7 @@ export default function ReportDataPage({ report, title }) {
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [filters, page, pageSize, report, sort])
+  }, [filters, page, pageSize, report, sort, refreshKey])
 
   const columns = useMemo(() => {
     const base = REPORT_COLUMNS[report] ?? []
@@ -175,6 +178,28 @@ export default function ReportDataPage({ report, title }) {
     return showValue(value)
   }
 
+  const openAttendanceLog = (row, date) => {
+    const employeeId = row.employee_id ?? row.employee?.id
+    if (!employeeId || report === 'leave-taken') return
+    const selectedDate = date ?? row.date ?? filters.start_date
+    setLogContext({
+      employeeId, employeeCode: row.employee_code ?? row.employee?.employee_code,
+      employeeName: row.name ?? row.employee_name ?? row.employee?.name,
+      branchId: row.branch_id ?? row.branch?.id ?? (typeof row.branch === 'number' ? row.branch : undefined) ?? (filters.branch || undefined),
+      date: selectedDate, startDate: filters.start_date, endDate: filters.end_date,
+    })
+  }
+
+  const attendanceCell = (row, column) => {
+    const value = renderCell(row, column)
+    if (report === 'leave-taken') return value
+    const dayMatch = /^day-(\d+)$/.exec(column.key)
+    if (dayMatch) return <button type="button" className="rd-log-link" onClick={() => openAttendanceLog(row, dates[Number(dayMatch[1])])}>{value}</button>
+    if (report === 'shift-wise' && ['date', 'first_punch'].includes(column.key)) return <button type="button" className="rd-log-link" onClick={() => openAttendanceLog(row, row.date)}>{value}</button>
+    if (column.key === 'name') return <button type="button" className="rd-log-link" onClick={() => openAttendanceLog(row)}>{value}</button>
+    return value
+  }
+
   return (
     <div className="report-data-page">
       <ReportTableStyles />
@@ -196,6 +221,8 @@ export default function ReportDataPage({ report, title }) {
         .rd-table { width:max-content; min-width:100%; border-collapse:separate; border-spacing:0; font-size:13px; }
         .rd-table th { position:sticky; top:0; z-index:2; padding:12px 14px; white-space:nowrap; background:${colors.infoBackground}; color:${colors.primary}; border-bottom:1px solid ${colors.border}; text-align:left; }
         .rd-table td { padding:12px 14px; white-space:nowrap; background:${colors.surface}; border-bottom:1px solid ${colors.border}; }
+        .rd-log-link { padding:0; border:0; background:transparent; color:inherit; font:inherit; text-align:left; text-decoration:underline; text-underline-offset:2px; cursor:pointer; }
+        .rd-log-link:focus-visible { outline:2px solid ${colors.focusRing}; outline-offset:2px; border-radius:2px; }
         .rd-sort { display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; padding:0; border:0; background:transparent; color:inherit; font:inherit; font-weight:inherit; cursor:pointer; }
         .rd-message { margin:0 0 12px; padding:10px 14px; border-radius:8px; background:${colors.infoBackground}; color:${colors.textSecondary}; }
         .rd-error { color:#982020; background:#fff1f0; }
@@ -235,7 +262,7 @@ export default function ReportDataPage({ report, title }) {
           <table className="rd-table">
             <thead><tr>{columns.map((column) => <th key={column.key}>{column.sort ? <button className="rd-sort" type="button" onClick={() => toggleSort(column.sort)}>{column.label}{sort.field === column.sort ? sort.descending ? <SortDown size={15} /> : <ChevronUp size={15} /> : <ChevronsUpDown size={15} />}</button> : column.label}</th>)}</tr></thead>
             <tbody>
-              {loading ? <tr><td colSpan={columns.length} className="rd-empty">Loading report…</td></tr> : rows.length ? rows.map((row, rowIndex) => <tr key={`${row.employee_code ?? row.id ?? row.date}-${row.date ?? rowIndex}`}>{columns.map((column) => <td key={column.key}>{renderCell(row, column)}</td>)}</tr>) : <tr><td colSpan={columns.length} className="rd-empty">{report === 'leave-taken' ? 'No leave records found.' : 'No records found for this filter.'}</td></tr>}
+              {loading ? <tr><td colSpan={columns.length} className="rd-empty">Loading report…</td></tr> : rows.length ? rows.map((row, rowIndex) => <tr key={`${row.employee_code ?? row.id ?? row.date}-${row.date ?? rowIndex}`}>{columns.map((column) => <td key={column.key}>{attendanceCell(row, column)}</td>)}</tr>) : <tr><td colSpan={columns.length} className="rd-empty">{report === 'leave-taken' ? 'No leave records found.' : 'No records found for this filter.'}</td></tr>}
             </tbody>
           </table>
         </div>
@@ -249,6 +276,7 @@ export default function ReportDataPage({ report, title }) {
           </div>
         </footer>
       </section>
+      <AttendanceLogDrawer open={Boolean(logContext)} context={logContext} onClose={() => setLogContext(null)} onChanged={() => setRefreshKey((value) => value + 1)} />
     </div>
   )
 }

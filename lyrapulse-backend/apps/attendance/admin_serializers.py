@@ -10,7 +10,8 @@ from apps.designations.models import Designation
 
 from .admin_services import (
     MAX_RANGE_DAYS, ORDERING_CHOICES, STATUS_FILTER_VALUES, DEFAULT_EXPORT_ORDERING, DEFAULT_LIST_ORDERING,
-    AttendanceFilters, format_duration, total_working_seconds, working_seconds,
+    attendance_classification_label, attendance_first_last_punches,
+    AttendanceFilters, format_duration, total_break_seconds, total_working_seconds, working_seconds,
 )
 from .models import Attendance
 
@@ -103,6 +104,7 @@ class ListQuerySerializer(_BaseQuerySerializer):
 
 class ExportQuerySerializer(ListQuerySerializer):
     ordering = serializers.ChoiceField(choices=ORDERING_CHOICES, required=False, default=DEFAULT_EXPORT_ORDERING)
+    format = serializers.ChoiceField(choices=("csv", "xlsx", "pdf"), required=False, default="csv")
 
 
 class DetailQuerySerializer(serializers.Serializer):
@@ -187,13 +189,18 @@ class AdminAttendanceRowSerializer(_RowSerializer):
 
     def to_representation(self, row):
         attendance, seconds = row.attendance, total_working_seconds(row.sessions)
+        break_seconds = total_break_seconds(row.sessions)
+        first_punch, last_punch = attendance_first_last_punches(row.sessions)
         return {
             "employee": self._employee(row),
             "branch": _brief(row.employee.branch),
             "department": _brief(row.employee.department),
             "designation": _brief(row.employee.designation),
             "attendance_date": row.attendance_date,
+            "day": row.attendance_date.strftime("%A"),
             "status": row.status,
+            "classification": getattr(row, "classification", None),
+            "classification_display": attendance_classification_label(getattr(row, "classification", None)),
             "state": attendance.state.value if attendance else Attendance.State.NOT_CHECKED_IN.value,
             "has_check_in": attendance is not None,
             "has_check_out": attendance is not None and attendance.check_out_at is not None,
@@ -201,6 +208,10 @@ class AdminAttendanceRowSerializer(_RowSerializer):
             "check_out_at": _when(attendance.check_out_at) if attendance else None,
             "working_seconds": seconds,
             "working_hours_display": format_duration(seconds),
+            "first_punch_at": _when(first_punch),
+            "last_punch_at": _when(last_punch),
+            "total_break_seconds": break_seconds,
+            "break_hours_display": format_duration(break_seconds),
             "check_in_location_verified": attendance.check_in_location_verified if attendance else None,
             "check_out_location_verified": attendance.check_out_location_verified if attendance else None,
             "session_count": len(row.sessions),
@@ -238,7 +249,9 @@ class AdminAttendanceDetailSerializer(_RowSerializer):
         }
 
     def to_representation(self, row):
-        attendance, seconds = row.attendance, total_working_seconds(row.sessions or ([row.attendance] if row.attendance else []))
+        sessions = row.sessions or ([row.attendance] if row.attendance else [])
+        attendance, seconds = row.attendance, total_working_seconds(sessions)
+        break_seconds = total_break_seconds(sessions)
         employee = row.employee
         return {
             "employee": {
@@ -255,6 +268,8 @@ class AdminAttendanceDetailSerializer(_RowSerializer):
             "check_out": self._check_out(attendance),
             "working_seconds": seconds,
             "working_hours_display": format_duration(seconds),
+            "break_seconds": break_seconds,
+            "break_hours_display": format_duration(break_seconds),
             "sessions": [{
                 "id": item.pk, "source": item.source,
                 "check_in": self._check_in(item), "check_out": self._check_out(item),

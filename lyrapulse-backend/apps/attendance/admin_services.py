@@ -25,12 +25,13 @@ import datetime as dt
 from dataclasses import dataclass, field
 from typing import List, Optional
 
-from django.db.models import Count, Exists, F, OuterRef, Q, Subquery
+from django.db.models import Case, Count, Exists, F, IntegerField, OuterRef, Q, Subquery, Value, When
 
 from apps.accounts.scope import scope_queryset
 from apps.employees.models import Employee
 
-from .models import Attendance
+from .models import Attendance, AttendanceAdjustment
+from apps.shifts.models import ShiftAssignment
 
 STATUS_PRESENT = "PRESENT"
 STATUS_ABSENT = "ABSENT"
@@ -42,6 +43,8 @@ EXPORT_CHUNK_SIZE = 500
 ORDERING_CHOICES = (
     "attendance_date", "-attendance_date",
     "employee_name", "-employee_name",
+    "designation", "-designation",
+    "classification", "-classification",
     "check_in", "-check_in",
     "check_out", "-check_out",
 )
@@ -144,6 +147,12 @@ def _order_by(ordering):
     name = [F(field).asc() for field in name_fields]
     if key == "employee_name":
         return [F(field).desc() if descending else F(field).asc() for field in name_fields]
+    if key == "designation":
+        primary = F("designation__name").desc(nulls_last=True) if descending else F("designation__name").asc(nulls_last=True)
+        return [primary, *name]
+    if key == "classification":
+        primary = F("classification_order").desc() if descending else F("classification_order").asc()
+        return [primary, *name]
     if key in ("check_in", "check_out"):
         column = "att_check_in" if key == "check_in" else "att_check_out"
         primary = F(column).desc(nulls_last=True) if descending else F(column).asc(nulls_last=True)
@@ -162,6 +171,24 @@ def day_queryset(user, day, filters):
         att_check_in=Subquery(on_day.values("check_in_at")[:1]),
         att_check_out=Subquery(on_day.values("check_out_at")[:1]),
     ).filter(_eligible_on(day) | Q(has_attendance=True))
+    if filters.ordering.lstrip("-") == "classification":
+        adjustment = AttendanceAdjustment.objects.filter(employee_id=OuterRef("pk"), attendance_date=day)
+        weekly_off = ShiftAssignment.objects.filter(
+            employee_id=OuterRef("pk"), effective_from__lte=day,
+            week_offs__weekday=day.strftime("%A").upper(),
+        ).filter(Q(effective_to__isnull=True) | Q(effective_to__gte=day))
+        queryset = queryset.annotate(
+            adjustment_code=Subquery(adjustment.values("code")[:1]),
+            is_weekly_off=Exists(weekly_off),
+        ).annotate(classification_order=Case(
+            When(adjustment_code="A", then=Value(0)),
+            When(adjustment_code="FD", then=Value(1)),
+            When(adjustment_code="HD", then=Value(2)),
+            When(adjustment_code="WO", then=Value(3)),
+            When(has_attendance=True, then=Value(1)),
+            When(is_weekly_off=True, then=Value(3)),
+            default=Value(0), output_field=IntegerField(),
+        ))
     if filters.status == "present":
         queryset = queryset.filter(has_attendance=True)
     elif filters.status == "absent":
@@ -223,6 +250,50 @@ def iter_rows(user, days, filters, chunk_size=EXPORT_CHUNK_SIZE):
         total = day_queryset(user, day, filters).order_by().count()
         for start in range(0, total, chunk_size):
             yield from _rows_for_day(user, day, filters, start, start + chunk_size)
+
+
+def attendance_master_classifications(rows):
+    """Attach shift-aware payroll classifications to report rows."""
+    from .attendance_adjustment_service import apply_attendance_classifications
+    from .bulk_adjustment_api import _week_off_pairs
+    from .models import AttendanceAdjustment
+
+    rows = list(rows)
+    if not rows:
+        return rows
+    employee_ids = {row.employee.pk for row in rows}
+    dates = {row.attendance_date for row in rows}
+    adjustments = AttendanceAdjustment.objects.filter(
+        employee_id__in=employee_ids, attendance_date__in=dates
+    ).values_list("employee_id", "attendance_date", "code")
+    adjusted = {(employee_id, day): code for employee_id, day, code in adjustments}
+    week_offs = _week_off_pairs(employee_ids, dates)
+    return apply_attendance_classifications(rows, adjusted, week_offs)
+
+
+def attendance_classification_label(code):
+    return {"FD": "FD", "A": "Absent", "HD": "HD", "WO": "WO"}.get(code, code)
+
+
+def attendance_first_last_punches(sessions):
+    """Return effective attendance-field punches; raw AttendanceEvent records remain audit evidence."""
+    sessions = list(sessions)
+    punches = [session.check_in_at for session in sessions if session.check_in_at]
+    punches.extend(
+        session.check_out_at for session in sessions
+        if session.check_out_at and session.check_in_at and session.check_out_at >= session.check_in_at
+    )
+    return min(punches) if punches else None, max(punches) if len(punches) > 1 else None
+
+
+def total_break_seconds(sessions):
+    """Breaks are only the measured gap between a completed session and the next session that day."""
+    ordered = sorted(sessions, key=lambda session: (session.check_in_at, session.pk or 0))
+    total = 0
+    for previous, following in zip(ordered, ordered[1:]):
+        if previous.check_out_at and following.check_in_at >= previous.check_out_at:
+            total += int((following.check_in_at - previous.check_out_at).total_seconds())
+    return total if len(ordered) > 1 else None
 
 
 # ----------------------------------------------------------------------------------------------------------------

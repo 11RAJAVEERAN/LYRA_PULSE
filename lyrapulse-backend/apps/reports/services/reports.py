@@ -124,38 +124,19 @@ def _attendance_map(employee_ids, filters):
 
 
 def _first_last_punches(sessions):
-    """Return first check-in and last valid check-out from sessions and punch events."""
-    check_ins, check_outs = [], []
-    for session in sessions:
-        check_ins.append(session.check_in_at)
-        if session.check_out_at and session.check_out_at >= session.check_in_at:
-            check_outs.append(session.check_out_at)
-        for action in session.actions.all():
-            if action.action == "CHECK_IN":
-                check_ins.append(action.occurred_at)
-            elif action.action == "CHECK_OUT" and action.occurred_at >= session.check_in_at:
-                check_outs.append(action.occurred_at)
-    return (min(check_ins) if check_ins else None,
-            max(check_outs or check_ins) if (check_outs or check_ins) else None)
+    return attendance_services.attendance_first_last_punches(sessions)
 
 
 def _total_working_seconds(sessions):
-    """Sum completed, valid work sessions; keep incomplete-only days unset."""
-    values = []
-    for session in sessions:
-        if session.check_out_at is None:
-            values.append(None)
-            continue
-        seconds = int((session.check_out_at - session.check_in_at).total_seconds())
-        values.append(seconds if seconds >= 0 else None)
-    return None if not any(value is not None for value in values) else sum(value or 0 for value in values)
+    return attendance_services.total_working_seconds(sessions)
 
 
 def _format_duration(seconds):
-    if seconds is None:
-        return None
-    hours, remainder = divmod(seconds, 3600)
-    return f"{hours}h {remainder // 60}m"
+    return attendance_services.format_duration(seconds)
+
+
+def _break_seconds(sessions):
+    return attendance_services.total_break_seconds(sessions)
 
 
 def _punch_times(sessions):
@@ -188,18 +169,20 @@ def _master_row(row):
         "working_seconds": seconds, "working_hours_display": _format_duration(seconds),
         "first_punch_at": timezone.localtime(first).isoformat() if first else None,
         "last_punch_at": timezone.localtime(last).isoformat() if last else None,
-        "total_break_seconds": None, "break_hours_display": None,
+        "total_break_seconds": _break_seconds(row.sessions),
+        "break_hours_display": _format_duration(_break_seconds(row.sessions)),
     }
 
 
 def _attach_master_classifications(rows):
-    """Attach payroll classifications using the attendance app's persisted sources.
+    """Attach shift-aware payroll classifications using attendance sources.
 
     Keep this adapter inside Reports so it also works with attendance service versions
     that do not expose the newer `attendance_master_classifications` helper.
     """
     if not rows:
         return
+    from apps.attendance.attendance_adjustment_service import apply_attendance_classifications
     employee_ids = {row.employee.pk for row in rows}
     dates = {row.attendance_date for row in rows}
     adjustments = AttendanceAdjustment.objects.filter(
@@ -207,11 +190,7 @@ def _attach_master_classifications(rows):
     ).values_list("employee_id", "attendance_date", "code")
     adjusted = {(employee_id, day): code for employee_id, day, code in adjustments}
     week_offs = _week_off_pairs(employee_ids, dates)
-    for row in rows:
-        key = (row.employee.pk, row.attendance_date)
-        row.classification = adjusted.get(key) or (
-            "FD" if row.attendance is not None else "WO" if key in week_offs else "A"
-        )
+    apply_attendance_classifications(rows, adjusted, week_offs)
 
 
 def _report_rows(report, user, filters, paginate=True):
@@ -254,8 +233,10 @@ def _report_rows(report, user, filters, paginate=True):
         for employee in employees:
             daily_values = []
             total_seconds = 0
+            total_break_seconds = 0
             for day in dates:
                 sessions = attendance.get((employee.pk, day), [])
+                total_break_seconds += attendance_services.total_break_seconds(sessions) or 0
                 if report == "daily-punch":
                     daily_values.append(_punch_times(sessions)[0])
                 else:
@@ -265,7 +246,7 @@ def _report_rows(report, user, filters, paginate=True):
             output.append({**payloads[employee.pk], "values": daily_values,
                            "total_working_seconds": total_seconds if report == "working-hours" else None,
                            "total_working_display": _format_duration(total_seconds) if report == "working-hours" else None,
-                           "total_break_display": None})
+                           "total_break_display": _format_duration(total_break_seconds) if report == "working-hours" and total_break_seconds else None})
         return {"results": output, **meta, "dates": dates, "source_available": True}
 
     if report == "shift-wise":

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  AlertTriangle,
   CalendarDays,
   ChevronDown,
   ChevronUp,
@@ -12,6 +13,7 @@ import { colors, palette } from "../../../theme/colors";
 import { typography } from "../../../theme/typography";
 import { ReportTableStyles } from "../components/ReportTableStyles";
 import { downloadReport, reportsApi } from "../api/reportsApi";
+import { AttendanceLogDrawer } from "../../attendance/components/attendance-log/AttendanceLogDrawer";
 
 export default function AttendanceMasterPage() {
   const today = new Date();
@@ -34,6 +36,8 @@ export default function AttendanceMasterPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [exporting, setExporting] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [logContext, setLogContext] = useState(null);
   const [sort, setSort] = useState({ key: "date", direction: "desc", ordering: "-attendance_date" });
 
   useEffect(() => {
@@ -74,7 +78,7 @@ export default function AttendanceMasterPage() {
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [filters, page, pageSize, sort.ordering]);
+  }, [filters, page, pageSize, sort.ordering, refreshKey]);
 
   const handleSearch = () => {
     const rangeDays = startDate && endDate ? (Date.parse(`${endDate}T00:00:00`) - Date.parse(`${startDate}T00:00:00`)) / 86400000 + 1 : 0;
@@ -98,6 +102,9 @@ export default function AttendanceMasterPage() {
   const formatPunch = (value) => value ? new Date(value).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "-";
   const displayRows = rows.map((item) => ({
     id: item.employee?.employee_code ?? item.employee?.id,
+    employeeId: item.employee?.id,
+    employeeCode: item.employee?.employee_code,
+    branchId: item.branch?.id,
     employee: item.employee?.name ?? "-",
     role: item.designation?.name ?? "-",
     department: item.department?.name ?? "-",
@@ -105,10 +112,16 @@ export default function AttendanceMasterPage() {
     day: item.day ?? "-",
     firstPunch: formatPunch(item.first_punch_at),
     lastPunch: formatPunch(item.last_punch_at),
+    hasPunch: Boolean(item.first_punch_at || item.last_punch_at),
     workingHours: item.working_hours_display ?? "-",
     breakHours: item.break_hours_display ?? "-",
     status: item.classification_display ?? item.classification ?? "-",
   }));
+
+  const openAttendanceLog = (row) => setLogContext({
+    employeeId: row.employeeId, employeeCode: row.employeeCode, employeeName: row.employee,
+    branchId: row.branchId, date: row.date, startDate: filters.startDate, endDate: filters.endDate,
+  });
 
   const exportReport = async (format) => {
     setExporting(format);
@@ -832,19 +845,23 @@ export default function AttendanceMasterPage() {
                     <td>{row.date.split("-").reverse().join("-")}</td>
 
                     <td>{row.day}</td>
-                    <td>{row.firstPunch}</td>
-                    <td>{row.lastPunch}</td>
+                    <td><button type="button" className="am-log-link" onClick={() => openAttendanceLog(row)}>{row.firstPunch}</button></td>
+                    <td><button type="button" className="am-log-link" onClick={() => openAttendanceLog(row)}>{row.lastPunch}</button></td>
                     <td>{row.workingHours}</td>
                     <td>{row.breakHours}</td>
 
                     <td>
-                      <span className="am-status">
+                      <button type="button" className="am-status am-log-link" onClick={() => openAttendanceLog(row)}>
                         {row.status}
+
+                        {row.status === "Absent" && row.hasPunch && (
+                          <AlertTriangle size={15} fill="#fbbf24" color="#b45309" aria-label="Incomplete shift" />
+                        )}
 
                         {row.firstPunch === "-" && (
                           <span className="am-status-dot" />
                         )}
-                      </span>
+                      </button>
                     </td>
                   </tr>
                 ))
@@ -875,6 +892,8 @@ export default function AttendanceMasterPage() {
           </div>
         </div>
       </section>
+      <AttendanceLogDrawer open={Boolean(logContext)} context={logContext} onClose={() => setLogContext(null)} onChanged={() => setRefreshKey((value) => value + 1)} />
+      <style>{`.am-log-link{padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;text-decoration:underline;text-underline-offset:2px;cursor:pointer}.am-log-link:focus-visible{outline:2px solid ${colors.focusRing};outline-offset:2px;border-radius:2px}`}</style>
     </div>
   );
 }

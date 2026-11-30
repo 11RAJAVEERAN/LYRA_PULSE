@@ -181,3 +181,27 @@ class AttendanceAdjustmentAudit(models.Model):
     class Meta:
         ordering = ["-changed_at", "-id"]
         indexes = [models.Index(fields=("employee", "attendance_date"), name="att_adjust_audit_emp_day_idx")]
+
+
+class AttendancePunchAudit(models.Model):
+    """Append-only audit for administrator edits/additions to effective attendance punches."""
+
+    class Operation(models.TextChoices):
+        ADD = "ADD", "Add punch"
+        UPDATE = "UPDATE", "Update punch"
+
+    attendance = models.ForeignKey(Attendance, on_delete=models.PROTECT, related_name="punch_audits")
+    employee = models.ForeignKey(Employee, on_delete=models.PROTECT, related_name="attendance_punch_audits")
+    branch = models.ForeignKey(Branch, on_delete=models.PROTECT, related_name="attendance_punch_audits")
+    attendance_date = models.DateField()
+    punch_action = models.CharField(max_length=12, choices=AttendanceEvent.Action.choices)
+    operation = models.CharField(max_length=8, choices=Operation.choices)
+    previous_at = models.DateTimeField(null=True, blank=True)
+    new_at = models.DateTimeField()
+    actor = models.ForeignKey("accounts.User", on_delete=models.PROTECT, related_name="attendance_punch_audits")
+    reason = models.CharField(max_length=500, blank=True)
+    changed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-changed_at", "-id"]
+        indexes = [models.Index(fields=("employee", "attendance_date"), name="att_punch_audit_emp_day_idx")]

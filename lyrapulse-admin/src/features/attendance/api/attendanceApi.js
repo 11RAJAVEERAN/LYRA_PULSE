@@ -33,6 +33,13 @@ export const attendanceApi = {
   summary: async (params, signal) => unwrap(await apiClient.get('/attendance/admin/summary/', { params, signal })),
   detail: async (employeeId, date, signal) =>
     unwrap(await apiClient.get(`/attendance/admin/${employeeId}/`, { params: { date }, signal })),
+  attendanceLog: async ({ employeeId, branchId, startDate, endDate, selectedDate }, signal) =>
+    unwrap(await apiClient.get('/attendance/admin/log/', {
+      params: { employee_id: employeeId, branch_id: branchId, start_date: startDate, end_date: endDate, selected_date: selectedDate }, signal, skipBranchContext: true,
+    })),
+  addAttendancePunch: async (payload) => unwrap(await apiClient.post('/attendance/admin/log/punches/', payload)),
+  updateAttendancePunch: async (attendanceId, payload) => unwrap(await apiClient.patch(`/attendance/admin/log/punches/${attendanceId}/`, payload)),
+  applyAttendanceAdjustment: async (changes) => unwrap(await apiClient.post('/attendance/admin/bulk-adjustments/save/', { changes })),
   photo: async (url, signal) => {
     const response = await apiClient.get(url, { responseType: 'blob', signal })
     return URL.createObjectURL(response.data)

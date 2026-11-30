@@ -1,0 +1,141 @@
+from django.utils import timezone
+
+from apps.attendance.models import Attendance, AttendanceEvent, AttendancePunchAudit
+from apps.shifts.models import Shift, ShiftAssignment
+
+from .test_admin_api import AdminAttendanceTestCase, at
+
+
+LOG = "/api/v1/attendance/admin/log/"
+PUNCHES = f"{LOG}punches/"
+
+
+class AttendanceLogApiTests(AdminAttendanceTestCase):
+    def test_log_returns_scoped_history_sessions_classification_and_insights(self):
+        query = {
+            "employee_id": self.arun.pk,
+            "branch_id": self.branch_a.pk,
+            "start_date": self.today.isoformat(),
+            "end_date": self.today.isoformat(),
+            "selected_date": self.today.isoformat(),
+        }
+        response = self.api(self.admin_a).get(LOG, query)
+        self.assertEqual(response.status_code, 200, response.content)
+        data = response.json()["data"]
+        self.assertEqual(data["employee"]["id"], self.arun.pk)
+        self.assertTrue(data["can_edit"])
+        day = data["dates"][0]
+        self.assertEqual(day["classification"], "FD")
+        self.assertEqual(day["working_seconds"], 8 * 3600 + 56 * 60)
+        self.assertIsNone(day["break_seconds"])
+        self.assertEqual(day["sessions"][0]["id"], self.arun_att.pk)
+
+    def test_out_of_scope_employee_is_not_disclosed(self):
+        response = self.api(self.admin_a).get(LOG, {
+            "employee_id": self.meena.pk,
+            "branch_id": self.branch_b.pk,
+            "start_date": self.today.isoformat(),
+            "end_date": self.today.isoformat(),
+            "selected_date": self.today.isoformat(),
+        })
+        self.assertEqual(response.status_code, 404, response.content)
+
+    def test_break_time_uses_the_real_gap_between_completed_sessions(self):
+        second = Attendance.objects.create(
+            employee=self.arun, branch=self.branch_a, attendance_date=self.today,
+            check_in_at=at(self.today, 18, 30), check_out_at=at(self.today, 20, 0), source="MANUAL",
+            created_by=self.admin_a,
+        )
+        response = self.api(self.admin_a).get(LOG, {
+            "employee_id": self.arun.pk, "branch_id": self.branch_a.pk,
+            "start_date": self.today.isoformat(), "end_date": self.today.isoformat(),
+            "selected_date": self.today.isoformat(),
+        })
+        self.assertEqual(response.status_code, 200, response.content)
+        day = response.json()["data"]["dates"][0]
+        self.assertEqual(day["break_seconds"], 22 * 60)
+        self.assertEqual(day["break_hours_display"], "00h 22m")
+        self.assertEqual(len(day["sessions"]), 2)
+
+    def test_edit_punch_updates_effective_data_and_preserves_original_event_audit(self):
+        original_event_count = AttendanceEvent.objects.filter(attendance=self.arun_att).count()
+        response = self.api(self.admin_a).patch(f"{PUNCHES}{self.arun_att.pk}/", {
+            "employee_id": self.arun.pk,
+            "branch_id": self.branch_a.pk,
+            "attendance_date": self.today.isoformat(),
+            "action": "CHECK_IN",
+            "time": "09:00",
+            "reason": "Approved correction",
+        }, format="json")
+        self.assertEqual(response.status_code, 200, response.content)
+        self.arun_att.refresh_from_db()
+        self.assertEqual(self.arun_att.check_in_at, at(self.today, 9, 0))
+        self.assertEqual(AttendanceEvent.objects.filter(attendance=self.arun_att).count(), original_event_count)
+        audit = AttendancePunchAudit.objects.get(attendance=self.arun_att)
+        self.assertEqual(audit.previous_at, at(self.today, 9, 12))
+        self.assertEqual(audit.new_at, at(self.today, 9, 0))
+        self.assertEqual(audit.actor, self.admin_a)
+        report = self.api(self.admin_a).get("/api/v1/reports/daily-punch/", {
+            "start_date": self.today.isoformat(), "end_date": self.today.isoformat(),
+        })
+        arun = next(row for row in report.json()["data"]["results"] if row["employee_code"] == "EMP001")
+        self.assertEqual(arun["values"], ["09:00 AM"])
+        master = self.api(self.admin_a).get("/api/v1/reports/attendance-master/", {
+            "start_date": self.today.isoformat(), "end_date": self.today.isoformat(),
+        })
+        master_arun = next(row for row in master.json()["data"]["results"] if row["employee"]["employee_code"] == "EMP001")
+        self.assertTrue(master_arun["first_punch_at"].endswith("T09:00:00+05:30"))
+        working = self.api(self.admin_a).get("/api/v1/reports/working-hours/", {
+            "start_date": self.today.isoformat(), "end_date": self.today.isoformat(),
+        })
+        working_arun = next(row for row in working.json()["data"]["results"] if row["employee_code"] == "EMP001")
+        self.assertEqual(working_arun["values"], ["9h 8m"])
+        branch = self.api(self.admin_a).get("/api/v1/reports/branch-wise-punch/", {
+            "start_date": self.today.isoformat(), "end_date": self.today.isoformat(),
+        })
+        branch_arun = next(row for row in branch.json()["data"]["results"] if row["employee_code"] == "EMP001")
+        self.assertEqual(branch_arun["values"], ["9h 8m"])
+        muster = self.api(self.admin_a).get("/api/v1/reports/muster/", {
+            "start_date": self.today.isoformat(), "end_date": self.today.isoformat(),
+        })
+        muster_arun = next(row for row in muster.json()["data"]["results"] if row["employee_code"] == "EMP001")
+        self.assertEqual(muster_arun["values"], ["FD"])
+        shift = Shift.objects.create(branch=self.branch_a, name="Test shift")
+        ShiftAssignment.objects.create(employee=self.arun, shift=shift, effective_from=self.today)
+        shift_report = self.api(self.admin_a).get("/api/v1/reports/shift-wise/", {
+            "start_date": self.today.isoformat(), "end_date": self.today.isoformat(),
+        })
+        shift_arun = next(row for row in shift_report.json()["data"]["results"] if row["employee_code"] == "EMP001")
+        self.assertEqual(shift_arun["first_punch"], "09:00 AM")
+
+    def test_add_in_then_out_creates_real_manual_session_and_audit(self):
+        start = self.api(self.admin_a).post(PUNCHES, {
+            "employee_id": self.karthik.pk, "branch_id": self.branch_a.pk,
+            "attendance_date": self.today.isoformat(), "action": "CHECK_IN", "time": "10:00",
+        }, format="json")
+        self.assertEqual(start.status_code, 200, start.content)
+        attendance_id = start.json()["data"]["attendance_id"]
+        finish = self.api(self.admin_a).post(PUNCHES, {
+            "employee_id": self.karthik.pk, "branch_id": self.branch_a.pk,
+            "attendance_date": self.today.isoformat(), "action": "CHECK_OUT", "time": "11:00",
+        }, format="json")
+        self.assertEqual(finish.status_code, 200, finish.content)
+        created = Attendance.objects.get(pk=attendance_id)
+        self.assertEqual(created.source, "MANUAL")
+        self.assertEqual(created.created_by, self.admin_a)
+        self.assertEqual(created.check_out_at, at(self.today, 11, 0))
+        self.assertEqual(AttendancePunchAudit.objects.filter(attendance=created).count(), 2)
+        self.assertEqual(AttendanceEvent.objects.filter(attendance=created, method="MANUAL").count(), 2)
+
+    def test_rejects_invalid_sequence_and_users_without_change_permission(self):
+        invalid = self.api(self.admin_a).patch(f"{PUNCHES}{self.arun_att.pk}/", {
+            "employee_id": self.arun.pk, "branch_id": self.branch_a.pk,
+            "attendance_date": self.today.isoformat(), "action": "CHECK_IN", "time": "18:30",
+        }, format="json")
+        self.assertEqual(invalid.status_code, 400, invalid.content)
+        manager = self.admin("9111000099", [self.branch_a], role="MANAGER")
+        denied = self.api(manager).patch(f"{PUNCHES}{self.arun_att.pk}/", {
+            "employee_id": self.arun.pk, "branch_id": self.branch_a.pk,
+            "attendance_date": self.today.isoformat(), "action": "CHECK_IN", "time": "09:00",
+        }, format="json")
+        self.assertEqual(denied.status_code, 403, denied.content)

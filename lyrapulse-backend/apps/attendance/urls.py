@@ -12,6 +12,7 @@ from .bulk_adjustment_api import (
     AttendanceAdjustmentBulkUpdateView, AttendanceAdjustmentCodesView, AttendanceAdjustmentExportView,
     AttendanceAdjustmentGridView,
 )
+from .attendance_log_views import AttendanceLogView, AttendancePunchCreateView, AttendancePunchUpdateView
 
 urlpatterns = [
     # ==========================================
@@ -35,6 +36,9 @@ urlpatterns = [
     path("admin/bulk-adjustments/codes/", AttendanceAdjustmentCodesView.as_view(), name="attendance-bulk-adjustments-codes"),
     path("admin/bulk-adjustments/save/", AttendanceAdjustmentBulkUpdateView.as_view(), name="attendance-bulk-adjustments-save"),
     path("admin/bulk-adjustments/export/", AttendanceAdjustmentExportView.as_view(), name="attendance-bulk-adjustments-export"),
+    path("admin/log/", AttendanceLogView.as_view(), name="attendance-admin-log"),
+    path("admin/log/punches/", AttendancePunchCreateView.as_view(), name="attendance-admin-log-punch-create"),
+    path("admin/log/punches/<int:attendance_id>/", AttendancePunchUpdateView.as_view(), name="attendance-admin-log-punch-update"),
     path("admin/manual/", AdminManualAttendanceView.as_view(), name="attendance-admin-manual"),
     path("admin/<int:employee_id>/", AdminAttendanceDetailView.as_view(), name="attendance-admin-detail"),
 ]
