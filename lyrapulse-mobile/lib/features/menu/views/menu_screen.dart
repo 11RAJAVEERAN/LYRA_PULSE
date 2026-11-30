@@ -9,7 +9,6 @@ import '../controllers/menu_controller.dart';
 import '../widgets/menu_item.dart';
 import '../widgets/menu_profile_card.dart';
 import '../widgets/menu_section.dart';
-
 class MenuScreen extends StatelessWidget {
   const MenuScreen({super.key});
 
@@ -229,12 +228,12 @@ Future<void> _showLogoutDialog(LyraMenuController controller) {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: AppColors.error.withOpacity(0.1),
+              color: AppColors.error,
               shape: BoxShape.circle,
             ),
             child: Icon(
               Icons.logout_rounded,
-              color: AppColors.error,
+              color: AppColors.surface,
               size: 32,
             ),
           ),
