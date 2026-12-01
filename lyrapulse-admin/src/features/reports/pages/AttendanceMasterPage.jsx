@@ -1,19 +1,63 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Box, Button, Checkbox, FormControlLabel, IconButton, Popover, Stack, Typography } from "@mui/material";
 import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   AlertTriangle,
   CalendarDays,
   ChevronDown,
-  ChevronUp,
-  ChevronsUpDown,
   Download,
   FileText,
-  Filter,
+  Funnel,
 } from "lucide-react";
 import { colors, palette } from "../../../theme/colors";
 import { typography } from "../../../theme/typography";
 import { ReportTableStyles } from "../components/ReportTableStyles";
 import { downloadReport, reportsApi } from "../api/reportsApi";
 import { AttendanceLogDrawer } from "../../attendance/components/attendance-log/AttendanceLogDrawer";
+
+function EmployeeStyleColumnHeader({ label, column, sort, onSort, sortOptions, options, filterValue = [], onFilterChange }) {
+  const [anchor, setAnchor] = useState(null);
+  const [sortAnchor, setSortAnchor] = useState(null);
+  const [query, setQuery] = useState("");
+  const [draft, setDraft] = useState([]);
+  const active = sort.key === column;
+  const Icon = active ? (sort.direction === "asc" ? ArrowUp : ArrowDown) : ArrowUpDown;
+  const visibleOptions = useMemo(() => options.filter((option) => `${option.label} ${option.sublabel ?? ""}`.toLowerCase().includes(query.trim().toLowerCase())), [options, query]);
+  const visibleValues = visibleOptions.map((option) => option.value);
+  const allChecked = visibleValues.length > 0 && visibleValues.every((value) => draft.includes(value));
+  const toggle = (value) => setDraft((current) => current.includes(value) ? current.filter((item) => item !== value) : [...current, value]);
+  return (
+    <div className="am-employee-header-controls">
+      <span>{label}</span>
+      <IconButton size="small" aria-label={`Sort ${label} column`} aria-haspopup="dialog" onClick={(event) => setSortAnchor(event.currentTarget)} sx={{ p: 0.25, color: active ? "secondary.main" : "text.secondary", opacity: active ? 1 : 0.55 }}><Icon size={15} /></IconButton>
+      <span aria-hidden="true" className="am-employee-header-divider" />
+      <IconButton size="small" aria-label={`Filter ${label}`} aria-haspopup="dialog" onClick={(event) => { setDraft(filterValue); setQuery(""); setAnchor(event.currentTarget) }} sx={{ p: 0.25, color: filterValue.length ? "secondary.main" : "text.secondary", opacity: filterValue.length ? 1 : 0.55 }}><Funnel size={15} /></IconButton>
+      <Popover open={Boolean(sortAnchor)} anchorEl={sortAnchor} onClose={() => setSortAnchor(null)} anchorOrigin={{ vertical: "bottom", horizontal: "left" }} slotProps={{ paper: { role: "dialog", "aria-label": `${label} sort`, sx: { mt: 0.5, width: 320, maxWidth: "calc(100vw - 24px)", p: 2, border: "1px solid", borderColor: "divider", borderRadius: 2, boxShadow: 6 } } }}>
+        <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 1 }}>Sort “{label}” column by</Typography>
+        {sortOptions.map((option, index) => <Stack key={option.field} direction="row" sx={{ alignItems: "center", justifyContent: "space-between", gap: 2, py: 1.25, borderTop: index ? "1px solid" : 0, borderColor: "divider" }}>
+          <Box sx={{ minWidth: 0 }}><Typography variant="body2" sx={{ fontWeight: 650 }}>{option.label}</Typography><Typography variant="caption" color="text.secondary">{option.hint}</Typography></Box>
+          <Stack direction="row" sx={{ gap: 0.5, flexShrink: 0 }}>{[["asc", ArrowUp, "ascending"], ["desc", ArrowDown, "descending"]].map(([direction, SortIcon, word]) => <IconButton key={direction} size="small" aria-label={`Sort by ${option.label} ${word}`} aria-pressed={active && sort.sortField === option.field && sort.direction === direction} onClick={() => { onSort(column, option.field, direction); setSortAnchor(null) }} sx={{ p: 0.75, border: "1px solid", borderColor: active && sort.sortField === option.field && sort.direction === direction ? "secondary.main" : "divider", color: active && sort.sortField === option.field && sort.direction === direction ? "secondary.main" : "text.secondary" }}><SortIcon size={15} /></IconButton>)}</Stack>
+        </Stack>)}
+      </Popover>
+      <Popover open={Boolean(anchor)} anchorEl={anchor} onClose={() => setAnchor(null)} anchorOrigin={{ vertical: "bottom", horizontal: "left" }} slotProps={{ paper: { role: "dialog", "aria-label": `${label} filter`, sx: { mt: 0.5, width: 300, border: "1px solid", borderColor: "divider", borderRadius: 2, overflow: "hidden" } } }}>
+        <Box sx={{ p: 1.5, pb: 1 }}><input className="am-column-filter-search" aria-label={`Search ${label}`} placeholder={`Search ${label.toLowerCase()}`} value={query} onChange={(event) => setQuery(event.target.value)} /></Box>
+        <Box sx={{ maxHeight: 260, overflowY: "auto", borderTop: "1px solid", borderBottom: "1px solid", borderColor: "divider", py: 0.5 }}>
+          {visibleOptions.length ? <>
+            <FormControlLabel sx={{ display: "flex", mx: 0, pl: 1, pr: 1.5, "&:hover": { bgcolor: "action.hover" } }} control={<Checkbox size="small" checked={allChecked} indeterminate={visibleValues.some((value) => draft.includes(value)) && !allChecked} onChange={() => setDraft((current) => allChecked ? current.filter((value) => !visibleValues.includes(value)) : [...new Set([...current, ...visibleValues])])} />} label={<Typography variant="body2" sx={{ fontWeight: 600 }}>Select All</Typography>} />
+            {visibleOptions.map((option) => <FormControlLabel key={option.value} sx={{ display: "flex", mx: 0, pl: 1, pr: 1.5, "&:hover": { bgcolor: "action.hover" } }} control={<Checkbox size="small" checked={draft.includes(option.value)} onChange={() => toggle(option.value)} />} label={<Box sx={{ py: 0.25 }}><Typography variant="body2" sx={{ lineHeight: 1.35 }}>{option.label}</Typography>{option.sublabel && <Typography variant="caption" color="text.secondary" sx={{ display: "block", lineHeight: 1.3 }}>{option.sublabel}</Typography>}</Box>} />)}
+          </> : <Typography variant="body2" color="text.secondary" sx={{ px: 2, py: 1.5 }}>No options</Typography>}
+        </Box>
+        <Stack direction="row" sx={{ alignItems: "center", gap: 1, px: 1.5, py: 1.25, bgcolor: "background.default" }}>
+          <Button size="small" onClick={() => setDraft([])} disabled={!draft.length} sx={{ mr: "auto" }}>Clear All</Button>
+          <Button size="small" variant="outlined" onClick={() => setAnchor(null)}>Cancel</Button>
+          <Button size="small" variant="contained" onClick={() => { onFilterChange(column, draft); setAnchor(null) }} disabled={JSON.stringify([...draft].sort()) === JSON.stringify([...filterValue].sort())}>Apply</Button>
+        </Stack>
+      </Popover>
+    </div>
+  );
+}
 
 export default function AttendanceMasterPage() {
   const today = new Date();
@@ -38,7 +82,8 @@ export default function AttendanceMasterPage() {
   const [exporting, setExporting] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
   const [logContext, setLogContext] = useState(null);
-  const [sort, setSort] = useState({ key: "date", direction: "desc", ordering: "-attendance_date" });
+  const [sort, setSort] = useState({ key: "date", sortField: "attendance_date", direction: "asc", ordering: "attendance_date" });
+  const [columnFilters, setColumnFilters] = useState({ employee: [], role: [], status: [] });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -87,20 +132,17 @@ export default function AttendanceMasterPage() {
       return;
     }
     setFilters({ startDate, endDate, branch, search: searchText.trim() });
+    setSort({ key: "date", sortField: "attendance_date", direction: "asc", ordering: "attendance_date" });
     setPage(1);
   };
 
-  const orderingFor = { employee: "employee_name", role: "designation", date: "attendance_date", status: "classification" };
-  const handleSort = (key) => {
-    const field = orderingFor[key];
-    if (!field) return;
-    const descending = sort.key === key ? sort.direction === "asc" : key === "date";
-    setSort({ key, direction: descending ? "desc" : "asc", ordering: `${descending ? "-" : ""}${field}` });
+  const handleSortTo = (key, field, direction) => {
+    setSort({ key, sortField: field, direction, ordering: `${direction === "desc" ? "-" : ""}${field}` });
     setPage(1);
   };
 
   const formatPunch = (value) => value ? new Date(value).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "-";
-  const displayRows = rows.map((item) => ({
+  const allDisplayRows = rows.map((item) => ({
     id: item.employee?.employee_code ?? item.employee?.id,
     employeeId: item.employee?.id,
     employeeCode: item.employee?.employee_code,
@@ -117,6 +159,18 @@ export default function AttendanceMasterPage() {
     breakHours: item.break_hours_display ?? "-",
     status: item.classification_display ?? item.classification ?? "-",
   }));
+  const employeeOptions = [...new Map(allDisplayRows.map((row) => [row.employee, { value: row.employee, label: row.employee, sublabel: row.employeeCode }])).values()];
+  const roleOptions = [...new Map(allDisplayRows.map((row) => {
+    const value = `${row.role}\u0000${row.department}`;
+    return [value, { value, label: row.role, sublabel: row.department }];
+  })).values()];
+  const statusOptions = [...new Set(allDisplayRows.map((row) => row.status))].map((value) => ({ value, label: value }));
+  const displayRows = allDisplayRows.filter((row) =>
+    (!columnFilters.employee.length || columnFilters.employee.includes(row.employee)) &&
+    (!columnFilters.role.length || columnFilters.role.includes(`${row.role}\u0000${row.department}`)) &&
+    (!columnFilters.status.length || columnFilters.status.includes(row.status))
+  );
+  const handleColumnFilter = (column, value) => setColumnFilters((current) => ({ ...current, [column]: value }));
 
   const openAttendanceLog = (row) => setLogContext({
     employeeId: row.employeeId, employeeCode: row.employeeCode, employeeName: row.employee,
@@ -144,15 +198,6 @@ export default function AttendanceMasterPage() {
     }
   };
 
-  const SortButton = ({ column, children }) => (
-    <button type="button" className="am-sort" onClick={() => handleSort(column)}>
-      <span className="am-sort-label">{children}</span>
-      <span className="am-sort-tools">
-        {sort.key === column ? (sort.direction === "asc" ? <ChevronUp size={15} /> : <ChevronDown size={15} />) : <ChevronsUpDown size={15} />}
-        <span className="am-filter-icon"><Filter size={14} /></span>
-      </span>
-    </button>
-  );
   return (
     <div className="am-page">
       <ReportTableStyles />
@@ -432,7 +477,7 @@ export default function AttendanceMasterPage() {
           text-align: left;
           font-family: inherit;
           font-size: 13px;
-          font-weight: 700;
+          font-weight: 600;
           letter-spacing: 0;
           text-transform: none;
           white-space: nowrap;
@@ -441,15 +486,15 @@ export default function AttendanceMasterPage() {
         }
 
         .am-table td {
-          min-height: 54px;
-          padding: 10px 14px;
+          height: 64px;
+          padding: 10px 12px;
           color: ${colors.textPrimary};
           white-space: nowrap;
           background: ${colors.surface};
           border-bottom: 1px solid ${colors.border};
           font-family: inherit;
-          font-size: 13px;
-          line-height: 1.4;
+          font-size: 14px;
+          line-height: 1.35;
           vertical-align: middle;
         }
 
@@ -502,6 +547,12 @@ export default function AttendanceMasterPage() {
           flex-shrink: 0;
           color: ${colors.textSecondary};
         }
+
+        .am-employee-header-controls { display:flex; align-items:center; gap:3px; min-width:0; white-space:nowrap; }
+        .am-employee-header-controls > span:first-child { margin-right:3px; }
+        .am-employee-header-divider { width:1px; height:14px; margin:0 2px; background:${colors.border}; }
+        .am-column-filter-search { width:100%; height:36px; padding:0 10px; border:1px solid ${colors.border}; border-radius:6px; color:${colors.textPrimary}; font:inherit; font-size:14px; outline:none; }
+        .am-column-filter-search:focus { border-color:${colors.primaryBlue}; box-shadow:0 0 0 3px ${colors.focusSubtle}; }
 
         .am-filter-icon {
           display: inline-flex;
@@ -793,16 +844,14 @@ export default function AttendanceMasterPage() {
             <thead>
               <tr>
                 <th className="am-employee">
-                  <SortButton column="employee">Employee</SortButton>
+                  <EmployeeStyleColumnHeader label="Employee" column="employee" sort={sort} onSort={handleSortTo} sortOptions={[{ field: "employee_name", label: "Employee Name wise", hint: "Sort Alphabetically A → Z" }, { field: "employee_code", label: "Employee Code wise", hint: "Sort Alphanumerically A → Z" }]} options={employeeOptions} filterValue={columnFilters.employee} onFilterChange={handleColumnFilter} />
                 </th>
 
                 <th className="am-role">
-                  <SortButton column="role">Roles</SortButton>
+                  <EmployeeStyleColumnHeader label="Roles" column="role" sort={sort} onSort={handleSortTo} sortOptions={[{ field: "designation", label: "Roles wise", hint: "Sort Alphabetically A → Z" }]} options={roleOptions} filterValue={columnFilters.role} onFilterChange={handleColumnFilter} />
                 </th>
 
-                <th>
-                  <SortButton column="date">Date</SortButton>
-                </th>
+                <th>Date</th>
 
                 <th>Day</th>
                 <th>First Punch</th>
@@ -821,7 +870,7 @@ export default function AttendanceMasterPage() {
                 </th>
 
                 <th>
-                  <SortButton column="status">Status</SortButton>
+                  <EmployeeStyleColumnHeader label="Status" column="status" sort={sort} onSort={handleSortTo} sortOptions={[{ field: "classification", label: "Status wise", hint: "Sort Alphabetically A → Z" }]} options={statusOptions} filterValue={columnFilters.status} onFilterChange={handleColumnFilter} />
                 </th>
               </tr>
             </thead>

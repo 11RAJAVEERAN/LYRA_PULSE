@@ -30,9 +30,10 @@ def table_data(report, data):
                  row.get("break_hours_display") or "-", row.get("classification_display") or "-"]
                 for row in data["results"]]
     elif report == "shift-wise":
-        headers = ["Employee", "Employee ID", "Role", "Department", "Date", "Day", "Shift", "From", "To", "Break From", "Break To", "First Punch"]
+        headers = ["Employee", "Employee ID", "Role", "Department", "Date", "Day", "Shift", "From", "To", "Break From", "Break To", "First Punch", "Last Punch", "Total Working Hours", "Total Break Hours"]
         rows = [[row["name"], row["employee_code"], row.get("role") or "", row.get("department") or "",
-                 row["date"], row["day"], row["shift"], row["from"], row["to"], row["break_from"], row["break_to"], row["first_punch"]]
+                 row["date"], row["day"], row["shift"], row["from"], row["to"], row["break_from"], row["break_to"],
+                 row["first_punch"], row["last_punch"], row.get("total_working_display") or "-", row.get("total_break_display") or "-"]
                 for row in data["results"]]
     elif report == "muster":
         headers = ["Employee", "Employee ID", "Role", "Department", "Full Days", "Half Days", "Absent Days", "Week Off", "Leaves", "Holidays", *date_headers]

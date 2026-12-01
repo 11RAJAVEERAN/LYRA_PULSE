@@ -5,6 +5,9 @@ import { typography } from '../../../theme/typography'
 import { ReportTableStyles } from '../components/ReportTableStyles'
 import { downloadReport, reportsApi } from '../api/reportsApi'
 import { AttendanceLogDrawer } from '../../attendance/components/attendance-log/AttendanceLogDrawer'
+import { ColumnHeader } from '../../employees/components/ColumnHeader'
+import { NONE, fullName } from '../../employees/employeeColumns'
+import apiClient from '../../../services/apiClient'
 
 const REPORT_COLUMNS = {
   'daily-punch': [
@@ -23,20 +26,19 @@ const REPORT_COLUMNS = {
     { key: 'shift', label: 'Shift' }, { key: 'from', label: 'From' },
     { key: 'to', label: 'To' }, { key: 'break_from', label: 'Break From' },
     { key: 'break_to', label: 'Break To' }, { key: 'first_punch', label: 'First Punch' },
+    { key: 'last_punch', label: 'Last Punch' },
+    { key: 'total_working_display', label: 'Total Working Hours' },
+    { key: 'total_break_display', label: 'Total Break Hours' },
   ],
   'working-hours': [
     { key: 'name', label: 'Employee', sort: 'employee_name' },
-    { key: 'employee_code', label: 'Employee ID' },
     { key: 'role', label: 'Roles', sort: 'designation' },
-    { key: 'department', label: 'Department' },
     { key: 'total_working_display', label: 'Total Working Hours' },
     { key: 'total_break_display', label: 'Total Break Hours' },
   ],
   muster: [
     { key: 'name', label: 'Employee', sort: 'employee_name' },
-    { key: 'employee_code', label: 'Employee ID' },
     { key: 'role', label: 'Roles', sort: 'designation' },
-    { key: 'department', label: 'Department' },
     { key: 'full_days', label: 'Full Days' }, { key: 'half_days', label: 'Half Days' },
     { key: 'absent_days', label: 'Absent Days' }, { key: 'week_off_days', label: 'Week Off' },
     { key: 'leave_days', label: 'Leaves' }, { key: 'holiday_days', label: 'Holidays' },
@@ -56,6 +58,9 @@ const REPORT_COLUMNS = {
   ],
 }
 
+// Reports laid out like the Employees table: Employee (name + ID) and Roles (role + department) stay pinned on the left.
+const STICKY_REPORTS = ['working-hours', 'muster']
+
 const todayIso = () => {
   const today = new Date()
   return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
@@ -67,6 +72,22 @@ const earlierIso = (days) => {
 }
 const showDate = (value) => value ? String(value).split('-').reverse().join('-') : '-'
 const showValue = (value) => value === null || value === undefined || value === '' ? '-' : value
+const listData = (response) => {
+  const data = response.data?.data ?? response.data
+  return Array.isArray(data) ? data : []
+}
+const SHIFT_HEADER_COLUMNS = {
+  name: {
+    id: 'employee_name', filterId: 'employees', label: 'Employee', filter: 'select', sort: true,
+    sortOptions: [
+      { id: 'employee_name', label: 'Employee Name wise', hint: 'Sort Alphabetically A → Z' },
+      { id: 'employee_code', label: 'Employee Code wise', hint: 'Sort Alphanumerically A → Z' },
+    ],
+  },
+  role: { id: 'designation', filterId: 'roles', label: 'Roles', filter: 'select', sort: true },
+  date: { id: 'attendance_date', filterId: 'date', label: 'Date', filter: 'date', sort: true },
+  shift: { id: 'shift', filterId: 'shifts', label: 'Shift', filter: 'select', sort: true },
+}
 
 export default function ReportDataPage({ report, title }) {
   const [fromDate, setFromDate] = useState(earlierIso(27))
@@ -77,6 +98,10 @@ export default function ReportDataPage({ report, title }) {
   const [branches, setBranches] = useState([])
   const [dates, setDates] = useState([])
   const [rows, setRows] = useState([])
+  const [filterOptions, setFilterOptions] = useState({ employees: [], roles: [], dates: [], shifts: [] })
+  const [employeeFilterRows, setEmployeeFilterRows] = useState([])
+  const [designationFilterRows, setDesignationFilterRows] = useState([])
+  const [columnFilters, setColumnFilters] = useState({})
   const [count, setCount] = useState(0)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
@@ -101,19 +126,62 @@ export default function ReportDataPage({ report, title }) {
   }, [])
 
   useEffect(() => {
+    if (report !== 'shift-wise' && !STICKY_REPORTS.includes(report)) return undefined
+    let active = true
+    Promise.all([apiClient.get('/employees/'), apiClient.get('/designations/')])
+      .then(([employeeResponse, designationResponse]) => {
+        if (!active) return
+        setEmployeeFilterRows(listData(employeeResponse))
+        setDesignationFilterRows(listData(designationResponse))
+      })
+      .catch(() => {
+        // Keep the report-provided choices as a fallback if directory options are unavailable.
+      })
+    return () => { active = false }
+  }, [report])
+
+  useEffect(() => {
     const controller = new AbortController()
     const params = { ...filters, page, page_size: pageSize, ordering: `${sort.descending ? '-' : ''}${sort.field}` }
+    if (report === 'shift-wise') {
+      Object.entries(columnFilters).forEach(([key, value]) => {
+        if (key === 'date') {
+          if (value.from) params.date_from = value.from
+          if (value.to) params.date_to = value.to
+        } else if (value?.length) params[key] = value.join(',')
+      })
+    }
     if (!params.branch) delete params.branch
     if (!params.search) delete params.search
+    const clientFilters = STICKY_REPORTS.includes(report) ? columnFilters : {}
+    const clientFiltered = Boolean(clientFilters.employees?.length || clientFilters.roles?.length)
+    // The working-hours API has no employee/role filters (only shift-wise does), so while one is active
+    // every page is fetched and filtered/paginated here. The backend is left untouched.
+    const loadRows = async () => {
+      if (!clientFiltered) return reportsApi.list(report, params, controller.signal)
+      const base = { ...params, page_size: 100 }
+      const first = await reportsApi.list(report, { ...base, page: 1 }, controller.signal)
+      let all = first.results ?? []
+      for (let next = 2; next <= (first.total_pages ?? 1); next += 1) {
+        const more = await reportsApi.list(report, { ...base, page: next }, controller.signal)
+        all = all.concat(more.results ?? [])
+      }
+      const matches = all.filter((row) => (!clientFilters.employees?.length || clientFilters.employees.includes(String(row.id)))
+        && (!clientFilters.roles?.length || clientFilters.roles.includes(row.role ? `name:${String(row.role).trim().toLowerCase()}` : NONE)))
+      const pages = Math.max(1, Math.ceil(matches.length / pageSize))
+      const start = (Math.min(page, pages) - 1) * pageSize
+      return { ...first, results: matches.slice(start, start + pageSize), count: matches.length, total_pages: pages }
+    }
     setLoading(true)
     setError('')
-    reportsApi.list(report, params, controller.signal)
+    loadRows()
       .then((data) => {
         setRows(data.results ?? [])
+        if (report === 'shift-wise') setFilterOptions(data.filter_options ?? { employees: [], roles: [], dates: [], shifts: [] })
         setDates(data.dates ?? [])
         setCount(data.count ?? 0)
         setTotalPages(data.total_pages ?? 1)
-        setNotice(data.source_available === false ? data.message : data.leave_holiday_source_available === false ? 'Leave and holiday totals are unavailable because this project has no persisted leave or holiday records.' : '')
+        setNotice(data.source_available === false ? data.message : data.leave_holiday_source_available === false && report !== 'muster' ? 'Leave and holiday totals are unavailable because this project has no persisted leave or holiday records.' : '')
       })
       .catch((requestError) => {
         if (requestError.name !== 'CanceledError') {
@@ -124,7 +192,7 @@ export default function ReportDataPage({ report, title }) {
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [filters, page, pageSize, report, sort, refreshKey])
+  }, [filters, page, pageSize, report, sort, refreshKey, columnFilters])
 
   const columns = useMemo(() => {
     const base = REPORT_COLUMNS[report] ?? []
@@ -138,6 +206,53 @@ export default function ReportDataPage({ report, title }) {
     if (report === 'muster') return [...base, ...datesColumn]
     return base
   }, [dates, report])
+
+  const employeePageOptions = useMemo(() => {
+    if (report !== 'shift-wise') return filterOptions
+    const eligible = employeeFilterRows.filter((employee) => !filters.branch || String(employee.branch ?? '') === String(filters.branch))
+    const designationNames = new Map(designationFilterRows.map((designation) => [String(designation.id), designation.name]))
+    const roleOptions = new Map()
+    eligible.forEach((employee) => {
+      if (employee.designation == null || employee.designation === '') roleOptions.set('0', [0, 'Unassigned'])
+      else {
+        const id = String(employee.designation)
+        roleOptions.set(id, [Number(id), designationNames.get(id) ?? `Designation #${id}`])
+      }
+    })
+    return {
+      ...filterOptions,
+      employees: employeeFilterRows.length
+        ? eligible.map((employee) => [employee.id, fullName(employee) || employee.employee_code || `Employee #${employee.id}`, employee.employee_code ?? ''])
+          .sort((left, right) => left[1].localeCompare(right[1], undefined, { numeric: true, sensitivity: 'base' }))
+        : filterOptions.employees,
+      roles: employeeFilterRows.length
+        ? [...roleOptions.values()].sort((left, right) => left[1].localeCompare(right[1], undefined, { sensitivity: 'base' }))
+        : filterOptions.roles,
+    }
+  }, [designationFilterRows, employeeFilterRows, filterOptions, filters.branch, report])
+
+  // Employee / Roles pick-lists for the working-hours headers (same lists as the Employees page filters).
+  const workingHoursOptions = useMemo(() => {
+    if (!STICKY_REPORTS.includes(report)) return { employees: [], roles: [] }
+    const byLabel = (left, right) => left.label.localeCompare(right.label, undefined, { numeric: true, sensitivity: 'base' })
+    if (!employeeFilterRows.length) {
+      const roles = new Map()
+      rows.forEach((row) => { if (row.role) roles.set(`name:${String(row.role).trim().toLowerCase()}`, { value: `name:${String(row.role).trim().toLowerCase()}`, label: row.role }); else roles.set(NONE, { value: NONE, label: 'Unassigned' }) })
+      return { employees: rows.map((row) => ({ value: String(row.id), label: row.name || row.employee_code, sublabel: row.employee_code ?? '' })).sort(byLabel), roles: [...roles.values()].sort(byLabel) }
+    }
+    const eligible = employeeFilterRows.filter((employee) => !filters.branch || String(employee.branch ?? '') === String(filters.branch))
+    const designationNames = new Map(designationFilterRows.map((designation) => [String(designation.id), String(designation.name ?? '').trim()]))
+    const roles = new Map()
+    eligible.forEach((employee) => {
+      if (employee.designation == null || employee.designation === '') { roles.set(NONE, { value: NONE, label: 'Unassigned' }); return }
+      const name = designationNames.get(String(employee.designation))
+      if (name) roles.set(`name:${name.toLowerCase()}`, { value: `name:${name.toLowerCase()}`, label: name })
+    })
+    return {
+      employees: eligible.map((employee) => ({ value: String(employee.id), label: fullName(employee) || employee.employee_code || `Employee #${employee.id}`, sublabel: employee.employee_code ?? '' })).sort(byLabel),
+      roles: [...roles.values()].sort(byLabel),
+    }
+  }, [designationFilterRows, employeeFilterRows, filters.branch, report, rows])
 
   const applyFilters = () => {
     const days = (Date.parse(`${toDate}T00:00:00`) - Date.parse(`${fromDate}T00:00:00`)) / 86400000 + 1
@@ -154,10 +269,30 @@ export default function ReportDataPage({ report, title }) {
     setPage(1)
   }
 
+  const toggleShiftSort = (field) => {
+    setSort((current) => current.field !== field
+      ? { field, descending: false }
+      : !current.descending ? { field, descending: true } : { field: 'employee_name', descending: false })
+    setPage(1)
+  }
+
+  const setShiftSort = (field, direction) => {
+    setSort(direction ? { field, descending: direction === 'desc' } : { field: 'employee_name', descending: false })
+    setPage(1)
+  }
+
   const exportReport = async (format) => {
     setExporting(format)
     setError('')
     const params = { ...filters, export_format: format, ordering: `${sort.descending ? '-' : ''}${sort.field}` }
+    if (report === 'shift-wise') {
+      Object.entries(columnFilters).forEach(([key, value]) => {
+        if (key === 'date') {
+          if (value.from) params.date_from = value.from
+          if (value.to) params.date_to = value.to
+        } else if (value?.length) params[key] = value.join(',')
+      })
+    }
     if (!params.branch) delete params.branch
     if (!params.search) delete params.search
     try {
@@ -192,16 +327,32 @@ export default function ReportDataPage({ report, title }) {
 
   const attendanceCell = (row, column) => {
     const value = renderCell(row, column)
+    if (STICKY_REPORTS.includes(report) && column.key === 'name') {
+      return (
+        <div className="wh-stack">
+          <button type="button" className="rd-log-link wh-name" onClick={() => openAttendanceLog(row)}>{value}</button>
+          {row.employee_code ? <span className="wh-sub">{row.employee_code}</span> : null}
+        </div>
+      )
+    }
+    if (STICKY_REPORTS.includes(report) && column.key === 'role') {
+      return (
+        <div className="wh-stack">
+          <span>{showValue(row.role)}</span>
+          {row.department ? <span className="wh-sub">{row.department}</span> : null}
+        </div>
+      )
+    }
     if (report === 'leave-taken') return value
     const dayMatch = /^day-(\d+)$/.exec(column.key)
     if (dayMatch) return <button type="button" className="rd-log-link" onClick={() => openAttendanceLog(row, dates[Number(dayMatch[1])])}>{value}</button>
-    if (report === 'shift-wise' && ['date', 'first_punch'].includes(column.key)) return <button type="button" className="rd-log-link" onClick={() => openAttendanceLog(row, row.date)}>{value}</button>
+    if (report === 'shift-wise' && ['date', 'first_punch', 'last_punch'].includes(column.key)) return <button type="button" className="rd-log-link" onClick={() => openAttendanceLog(row, row.date)}>{value}</button>
     if (column.key === 'name') return <button type="button" className="rd-log-link" onClick={() => openAttendanceLog(row)}>{value}</button>
     return value
   }
 
   return (
-    <div className="report-data-page">
+    <div className={`report-data-page${report === 'shift-wise' ? ' shift-wise-page' : ''}`}>
       <ReportTableStyles />
       <style>{`
         .report-data-page { width:100%; min-width:0; color:${colors.textPrimary}; font-family:${typography.fontFamily}; font-size:${typography.body2.fontSize}; }
@@ -219,7 +370,7 @@ export default function ReportDataPage({ report, title }) {
         .rd-table-card { width:100%; overflow:hidden; border:1px solid ${colors.border}; border-radius:10px; background:${colors.surface}; }
         .rd-scroll { max-height:70vh; overflow:auto; }
         .rd-table { width:max-content; min-width:100%; border-collapse:separate; border-spacing:0; font-size:13px; }
-        .rd-table th { position:sticky; top:0; z-index:2; padding:12px 14px; white-space:nowrap; background:${colors.infoBackground}; color:${colors.primary}; border-bottom:1px solid ${colors.border}; text-align:left; }
+        .rd-table th { position:sticky; top:0; z-index:2; padding:8px 12px; white-space:nowrap; background:${colors.infoBackground}; color:${colors.primary}; border-bottom:1px solid ${colors.border}; text-align:left; }
         .rd-table td { padding:12px 14px; white-space:nowrap; background:${colors.surface}; border-bottom:1px solid ${colors.border}; }
         .rd-log-link { padding:0; border:0; background:transparent; color:inherit; font:inherit; text-align:left; text-decoration:underline; text-underline-offset:2px; cursor:pointer; }
         .rd-log-link:focus-visible { outline:2px solid ${colors.focusRing}; outline-offset:2px; border-radius:2px; }
@@ -232,6 +383,21 @@ export default function ReportDataPage({ report, title }) {
         .rd-pagination button,.rd-pagination select { min-height:34px; padding:0 10px; border:1px solid ${colors.border}; border-radius:6px; background:${colors.surface}; color:${colors.textPrimary}; font:inherit; cursor:pointer; }
         .rd-pagination button[aria-current=page] { color:white; background:${colors.primaryBlue}; }
         .rd-pagination button:disabled { opacity:.5; cursor:default; }
+        .report-data-page .wh-table { --wh-c1:220px; --wh-c2:210px; }
+        .report-data-page .rd-scroll.wh-scroll { max-height:min(690px, max(calc(100vh - 300px), 448px)); }
+        .report-data-page .wh-table th { padding:8px 12px; font-size:0.8125rem; font-weight:600; letter-spacing:0; vertical-align:middle; }
+        .report-data-page .wh-table td { padding:10px 12px; font-size:${typography.body2.fontSize}; font-weight:${typography.body2.fontWeight}; line-height:${typography.body2.lineHeight}; vertical-align:middle; }
+        .report-data-page .wh-table tbody tr { height:64px; }
+        .report-data-page .wh-table tbody tr:hover td { background:${colors.hover}; }
+        .report-data-page .wh-table thead th:nth-child(1), .report-data-page .wh-table td.wh-c1 { position:sticky; left:0; width:var(--wh-c1); min-width:var(--wh-c1); max-width:var(--wh-c1); }
+        .report-data-page .wh-table thead th:nth-child(2), .report-data-page .wh-table td.wh-c2 { position:sticky; left:var(--wh-c1); width:var(--wh-c2); min-width:var(--wh-c2); max-width:var(--wh-c2); box-shadow:1px 0 0 ${colors.border}, 6px 0 8px -6px rgba(15,23,42,.18); }
+        .report-data-page .wh-table thead th:nth-child(-n+2) { z-index:4; }
+        .report-data-page .wh-table td.wh-c1, .report-data-page .wh-table td.wh-c2 { z-index:1; overflow:hidden; }
+        .report-data-page .wh-stack { display:flex; flex-direction:column; min-width:0; }
+        .report-data-page .wh-stack > * { display:block; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; line-height:1.35; }
+        .report-data-page .rd-log-link.wh-name { font-weight:600; color:${colors.textPrimary}; text-decoration:none; }
+        .report-data-page .rd-log-link.wh-name:hover { text-decoration:underline; text-underline-offset:2px; }
+        .report-data-page .wh-sub { font-size:${typography.caption.fontSize}; font-weight:${typography.caption.fontWeight}; color:${colors.textSecondary}; line-height:1.3; font-variant-numeric:tabular-nums; }
         @media(max-width:700px) { .rd-header { align-items:flex-start; flex-direction:column; } .rd-filters { align-items:stretch; flex-direction:column; } .rd-date { justify-content:space-between; } .rd-date input { width:42%; } .rd-select,.rd-input,.rd-search { width:100%; } }
       `}</style>
 
@@ -258,11 +424,25 @@ export default function ReportDataPage({ report, title }) {
       {notice && <div className="rd-message" role="status">{notice}</div>}
       {error && !loading && <div className="rd-message rd-error" role="alert">{error}</div>}
       <section className="rd-table-card">
-        <div className="rd-scroll">
-          <table className="rd-table">
-            <thead><tr>{columns.map((column) => <th key={column.key}>{column.sort ? <button className="rd-sort" type="button" onClick={() => toggleSort(column.sort)}>{column.label}{sort.field === column.sort ? sort.descending ? <SortDown size={15} /> : <ChevronUp size={15} /> : <ChevronsUpDown size={15} />}</button> : column.label}</th>)}</tr></thead>
+        <div className={`rd-scroll${STICKY_REPORTS.includes(report) ? ' wh-scroll' : ''}`}>
+          <table className={`rd-table${report === 'shift-wise' ? ' shift-wise-table' : ''}${STICKY_REPORTS.includes(report) ? ' wh-table' : ''}`}>
+            <thead><tr>{columns.map((column) => {
+              const filterColumn = report === 'shift-wise' || STICKY_REPORTS.includes(report) ? SHIFT_HEADER_COLUMNS[column.key] : null
+              const options = STICKY_REPORTS.includes(report) ? (filterColumn?.filterId === 'employees' ? workingHoursOptions.employees : filterColumn?.filterId === 'roles' ? workingHoursOptions.roles : undefined)
+                : filterColumn?.filterId === 'employees' ? employeePageOptions.employees.map(([value, label, sublabel]) => ({ value: String(value), label, sublabel }))
+                : filterColumn?.filterId === 'roles' ? employeePageOptions.roles.map(([value, label]) => ({ value: String(value), label }))
+                  : filterColumn?.filterId === 'shifts' ? employeePageOptions.shifts.map(([value, label]) => ({ value: String(value), label }))
+                    : filterColumn?.filterId === 'date' ? [...employeePageOptions.dates].sort().reverse().map((value) => ({ value, label: showDate(value) })) : undefined
+              return filterColumn ? (
+                <ColumnHeader key={column.key} component="th" column={filterColumn}
+                  sort={{ id: sort.field, dir: sort.descending ? 'desc' : 'asc' }}
+                  onSort={toggleShiftSort} onSortTo={setShiftSort}
+                  filterId={filterColumn.filterId} filterValue={columnFilters[filterColumn.filterId]} options={options}
+                  onFilterChange={(id, value) => { setColumnFilters((current) => { const next = { ...current }; if (value === undefined) delete next[id]; else next[id] = value; return next }); setPage(1) }} />
+              ) : <th key={column.key}>{column.sort ? <button className="rd-sort" type="button" onClick={() => toggleSort(column.sort)}>{column.label}{sort.field === column.sort ? sort.descending ? <SortDown size={15} /> : <ChevronUp size={15} /> : <ChevronsUpDown size={15} />}</button> : column.label}</th>
+            })}</tr></thead>
             <tbody>
-              {loading ? <tr><td colSpan={columns.length} className="rd-empty">Loading report…</td></tr> : rows.length ? rows.map((row, rowIndex) => <tr key={`${row.employee_code ?? row.id ?? row.date}-${row.date ?? rowIndex}`}>{columns.map((column) => <td key={column.key}>{attendanceCell(row, column)}</td>)}</tr>) : <tr><td colSpan={columns.length} className="rd-empty">{report === 'leave-taken' ? 'No leave records found.' : 'No records found for this filter.'}</td></tr>}
+              {loading ? <tr><td colSpan={columns.length} className="rd-empty">Loading report…</td></tr> : rows.length ? rows.map((row, rowIndex) => <tr key={`${row.employee_code ?? row.id ?? row.date}-${row.date ?? rowIndex}`}>{columns.map((column, columnIndex) => <td key={column.key} className={STICKY_REPORTS.includes(report) && columnIndex < 2 ? `wh-c${columnIndex + 1}` : undefined}>{attendanceCell(row, column)}</td>)}</tr>) : <tr><td colSpan={columns.length} className="rd-empty">{report === 'leave-taken' ? 'No leave records found.' : 'No records found for this filter.'}</td></tr>}
             </tbody>
           </table>
         </div>
@@ -280,3 +460,5 @@ export default function ReportDataPage({ report, title }) {
     </div>
   )
 }
+
+

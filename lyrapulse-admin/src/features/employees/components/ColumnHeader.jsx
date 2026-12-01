@@ -188,7 +188,7 @@ function SortPanel({ column, sort, onSortTo, onClose }) {
 }
 
 // Table header cell: sort control | filter control, each opening a popover where the column needs one.
-export function ColumnHeader({ column, sort, onSort, onSortTo, filterValue, onFilterChange, options }) {
+export function ColumnHeader({ column, sort, onSort, onSortTo, filterValue, onFilterChange, options, component, filterId }) {
   const [filterAnchor, setFilterAnchor] = useState(null)
   const [sortAnchor, setSortAnchor] = useState(null)
   const sortKeys = column.sortOptions ?? [{ id: column.id }]
@@ -200,7 +200,7 @@ export function ColumnHeader({ column, sort, onSort, onSortTo, filterValue, onFi
   const multiSort = Boolean(column.sortOptions)
 
   return (
-    <TableCell aria-sort={direction === 'asc' ? 'ascending' : direction === 'desc' ? 'descending' : undefined} sx={headCellSx}>
+    <TableCell component={component} aria-sort={direction === 'asc' ? 'ascending' : direction === 'desc' ? 'descending' : undefined} sx={headCellSx}>
       <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.25 }}>
         <Box component="span" sx={{ mr: 0.75 }}>{column.label}</Box>
         {column.sort ? (
@@ -241,8 +241,9 @@ export function ColumnHeader({ column, sort, onSort, onSortTo, filterValue, onFi
         anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
         slotProps={{ paper: { sx: popoverPaperSx, role: 'dialog', 'aria-label': `${column.label} filter` } }}
       >
-        <FilterPanel column={column} applied={filterValue} options={options} onApply={(next) => onFilterChange(column.id, next)} onClose={() => setFilterAnchor(null)} />
+        <FilterPanel column={column} applied={filterValue} options={options} onApply={(next) => onFilterChange(filterId ?? column.id, next)} onClose={() => setFilterAnchor(null)} />
       </Popover>
     </TableCell>
   )
 }
+

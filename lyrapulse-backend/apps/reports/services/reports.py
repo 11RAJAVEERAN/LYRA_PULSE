@@ -35,6 +35,11 @@ class ReportFilters:
     page: int = 1
     page_size: int = 10
     ordering: str = "employee_name"
+    employees: tuple = ()
+    roles: tuple = ()
+    shifts: tuple = ()
+    date_from: dt.date | None = None
+    date_to: dt.date | None = None
 
 
 def report_dates(filters):
@@ -69,6 +74,7 @@ def _employee_queryset(user, filters):
     key = order.lstrip("-")
     fields = {
         "employee_name": ("user__first_name", "user__last_name", "employee_code"),
+        "employee_code": ("employee_code", "pk"),
         "designation": ("designation__name", "user__first_name", "employee_code"),
         "attendance_date": ("employee_code",),
     }
@@ -277,15 +283,52 @@ def _report_rows(report, user, filters, paginate=True):
                                key=lambda item: item.effective_from, default=None)
                 weekday = day.strftime("%A").upper()
                 schedule = next((item for item in revision.days.all() if item.weekday == weekday), None) if revision else None
-                first, _ = _punch_times(attendance.get((employee.pk, day), []))
+                sessions = attendance.get((employee.pk, day), [])
+                first, last = _punch_times(sessions)
+                working_seconds = _total_working_seconds(sessions)
+                break_seconds = _break_seconds(sessions)
                 output.append({**payloads[employee.pk], "date": day.isoformat(), "day": day.strftime("%A"),
+                    "employee_id": employee.pk, "role_id": employee.designation_id,
+                    "shift_id": assignment.shift_id,
                     "shift": assignment.shift.name, "from": schedule.start_time.strftime("%I:%M %p") if schedule and schedule.start_time else "-",
                     "to": schedule.end_time.strftime("%I:%M %p") if schedule and schedule.end_time else "-",
                     "break_from": schedule.break_start_time.strftime("%I:%M %p") if schedule and schedule.break_start_time else "-",
                     "break_to": schedule.break_end_time.strftime("%I:%M %p") if schedule and schedule.break_end_time else "-",
-                    "first_punch": first, "is_working_day": schedule.is_working if schedule else None})
+                    "first_punch": first, "last_punch": last,
+                    "total_working_display": _format_duration(working_seconds),
+                    "total_break_display": _format_duration(break_seconds) if break_seconds else None,
+                    "is_working_day": schedule.is_working if schedule else None})
+        filter_options = {
+            "employees": sorted({(row["employee_id"], row["name"], row["employee_code"]) for row in output}, key=lambda item: item[1].lower()),
+            "roles": sorted({(row["role_id"] or 0, row["role"] or "Unassigned") for row in output}, key=lambda item: (item[1] or "").lower()),
+            "dates": sorted({row["date"] for row in output}),
+            "shifts": sorted({(row["shift_id"], row["shift"]) for row in output}, key=lambda item: item[1].lower()),
+        }
+        output = [row for row in output
+                  if (not filters.employees or row["employee_id"] in filters.employees)
+                  and (not filters.roles or (row["role_id"] or 0) in filters.roles)
+                  and (not filters.shifts or row["shift_id"] in filters.shifts)
+                  and (not filters.date_from or row["date"] >= filters.date_from.isoformat())
+                  and (not filters.date_to or row["date"] <= filters.date_to.isoformat())]
+        descending = filters.ordering.startswith("-")
+        order_key = filters.ordering.lstrip("-")
+        sort_keys = {
+            "employee_name": lambda row: (row["name"].casefold(), row["date"]),
+            "employee_code": lambda row: (row["employee_code"].casefold(), row["date"]),
+            "designation": lambda row: ((row["role"] or "").casefold(), row["name"].casefold(), row["date"]),
+            "attendance_date": lambda row: (row["date"], row["name"].casefold()),
+            "shift": lambda row: (row["shift"].casefold(), row["name"].casefold(), row["date"]),
+        }
+        if order_key in sort_keys:
+            if order_key == "designation":
+                assigned = [row for row in output if row["role"]]
+                unassigned = [row for row in output if not row["role"]]
+                assigned.sort(key=sort_keys[order_key], reverse=descending)
+                output = assigned + unassigned
+            else:
+                output.sort(key=sort_keys[order_key], reverse=descending)
         output, meta = _page(output, filters, paginate)
-        return {"results": output, **meta, "dates": dates, "source_available": True}
+        return {"results": output, **meta, "dates": dates, "filter_options": filter_options, "source_available": True}
 
     if report == "muster":
         dates = report_dates(filters)
@@ -320,9 +363,13 @@ def build_report(report, user, query, paginate=True):
         start=query["start_date"], end=query["end_date"], branch=query.get("branch"),
         search=query.get("search", "").strip(), page=query.get("page", 1),
         page_size=query.get("page_size", 10), ordering=query.get("ordering", "employee_name"),
+        employees=tuple(query.get("employees", ())), roles=tuple(query.get("roles", ())),
+        shifts=tuple(query.get("shifts", ())), date_from=query.get("date_from"), date_to=query.get("date_to"),
     )
     data = _report_rows(report, user, filters, paginate=paginate)
     data["start_date"] = filters.start
     data["end_date"] = filters.end
     data["branch"] = filters.branch
     return data
+
+
