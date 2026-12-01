@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "751455302385",
+    "project_id": "lyra-pulse-3a1c5",
+    "storage_bucket": "lyra-pulse-3a1c5.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:751455302385:android:3ab72d519a92bfb3d72f50",
+        "android_client_info": {
+          "package_name": "com.example.lyrapulse_mobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB5VwHI6SJkctb2_hB2OE8GFoUcMptsiQM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -5,7 +5,8 @@ abstract final class AppRoutes {
   static const String otp = '/otp';
   static const String home = '/home';
   static const String applyLeave = '/apply-leave';
-
+  static const String notification = '/notification';
+  
   // Attendance flow (Home -> location -> camera -> confirm -> success)
   static const String attendanceLocation = '/attendance/location';
   static const String attendanceCamera = '/attendance/camera';

@@ -14,11 +14,10 @@ import '../../attendance/controllers/attendance_controller.dart';
 import '../../auth/controllers/auth_controller.dart';
 import '../../calendar/views/calendar_screen.dart';
 import '../../leave/views/leave_screen.dart';
-import '../../notification/views/notification_screen.dart';
 import '../../profile/views/profile_screen.dart';
 import '../../menu/views/menu_screen.dart';
 import '../controllers/home_controller.dart';
-
+import '../../../app/routes/app_routes.dart';
 import '../../leave/bindings/leave_binding.dart';
 
 import '../widgets/hold_to_confirm_button.dart';
@@ -384,8 +383,8 @@ class _HomeScreenState extends State<HomeScreen> {
         break;
 
       case 5:
-        Get.to(() => NotificationScreen());
-        break;
+  Get.toNamed(AppRoutes.notification);
+  break;
     }
   }
 

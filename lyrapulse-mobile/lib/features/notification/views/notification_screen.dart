@@ -1,297 +1,365 @@
-import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import '../../../app/theme/app_colors.dart';
 
-class NotificationScreen extends StatefulWidget {
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+import '../controllers/notification_controller.dart';
+import '../widgets/notification_card.dart';
+
+class NotificationScreen extends GetView<NotificationController> {
   const NotificationScreen({super.key});
 
-  @override
-  State<NotificationScreen> createState() => _NotificationScreenState();
-}
-
-class _NotificationScreenState extends State<NotificationScreen> {
-
-  final List<_NotificationItem> _notifications = [];
-
-  int get _unreadCount {
-    return _notifications.where((item) => !item.isRead).length;
-  }
-
-  void _markAsRead(int index) {
-    if (_notifications[index].isRead) {
-      return;
-    }
-
-    setState(() {
-      _notifications[index].isRead = true;
-    });
-  }
-
-  void _markAllAsRead() {
-    if (_unreadCount == 0) {
-      return;
-    }
-
-    setState(() {
-      for (final notification in _notifications) {
-        notification.isRead = true;
-      }
-    });
-  }
+  static const Color primary = Color(0xFF172554);
+  static const Color blue = Color(0xFF2563EB);
+  static const Color background = Color(0xFFF5F7FB);
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: Column(
+      backgroundColor: background,
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        title: const Text(
+          'Notifications',
+          style: TextStyle(
+            color: primary,
+            fontWeight: FontWeight.w700,
+            fontSize: 20,
+          ),
+        ),
+
+
+
+actions: [
+  PopupMenuButton<String>(
+    icon: const Icon(
+      Icons.more_vert,
+      color: primary,
+    ),
+    onSelected: (value) {
+      if (value == 'read') {
+        controller.markAllAsRead();
+      } else if (value == 'clear') {
+        _showClearConfirmation(context);
+      }
+    },
+    itemBuilder: (context) => [
+      const PopupMenuItem(
+        value: 'read',
+        child: Row(
           children: [
-            _buildHeader(),
+            Icon(Icons.done_all, size: 20),
+            SizedBox(width: 10),
+            Text('Read all'),
+          ],
+        ),
+      ),
+      const PopupMenuItem(
+        value: 'clear',
+        child: Row(
+          children: [
+            Icon(
+              Icons.delete_outline,
+              color: Colors.redAccent,
+              size: 20,
+            ),
+            SizedBox(width: 10),
+            Text('Clear all'),
+          ],
+        ),
+      ),
+    ],
+  ),
+],
+
+
+
+
+      ),
+      body: Obx(() {
+        if (controller.isLoading.value) {
+  return const Center(
+    child: CircularProgressIndicator(
+      color: blue,
+    ),
+  );
+}
+        final allNotifications = controller.notifications;
+        final filteredNotifications = controller.filteredNotifications;
+        final unreadCount =
+            allNotifications.where((item) => !item.isRead).length;
+
+        if (allNotifications.isEmpty) {
+          return _emptyState();
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [
+                    Color(0xFF172554),
+                    Color(0xFF2563EB),
+                  ],
+                ),
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.notifications_active_outlined,
+                    color: Colors.white,
+                    size: 32,
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Stay Updated!',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 17,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          '$unreadCount unread notifications',
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // All / Unread filter
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  _filterButton(
+                    label: 'All',
+                    isSelected: !controller.showUnreadOnly.value,
+                    onTap: controller.showAllNotifications,
+                  ),
+                  const SizedBox(width: 10),
+                  _filterButton(
+                    label: 'Unread ($unreadCount)',
+                    isSelected: controller.showUnreadOnly.value,
+                    onTap: controller.showUnreadNotifications,
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 18),
+
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Recent Notifications',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: primary,
+                    ),
+                  ),
+                  Text(
+                    '${filteredNotifications.length} shown',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Colors.grey,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 10),
+
             Expanded(
-              child: _notifications.isEmpty
-                  ? _buildEmptyState()
-                  : _buildNotificationList(),
+              child: filteredNotifications.isEmpty
+                  ? _emptyUnreadState()
+                  : ListView.builder(
+                      padding: const EdgeInsets.only(bottom: 20),
+                      itemCount: filteredNotifications.length,
+                      itemBuilder: (context, index) {
+                        final notification = filteredNotifications[index];
+
+                        // Find the original index before performing actions.
+                        final originalIndex =
+                            controller.notifications.indexOf(notification);
+
+                        return NotificationCard(
+                          notification: notification,
+                          onTap: () {
+                            if (originalIndex != -1) {
+                              controller.markAsRead(originalIndex);
+                            }
+                          },
+                          onDelete: () {
+                            if (originalIndex != -1) {
+                              controller.deleteNotification(originalIndex);
+                            }
+                          },
+                        );
+                      },
+                    ),
             ),
           ],
+        );
+      }),
+    );
+  }
+
+  Widget _filterButton({
+    required String label,
+    required bool isSelected,
+    required VoidCallback onTap,
+  }) {
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 11),
+          decoration: BoxDecoration(
+            color: isSelected ? blue : Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: isSelected ? blue : const Color(0xFFE2E8F0),
+            ),
+          ),
+          child: Center(
+            child: Text(
+              label,
+              style: TextStyle(
+                color: isSelected ? Colors.white : primary,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
         ),
       ),
     );
   }
+  void _showClearConfirmation(BuildContext context) {
+  Get.dialog(
+    AlertDialog(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+      ),
+      title: const Text('Clear All Notifications?'),
+      content: const Text(
+        'Are you sure you want to delete all notifications? '
+        'This action cannot be undone.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: Get.back,
+          child: const Text('Cancel'),
+        ),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.redAccent,
+            foregroundColor: Colors.white,
+          ),
+          onPressed: () async {
+            await controller.clearAll();
+            Get.back();
+          },
+          child: const Text('Clear All'),
+        ),
+      ],
+    ),
+  );
+}
 
-  Widget _buildHeader() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
-      child: Row(
+  Widget _emptyState() {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Material(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(14),
-            child: InkWell(
-              onTap: () => Navigator.pop(context),
-              borderRadius: BorderRadius.circular(14),
-              child: const SizedBox(
-                height: 46,
-                width: 46,
-                child: Icon(
-                  Icons.arrow_back_rounded,
-                  color: AppColors.primary,
-                  size: 23,
-                ),
-              ),
+          Container(
+            height: 100,
+            width: 100,
+            decoration: BoxDecoration(
+              color: const Color(0xFFE8EEFA),
+              borderRadius: BorderRadius.circular(30),
+            ),
+            child: const Icon(
+              Icons.notifications_none_rounded,
+              size: 52,
+              color: blue,
             ),
           ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Notifications',
-                  style: GoogleFonts.inter(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.primary,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  _unreadCount == 0
-                      ? 'You are all caught up'
-                      : '$_unreadCount unread notification'
-                          '${_unreadCount > 1 ? 's' : ''}',
-                  style: GoogleFonts.inter(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.borderStrong,
-                  ),
-                ),
-              ],
+          const SizedBox(height: 20),
+          const Text(
+            'No Notifications Yet',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: primary,
             ),
           ),
-          if (_unreadCount > 0)
-            TextButton(
-              onPressed: _markAllAsRead,
-              child: Text(
-                'Read all',
-                style: GoogleFonts.inter(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.primaryBlue,
-                ),
-              ),
+          const SizedBox(height: 8),
+          const Text(
+            'You are all caught up!',
+            style: TextStyle(
+              fontSize: 13,
+              color: Colors.grey,
             ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildNotificationList() {
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-      physics: const BouncingScrollPhysics(),
-      itemCount: _notifications.length,
-      itemBuilder: (context, index) {
-        final item = _notifications[index];
-
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Material(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(20),
-            child: InkWell(
-              onTap: () => _markAsRead(index),
-              borderRadius: BorderRadius.circular(20),
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: item.isRead
-                        ? AppColors.surfaceBorder
-                        : AppColors.primaryBlue.withValues(alpha: 0.18),
-                  ),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      height: 48,
-                      width: 48,
-                      decoration: BoxDecoration(
-                        color: item.color.withValues(alpha: 0.10),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        item.icon,
-                        color: item.color,
-                        size: 23,
-                      ),
-                    ),
-                    const SizedBox(width: 13),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  item.title,
-                                  style: GoogleFonts.inter(
-                                    fontSize: 14,
-                                    fontWeight: item.isRead
-                                        ? FontWeight.w600
-                                        : FontWeight.w700,
-                                    color: AppColors.primary,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                item.time,
-                                style: GoogleFonts.inter(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w500,
-                                  color: AppColors.borderStrong,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            item.message,
-                            style: GoogleFonts.inter(
-                              fontSize: 11.5,
-                              height: 1.5,
-                              fontWeight: FontWeight.w400,
-                              color: AppColors.borderStrong,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (!item.isRead) ...[
-                      const SizedBox(width: 7),
-                      Container(
-                        margin: const EdgeInsets.only(top: 4),
-                        height: 7,
-                        width: 7,
-                        decoration: const BoxDecoration(
-                          color: AppColors.error,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
+  Widget _emptyUnreadState() {
+    return const Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.done_all_rounded,
+            size: 48,
+            color: blue,
+          ),
+          SizedBox(height: 12),
+          Text(
+            'No Unread Notifications',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: primary,
             ),
           ),
-        );
-      },
-    );
-  }
-
-  Widget _buildEmptyState() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(30),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              height: 90,
-              width: 90,
-              decoration: BoxDecoration(
-                color: AppColors.primaryBlue.withValues(alpha: 0.10),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.notifications_none_rounded,
-                size: 42,
-                color: AppColors.primaryBlue,
-              ),
+          SizedBox(height: 6),
+          Text(
+            'You have read all your notifications.',
+            style: TextStyle(
+              fontSize: 13,
+              color: Colors.grey,
             ),
-            const SizedBox(height: 20),
-            Text(
-              'No Notifications',
-              style: GoogleFonts.inter(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: AppColors.primary,
-              ),
-            ),
-            const SizedBox(height: 7),
-            Text(
-              'You do not have any notifications right now.',
-              textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
-                fontSize: 12,
-                color: AppColors.borderStrong,
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
-}
-
-class _NotificationItem {
-  final String title;
-  final String message;
-  final String time;
-  final IconData icon;
-  final Color color;
-  bool isRead;
-
-  _NotificationItem({
-    required this.title,
-    required this.message,
-    required this.time,
-    required this.icon,
-    required this.color,
-    required this.isRead,
-  });
 }

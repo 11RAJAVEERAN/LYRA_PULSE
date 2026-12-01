@@ -15,6 +15,9 @@ import '../../features/splash/controllers/splash_controller.dart';
 import '../../features/splash/views/splash_screen.dart';
 import 'app_routes.dart';
 
+import '../../features/notification/views/notification_screen.dart';
+import '../../features/notification/bindings/notification_binding.dart';
+
 abstract final class AppPages {
   /// SplashController lives only while a splash route is on the stack.
   static final BindingsBuilder _splashBinding = BindingsBuilder(() {
@@ -44,6 +47,15 @@ abstract final class AppPages {
       page: () => const ApplyLeaveScreen(),
       binding: LeaveBinding(),
     ),
+GetPage(
+  name: AppRoutes.notification,
+  page: () => const NotificationScreen(),
+  binding: NotificationBinding(),
+),
+
+
+
+
 
     // ATTENDANCE FLOW (AttendanceController is app-wide, see InitialBinding)
     GetPage(name: AppRoutes.attendanceLocation, page: () => const LocationCheckScreen()),
