@@ -1,10 +1,13 @@
 import 'package:get/get.dart';
 
 import '../../features/attendance/controllers/camera_capture_controller.dart';
+import '../../features/attendance/controllers/daily_attendance_controller.dart';
 import '../../features/attendance/views/attendance_confirm_screen.dart';
 import '../../features/attendance/views/attendance_success_screen.dart';
 import '../../features/attendance/views/camera_capture_screen.dart';
 import '../../features/attendance/views/location_check_screen.dart';
+import '../../features/attendance/views/daily_attendance_screen.dart';
+import '../../data/repositories/attendance_repository.dart';
 import '../../features/auth/views/login_screen.dart';
 import '../../features/auth/views/otp_screen.dart';
 import '../../features/home/views/home_screen.dart';
@@ -56,5 +59,16 @@ abstract final class AppPages {
     ),
     GetPage(name: AppRoutes.attendanceConfirm, page: () => const AttendanceConfirmScreen()),
     GetPage(name: AppRoutes.attendanceSuccess, page: () => const AttendanceSuccessScreen()),
+    GetPage(
+      name: AppRoutes.attendanceDay,
+      page: () => const DailyAttendanceScreen(),
+      binding: BindingsBuilder(() {
+        final argument = Get.arguments;
+        final selectedDate = argument is DateTime
+            ? DateTime(argument.year, argument.month, argument.day)
+            : DateTime.now();
+        Get.put(DailyAttendanceController(Get.find<AttendanceRepository>(), selectedDate));
+      }),
+    ),
   ];
 }

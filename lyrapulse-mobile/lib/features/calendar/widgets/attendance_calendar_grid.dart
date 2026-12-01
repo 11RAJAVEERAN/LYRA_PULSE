@@ -5,10 +5,12 @@ import '../controllers/calendar_controller.dart';
 
 class AttendanceCalendarGrid extends StatelessWidget {
   final CalendarController controller;
+  final ValueChanged<DateTime>? onDateTap;
 
   const AttendanceCalendarGrid({
     super.key,
     required this.controller,
+    this.onDateTap,
   });
 
   Color _statusColor(String status) {
@@ -114,7 +116,10 @@ class AttendanceCalendarGrid extends StatelessWidget {
             final baseTextColor = _textColor(status);
 
             return InkWell(
-              onTap: () => controller.selectDate(day),
+              onTap: () {
+                controller.selectDate(day);
+                onDateTap?.call(date);
+              },
               borderRadius: BorderRadius.circular(9),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 160),

@@ -11,4 +11,5 @@ abstract final class AppRoutes {
   static const String attendanceCamera = '/attendance/camera';
   static const String attendanceConfirm = '/attendance/confirm';
   static const String attendanceSuccess = '/attendance/success';
+  static const String attendanceDay = '/attendance/day';
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../../app/routes/app_routes.dart';
 import 'package:get/get.dart';
 import '../../../app/widgets/fixed_header_page.dart';
 import '../controllers/calendar_controller.dart';
@@ -151,7 +152,10 @@ class CalendarScreen extends StatelessWidget {
               ),
             ],
           ),
-          child: AttendanceCalendarGrid(controller: controller),
+          child: AttendanceCalendarGrid(
+            controller: controller,
+            onDateTap: (date) => Get.toNamed(AppRoutes.attendanceDay, arguments: date),
+          ),
         ),
         const SizedBox(height: 18),
         const AttendanceLegend(),
@@ -234,7 +238,11 @@ class CalendarScreen extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 16),
-        AttendanceDayList(controller: controller),
+        AttendanceDayList(
+          controller: controller,
+          onDateTap: (date) =>
+              Get.toNamed(AppRoutes.attendanceDay, arguments: date),
+        ),
       ],
     );
   }

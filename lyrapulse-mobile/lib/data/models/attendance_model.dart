@@ -158,6 +158,70 @@ class AttendanceHistoryRecord {
   }
 }
 
+class DailyAttendanceDetail {
+  const DailyAttendanceDetail({
+    required this.attendanceDate,
+    required this.classification,
+    required this.workingSeconds,
+    required this.breakSeconds,
+    required this.sessions,
+    this.adjusted = false,
+    this.shiftName,
+    this.shiftStart,
+    this.shiftEnd,
+  });
+
+  final DateTime attendanceDate;
+  final String classification;
+  final int? workingSeconds;
+  final int? breakSeconds;
+  final bool adjusted;
+  final String? shiftName;
+  final String? shiftStart;
+  final String? shiftEnd;
+  final List<DailyAttendanceSession> sessions;
+
+  factory DailyAttendanceDetail.fromJson(Map<String, dynamic> json) {
+    final attendanceDate =
+        DateTime.tryParse(json['attendance_date']?.toString() ?? '');
+    if (attendanceDate == null) {
+      throw const FormatException('Invalid attendance date in day detail.');
+    }
+    final shift = json['shift'] is Map
+        ? Map<String, dynamic>.from(json['shift'] as Map)
+        : const <String, dynamic>{};
+    final sessions = json['sessions'] is List ? json['sessions'] as List : const [];
+    return DailyAttendanceDetail(
+      attendanceDate: attendanceDate,
+      classification: json['classification']?.toString() ?? '',
+      workingSeconds: (json['working_seconds'] as num?)?.toInt(),
+      breakSeconds: (json['break_seconds'] as num?)?.toInt(),
+      adjusted: json['adjusted'] == true,
+      shiftName: shift['name']?.toString(),
+      shiftStart: shift['start_time']?.toString(),
+      shiftEnd: shift['end_time']?.toString(),
+      sessions: sessions.whereType<Map>().map((item) => DailyAttendanceSession.fromJson(
+        Map<String, dynamic>.from(item),
+      )).toList(growable: false),
+    );
+  }
+}
+
+class DailyAttendanceSession {
+  const DailyAttendanceSession({this.checkInAt, this.checkOutAt, this.source = ''});
+
+  final DateTime? checkInAt;
+  final DateTime? checkOutAt;
+  final String source;
+
+  factory DailyAttendanceSession.fromJson(Map<String, dynamic> json) =>
+      DailyAttendanceSession(
+        checkInAt: _parseServerTime(json['check_in_at']),
+        checkOutAt: _parseServerTime(json['check_out_at']),
+        source: json['source']?.toString() ?? '',
+      );
+}
+
 /// Result of `POST attendance/verify-location/`.
 class LocationVerification {
   const LocationVerification({

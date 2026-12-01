@@ -55,6 +55,9 @@ class ApiProvider {
         },
       );
 
+  Future<Response<dynamic>> getAttendanceDay(String date) =>
+      _client.dio.get('${ApiConstants.attendanceDay}$date/');
+
   Future<Response<dynamic>> verifyAttendanceLocation({
     required double latitude,
     required double longitude,

@@ -75,6 +75,38 @@ void main() {
     });
   });
 
+  group('DailyAttendanceDetail.fromJson', () {
+    test('parses multiple sessions, day totals and the assigned shift', () {
+      final detail = DailyAttendanceDetail.fromJson({
+        'attendance_date': '2026-11-01',
+        'classification': 'FD',
+        'adjusted': false,
+        'working_seconds': 36300,
+        'break_seconds': 3300,
+        'shift': {
+          'name': 'General',
+          'start_time': '08:00:00',
+          'end_time': '18:00:00',
+        },
+        'sessions': [
+          {
+            'check_in_at': '2026-11-01T10:00:00+05:30',
+            'check_out_at': '2026-11-01T11:00:00+05:30',
+          },
+          {
+            'check_in_at': '2026-11-01T11:55:00+05:30',
+            'check_out_at': '2026-11-01T21:00:00+05:30',
+          },
+        ],
+      });
+      expect(detail.attendanceDate, DateTime(2026, 11, 1));
+      expect(detail.sessions, hasLength(2));
+      expect(detail.workingSeconds, 36300);
+      expect(detail.breakSeconds, 3300);
+      expect(detail.shiftStart, '08:00:00');
+    });
+  });
+
   group('Formatters', () {
     test('durationHms and durationShort', () {
       expect(Formatters.durationHms(const Duration(hours: 1, minutes: 5, seconds: 9)), '01:05:09');

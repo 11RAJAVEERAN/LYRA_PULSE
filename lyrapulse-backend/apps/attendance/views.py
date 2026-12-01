@@ -6,6 +6,7 @@ import re
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from django.db.models import Q
 from rest_framework import serializers, status
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema, inline_serializer
 from rest_framework.exceptions import PermissionDenied
@@ -21,7 +22,7 @@ from apps.common.responses import success_response
 
 from . import services
 from .exceptions import AttendanceError
-from .models import Attendance, AttendanceEvent
+from .models import Attendance, AttendanceAdjustment, AttendanceEvent
 from .serializers import (
     AttendanceActionSerializer, AttendanceHistorySerializer, CheckInResultSerializer, CheckOutResultSerializer,
     LocationSerializer, TodayStateSerializer, VerifyLocationResultSerializer,
@@ -278,6 +279,86 @@ class EmployeeAttendanceHistoryView(AttendanceAPIView):
             "results": AttendanceHistorySerializer(page_rows, many=True).data,
         }
         return success_response(data, "Attendance history retrieved.")
+
+
+class EmployeeAttendanceDayView(APIView):
+    """Authenticated employee's own day detail, including effective shift and day totals."""
+    permission_classes = [IsAuthenticated, IsEmployee]
+
+    def get(self, request, attendance_date):
+        attendance_date = serializers.DateField().run_validation(attendance_date)
+        employee = services.resolve_employee(request.user)
+        today = timezone.localdate()
+        if attendance_date > today:
+            raise serializers.ValidationError({"date": "Future attendance dates are not available."})
+
+        sessions = list(Attendance.objects.filter(
+            employee=employee, attendance_date=attendance_date,
+        ).select_related("branch").prefetch_related("actions").order_by("check_in_at", "pk"))
+        adjustment = AttendanceAdjustment.objects.filter(
+            employee=employee, attendance_date=attendance_date,
+        ).first()
+
+        # Match the classifications already used by the attendance admin log.
+        if adjustment:
+            classification = adjustment.code
+        elif sessions:
+            classification = AttendanceAdjustment.Code.FULL_DAY
+        else:
+            from .attendance_adjustment_service import week_off_pairs
+            classification = (AttendanceAdjustment.Code.WEEK_OFF
+                              if (employee.pk, attendance_date) in week_off_pairs({employee.pk}, [attendance_date])
+                              else AttendanceAdjustment.Code.ABSENT)
+
+        from .admin_services import total_break_seconds, total_working_seconds
+        working_seconds = total_working_seconds(sessions)
+        break_seconds = total_break_seconds(sessions)
+        if sessions and break_seconds is None:
+            break_seconds = 0
+        # Keep today's live timers consistent with Home's session and gap calculation.
+        if attendance_date == today:
+            now = timezone.now()
+            open_session = next((item for item in reversed(sessions) if item.check_out_at is None), None)
+            if open_session:
+                elapsed = max(0, int((now - open_session.check_in_at).total_seconds()))
+                working_seconds = (working_seconds or 0) + elapsed
+            elif sessions and sessions[-1].check_out_at and services.today_state(employee).get("state") == "ON_BREAK":
+                gap = max(0, int((now - sessions[-1].check_out_at).total_seconds()))
+                break_seconds = (break_seconds or 0) + gap
+
+        assignment = employee.shift_assignments.filter(
+            effective_from__lte=attendance_date,
+        ).filter(Q(effective_to__isnull=True) | Q(effective_to__gte=attendance_date)).filter(
+            shift__branch_id=employee.branch_id,
+        ).select_related("shift").order_by("-effective_from", "-pk").first()
+        shift_day = None
+        if assignment:
+            revision = assignment.shift.schedule_for(attendance_date)
+            if revision:
+                shift_day = revision.days.filter(weekday=attendance_date.strftime("%A").upper()).first()
+
+        return success_response({
+            "attendance_date": attendance_date.isoformat(),
+            "classification": classification,
+            "adjusted": adjustment is not None,
+            "working_seconds": working_seconds,
+            "break_seconds": break_seconds,
+            "shift": {
+                "name": assignment.shift.name if assignment else None,
+                "start_time": shift_day.start_time.isoformat() if shift_day and shift_day.start_time else None,
+                "end_time": shift_day.end_time.isoformat() if shift_day and shift_day.end_time else None,
+            },
+            "sessions": [{
+                "id": session.pk,
+                "source": session.source,
+                "check_in_at": session.check_in_at.isoformat() if session.check_in_at else None,
+                "check_out_at": session.check_out_at.isoformat() if session.check_out_at else None,
+                "actions": [{
+                    "action": action.action,
+                    "occurred_at": action.occurred_at.isoformat(),
+                } for action in session.actions.all()],
+            } for session in sessions],
+        }, "Daily attendance retrieved.")
 
 
 class AttendancePhotoView(APIView):

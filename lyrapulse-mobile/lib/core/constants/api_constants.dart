@@ -15,4 +15,5 @@ abstract final class ApiConstants {
   static const String attendanceCheckOut = 'attendance/check-out/';
   static const String attendanceToday = 'attendance/today/';
   static const String attendanceHistory = 'attendance/history/';
+  static const String attendanceDay = 'attendance/day/';
 }

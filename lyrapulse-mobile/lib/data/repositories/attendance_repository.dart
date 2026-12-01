@@ -34,6 +34,12 @@ class AttendanceRepository {
         return AttendanceHistoryPage.fromJson(_data(response));
       });
 
+  Future<DailyAttendanceDetail> fetchAttendanceDay(DateTime date) =>
+      _guard(() async {
+        final response = await _api.getAttendanceDay(_date(date));
+        return DailyAttendanceDetail.fromJson(_data(response));
+      });
+
   Future<LocationVerification> verifyLocation({
     required DevicePosition fix,
   }) =>

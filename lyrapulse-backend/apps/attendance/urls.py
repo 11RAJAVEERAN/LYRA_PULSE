@@ -6,6 +6,7 @@ from .admin_views import (
 from .views import (
     AttendancePhotoView, CheckInView, CheckOutView, EmployeeAttendanceHistoryView,
     TodayAttendanceView, VerifyLocationView,
+    EmployeeAttendanceDayView,
 )
 from .device_views import AdminManualAttendanceView, FingerprintAttendanceEventView
 from .bulk_adjustment_api import (
@@ -23,6 +24,7 @@ urlpatterns = [
     path("check-out/", CheckOutView.as_view(), name="attendance-check-out"),
     path("today/", TodayAttendanceView.as_view(), name="attendance-today"),
     path("history/", EmployeeAttendanceHistoryView.as_view(), name="attendance-history"),
+    path("day/<str:attendance_date>/", EmployeeAttendanceDayView.as_view(), name="attendance-day-detail"),
     path("<int:attendance_id>/photos/<str:kind>/", AttendancePhotoView.as_view(), name="attendance-photo"),
     path("fingerprint/events/", FingerprintAttendanceEventView.as_view(), name="attendance-fingerprint-event"),
 

@@ -1,16 +1,48 @@
+import datetime as dt
+
 from django.utils import timezone
 
 from apps.attendance.models import Attendance, AttendanceEvent, AttendancePunchAudit
-from apps.shifts.models import Shift, ShiftAssignment
+from apps.shifts.models import Shift, ShiftAssignment, ShiftDaySchedule, ShiftScheduleRevision
 
 from .test_admin_api import AdminAttendanceTestCase, at
 
 
 LOG = "/api/v1/attendance/admin/log/"
 PUNCHES = f"{LOG}punches/"
+DAY_DETAIL = "/api/v1/attendance/day/"
 
 
 class AttendanceLogApiTests(AdminAttendanceTestCase):
+    def test_employee_day_detail_returns_own_sessions_totals_and_effective_shift(self):
+        Attendance.objects.create(
+            employee=self.arun, branch=self.branch_a, attendance_date=self.today,
+            check_in_at=at(self.today, 18, 30), check_out_at=at(self.today, 20, 0), source="MANUAL",
+            created_by=self.admin_a,
+        )
+        shift = Shift.objects.create(branch=self.branch_a, name="Day shift")
+        ShiftAssignment.objects.create(employee=self.arun, shift=shift, effective_from=self.today)
+        revision = ShiftScheduleRevision.objects.create(shift=shift, effective_from=self.today)
+        ShiftDaySchedule.objects.create(
+            revision=revision, weekday=self.today.strftime("%A").upper(), is_working=True,
+            start_time="08:00", end_time="18:00",
+        )
+        response = self.api(self.arun.user).get(f"{DAY_DETAIL}{self.today.isoformat()}/")
+        self.assertEqual(response.status_code, 200, response.content)
+        data = response.json()["data"]
+        self.assertEqual(data["classification"], "FD")
+        self.assertEqual(data["working_seconds"], (8 * 3600 + 56 * 60) + 90 * 60)
+        self.assertEqual(data["break_seconds"], 22 * 60)
+        self.assertEqual(data["shift"], {"name": "Day shift", "start_time": "08:00:00", "end_time": "18:00:00"})
+        self.assertEqual(len(data["sessions"]), 2)
+
+    def test_day_detail_is_employee_only_and_rejects_future_dates(self):
+        denied = self.api(self.admin_a).get(f"{DAY_DETAIL}{self.today.isoformat()}/")
+        self.assertEqual(denied.status_code, 403, denied.content)
+        tomorrow = self.today + dt.timedelta(days=1)
+        invalid = self.api(self.arun.user).get(f"{DAY_DETAIL}{tomorrow.isoformat()}/")
+        self.assertEqual(invalid.status_code, 400, invalid.content)
+
     def test_log_returns_scoped_history_sessions_classification_and_insights(self):
         query = {
             "employee_id": self.arun.pk,
