@@ -15,154 +15,259 @@ class ApplyLeaveScreen extends GetView<LeaveController> {
       appBar: AppBar(
         backgroundColor: AppColors.surface,
         elevation: 0,
+        scrolledUnderElevation: 0,
         foregroundColor: AppColors.textPrimary,
         title: Text(
           'Apply Leave',
           style: GoogleFonts.inter(fontWeight: FontWeight.bold),
         ),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _heading('Leave Type'),
-            const SizedBox(height: 10),
-            Obx(
-              () => DropdownButtonFormField<String>(
-                initialValue: controller.selectedLeaveType.value.isEmpty
-                    ? null
-                    : controller.selectedLeaveType.value,
-                decoration: _decoration(
-                  'Select Leave Type',
-                  Icons.category_outlined,
-                ),
-                items: controller.leaveTypes.map((type) {
-                  return DropdownMenuItem(
-                    value: type,
-                    child: Text(
-                      _leaveTypeLabel(type),
-                      style: GoogleFonts.inter(),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // ---------------- Leave Type ----------------
+              _heading('Leave Type'),
+              const SizedBox(height: 13),
+              Obx(() {
+                final selected = controller.selectedLeaveType.value;
+                return DropdownMenu<String>(
+                  key: ValueKey('leave_type_$selected'),
+                  expandedInsets: EdgeInsets.zero, // full width
+                  initialSelection: selected.isEmpty ? null : selected,
+                  hintText: 'Leave Type',
+                  // leadingIcon: const Icon(
+                  //   Icons.category_outlined,
+                  //   color: AppColors.textSecondary,
+                  // ),
+                  requestFocusOnTap: false,
+                  enableSearch: false,
+                  menuHeight: 300,
+                  textStyle: GoogleFonts.inter(
+                    color: AppColors.textPrimary,
+                    fontSize: 14,
+                  ),
+                  inputDecorationTheme: InputDecorationTheme(
+                    filled: true,
+                    fillColor: AppColors.surface,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 16,
                     ),
-                  );
-                }).toList(),
-                onChanged: controller.selectLeaveType,
-              ),
-            ),
-            const SizedBox(height: 22),
-            _heading('Select Date'),
-            const SizedBox(height: 10),
-            Obx(() {
-              final start = controller.startDate.value;
-              final end = controller.endDate.value;
-
-              return Row(
-                children: [
-                  _dateBox(
-                    label: 'Start Date',
-                    date: start,
-                    onTap: () => _pickDate(context, isStart: true),
-                  ),
-                  const SizedBox(width: 12),
-                  _dateBox(
-                    label: 'End Date',
-                    date: end,
-                    onTap: () => _pickDate(context, isStart: false),
-                  ),
-                ],
-              );
-            }),
-            Obx(() => controller.approvedLeaves.isEmpty
-                ? const SizedBox.shrink()
-                : Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(
-                      'Dates with approved leave are unavailable.',
-                      style: GoogleFonts.inter(color: AppColors.textSecondary, fontSize: 12),
+                    hintStyle: GoogleFonts.inter(
+                      color: AppColors.textSecondary,
+                      fontSize: 14,
                     ),
-                  )),
-            const SizedBox(height: 22),
-            _heading('Applying Leave For'),
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.all(15),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      _durationOption('Full Day'),
-                      const SizedBox(width: 10),
-                      _durationOption('Half Day'),
-                    ],
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: const BorderSide(color: AppColors.border),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: const BorderSide(color: AppColors.border),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: const BorderSide(
+                        color: AppColors.primaryBlue,
+                        width: 1.5,
+                      ),
+                    ),
                   ),
-                  const SizedBox(height: 14),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Total Leave Days',
-                        style: GoogleFonts.inter(
-                          color: AppColors.textSecondary,
+                  menuStyle: MenuStyle(
+                    backgroundColor:
+                        const WidgetStatePropertyAll(AppColors.surface),
+                    surfaceTintColor:
+                        const WidgetStatePropertyAll(Colors.transparent),
+                    elevation: const WidgetStatePropertyAll(6),
+                    shape: WidgetStatePropertyAll(
+                      RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        side: const BorderSide(color: AppColors.border),
+                      ),
+                    ),
+                  ),
+                  dropdownMenuEntries: controller.leaveTypes.map((type) {
+                    return DropdownMenuEntry<String>(
+                      value: type,
+                      label: _leaveTypeLabel(type),
+                      style: ButtonStyle(
+                        textStyle: WidgetStatePropertyAll(
+                          GoogleFonts.inter(fontSize: 14),
+                        ),
+                        foregroundColor: const WidgetStatePropertyAll(
+                          AppColors.textPrimary,
                         ),
                       ),
-                      Obx(() {
-                        final d = controller.calculatedDays;
-                        final text = d == d.truncateToDouble()
-                            ? d.toInt().toString()
-                            : d.toString();
-                        return Text(
-                          '$text Days',
-                          style: GoogleFonts.inter(
-                            color: AppColors.primaryBlue,
-                            fontSize: 17,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        );
-                      }),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 22),
-            _heading('Mention Reason'),
-            const SizedBox(height: 10),
-            TextField(
-              controller: controller.reasonController,
-              maxLines: 4,
-              onChanged: (value) {
-                controller.reason.value = value;
-              },
-              decoration: _decoration(
-                'Enter your leave reason...',
-                Icons.edit_note,
-              ).copyWith(
-                alignLabelWithHint: true,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Obx(() {
-              final exceeds = controller.selectedLeaveType.value.isNotEmpty &&
-                  controller.selectedLeaveType.value != 'LWP' &&
-                  controller.calculatedDays > controller.selectedLeaveBalance;
+                    );
+                  }).toList(),
+                  onSelected: controller.selectLeaveType,
+                );
+              }),
 
-              return exceeds
-                  ? Text(
-                      'Insufficient leave balance.',
-                      style: GoogleFonts.inter(
-                        color: AppColors.error,
-                        fontSize: 12,
+              const SizedBox(height: 28),
+
+              // ---------------- Select Date ----------------
+              _heading('Select Date'),
+              const SizedBox(height: 13),
+              Obx(() {
+                final start = controller.startDate.value;
+                final end = controller.endDate.value;
+
+                return Row(
+                  children: [
+                    _dateBox(
+                      label: 'Start Date',
+                      date: start,
+                      onTap: () => _pickDate(context, isStart: true),
+                    ),
+                    const SizedBox(width: 12),
+                    _dateBox(
+                      label: 'End Date',
+                      date: end,
+                      onTap: () => _pickDate(context, isStart: false),
+                    ),
+                  ],
+                );
+              }),
+              Obx(
+                () => controller.approvedLeaves.isEmpty
+                    ? const SizedBox.shrink()
+                    : Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Text(
+                          'Dates with approved leave are unavailable.',
+                          style: GoogleFonts.inter(
+                            color: AppColors.textSecondary,
+                            fontSize: 12,
+                          ),
+                        ),
                       ),
-                    )
-                  : const SizedBox.shrink();
-            }),
-            const SizedBox(height: 30),
-            Obx(
+              ),
+
+              const SizedBox(height: 28),
+
+              // ---------------- Applying Leave For ----------------
+              _heading('Applying Leave For'),
+              const SizedBox(height: 13),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        _durationOption('Full Day'),
+                        const SizedBox(width: 12),
+                        _durationOption('Half Day'),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+                    Divider(height: 1, color: AppColors.border),
+                    const SizedBox(height: 16),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Total Leave Days',
+                          style: GoogleFonts.inter(
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        Obx(() {
+                          final d = controller.calculatedDays;
+                          final text = d == d.truncateToDouble()
+                              ? d.toInt().toString()
+                              : d.toString();
+                          return Text(
+                            '$text Days',
+                            style: GoogleFonts.inter(
+                              color: AppColors.primaryBlue,
+                              fontSize: 17,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          );
+                        }),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 28),
+
+              // ---------------- Reason ----------------
+              _heading('Mention Reason'),
+              const SizedBox(height: 12),
+              TextField(
+                controller: controller.reasonController,
+                maxLines: 4,
+                style: GoogleFonts.inter(fontSize: 14),
+                onChanged: (value) {
+                  controller.reason.value = value;
+                },
+                decoration: _decoration(
+                  'Enter your leave reason...',
+                  Icons.edit_note,
+                ).copyWith(
+                  alignLabelWithHint: true,
+                ),
+              ),
+
+              // ---------------- Balance error ----------------
+              Obx(() {
+                final exceeds =
+                    controller.selectedLeaveType.value.isNotEmpty &&
+                        controller.selectedLeaveType.value != 'LWP' &&
+                        controller.calculatedDays >
+                            controller.selectedLeaveBalance;
+
+                return exceeds
+                    ? Padding(
+                        padding: const EdgeInsets.only(top: 14),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.error_outline,
+                              size: 16,
+                              color: AppColors.error,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Insufficient leave balance.',
+                              style: GoogleFonts.inter(
+                                color: AppColors.error,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    : const SizedBox.shrink();
+              }),
+            ],
+          ),
+        ),
+      ),
+
+      // ---------------- Fixed bottom button ----------------
+      bottomNavigationBar: Container(
+        decoration: const BoxDecoration(
+          color: AppColors.surface,
+          border: Border(top: BorderSide(color: AppColors.border)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+            child: Obx(
               () => SizedBox(
                 width: double.infinity,
                 height: 54,
@@ -172,6 +277,7 @@ class ApplyLeaveScreen extends GetView<LeaveController> {
                           ? controller.submitLeave
                           : null,
                   style: ElevatedButton.styleFrom(
+                    elevation: 0,
                     backgroundColor: AppColors.primaryBlue,
                     foregroundColor: AppColors.surface,
                     disabledBackgroundColor: AppColors.borderStrong,
@@ -180,8 +286,13 @@ class ApplyLeaveScreen extends GetView<LeaveController> {
                     ),
                   ),
                   child: controller.isLoading.value
-                      ? const CircularProgressIndicator(
-                          color: AppColors.surface,
+                      ? const SizedBox(
+                          height: 22,
+                          width: 22,
+                          child: CircularProgressIndicator(
+                            color: AppColors.surface,
+                            strokeWidth: 2.5,
+                          ),
                         )
                       : Text(
                           'Confirm Apply',
@@ -193,8 +304,7 @@ class ApplyLeaveScreen extends GetView<LeaveController> {
                 ),
               ),
             ),
-            const SizedBox(height: 25),
-          ],
+          ),
         ),
       ),
     );
@@ -235,7 +345,7 @@ class ApplyLeaveScreen extends GetView<LeaveController> {
                         ? AppColors.primaryBlue
                         : AppColors.textSecondary,
                     fontWeight: FontWeight.w600,
-                    fontSize: 12,
+                    fontSize: 13,
                   ),
                 ),
               ),
@@ -323,7 +433,10 @@ class ApplyLeaveScreen extends GetView<LeaveController> {
       suggested = suggested.add(const Duration(days: 1));
     }
     if (suggested.isAfter(last)) {
-      Get.snackbar('No available date', 'There are no selectable dates in this range.');
+      Get.snackbar(
+        'No available date',
+        'There are no selectable dates in this range.',
+      );
       return;
     }
 
@@ -358,6 +471,10 @@ class ApplyLeaveScreen extends GetView<LeaveController> {
   InputDecoration _decoration(String hint, IconData icon) {
     return InputDecoration(
       hintText: hint,
+      hintStyle: GoogleFonts.inter(
+        color: AppColors.textSecondary,
+        fontSize: 14,
+      ),
       prefixIcon: Icon(icon, color: AppColors.textSecondary),
       filled: true,
       fillColor: AppColors.surface,
@@ -369,6 +486,10 @@ class ApplyLeaveScreen extends GetView<LeaveController> {
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
         borderSide: const BorderSide(color: AppColors.border),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: AppColors.primaryBlue, width: 1.5),
       ),
     );
   }
