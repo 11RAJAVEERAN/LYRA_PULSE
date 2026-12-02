@@ -103,7 +103,7 @@ export function ApprovalRequestsPage() {
     <Box sx={{ minWidth: 0, maxWidth: '100%' }}>
       <PageHeader
         title="Approval Requests"
-        subtitle="View requests based on their submission date, regardless of the actual leave dates"
+        // subtitle="View requests based on their submission date, regardless of the actual leave dates"
       />
 
       {/* Toolbar card: same Card + padding as the Employees page */}
