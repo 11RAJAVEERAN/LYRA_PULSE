@@ -13,6 +13,7 @@ const pageTitles = {
   '/shift-assignments': 'Shift Assignments',
   '/admin-users': 'Admin users',
   '/leaves': 'Leaves',
+  '/approval-requests': 'Approval Requests',
   '/permissions': 'Permissions',
   '/branches': 'Branches',
   '/companies': 'Companies',

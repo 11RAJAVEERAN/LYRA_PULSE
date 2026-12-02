@@ -1,22 +1,41 @@
+import 'package:dio/dio.dart';
+
+import '../../../data/providers/api_provider.dart';
 import '../models/leave_model.dart';
 
 class LeaveService {
-  final List<LeaveModel> _leaves = [];
-  final Map<String, double> _leaveBalances = {};
+  LeaveService(this._api);
+  final ApiProvider _api;
 
-  List<LeaveModel> getLeaves() {
-    return List.unmodifiable(_leaves);
+  dynamic _data(Response<dynamic> response) =>
+      (response.data as Map<String, dynamic>)['data'] ?? response.data;
+
+  Future<List<LeaveModel>> getLeaves() async {
+    final data = _data(await _api.getMyLeaves());
+    if (data is! List) return const [];
+    return data.whereType<Map<String, dynamic>>().map(LeaveModel.fromJson).toList();
   }
 
-  Map<String, double> getLeaveBalances() {
-    return Map.from(_leaveBalances);
+  Future<void> applyLeave({
+    required String leaveType,
+    required DateTime startDate,
+    required DateTime endDate,
+    required String duration,
+    required String reason,
+  }) async {
+    await _api.applyLeave({
+      'leave_type': leaveType,
+      'start_date': _date(startDate),
+      'end_date': _date(endDate),
+      'duration': duration == 'Half Day' ? 'HALF_DAY' : 'FULL_DAY',
+      'reason': reason,
+    });
   }
 
-  Future<bool> applyLeave(LeaveModel leave) async {
-    return false;
+  Future<void> withdrawLeave(String id) async {
+    await _api.withdrawLeave(id);
   }
 
-  Future<bool> withdrawLeave(String id) async {
-    return false;
-  }
+  String _date(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 }

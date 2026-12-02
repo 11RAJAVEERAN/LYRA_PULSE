@@ -58,6 +58,14 @@ class ApiProvider {
   Future<Response<dynamic>> getAttendanceDay(String date) =>
       _client.dio.get('${ApiConstants.attendanceDay}$date/');
 
+  Future<Response<dynamic>> getMyLeaves() => _client.dio.get(ApiConstants.myLeaves);
+
+  Future<Response<dynamic>> applyLeave(Map<String, dynamic> payload) =>
+      _client.dio.post(ApiConstants.myLeaves, data: payload);
+
+  Future<Response<dynamic>> withdrawLeave(String id) =>
+      _client.dio.post('${ApiConstants.myLeaves}$id/withdraw/');
+
   Future<Response<dynamic>> verifyAttendanceLocation({
     required double latitude,
     required double longitude,

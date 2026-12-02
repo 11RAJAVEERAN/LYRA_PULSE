@@ -39,15 +39,28 @@ class LeaveModel {
   factory LeaveModel.fromJson(Map<String, dynamic> json) {
     return LeaveModel(
       id: json['id'].toString(),
-      leaveType: json['leaveType'] ?? '',
-      startDate: DateTime.parse(json['startDate']),
-      endDate: DateTime.parse(json['endDate']),
-      duration: json['duration'] ?? 'Full Day',
-      totalDays: (json['totalDays'] as num).toDouble(),
+      leaveType: json['leave_type'] ?? json['leaveType'] ?? '',
+      startDate: DateTime.parse((json['start_date'] ?? json['startDate']).toString()),
+      endDate: DateTime.parse((json['end_date'] ?? json['endDate']).toString()),
+      duration: (json['duration'] == 'HALF_DAY' || json['duration'] == 'Half Day') ? 'Half Day' : 'Full Day',
+      // DRF serializes DecimalField values as strings by default (for example "1.0").
+      totalDays: double.tryParse(
+            (json['total_days'] ?? json['totalDays'] ?? 1).toString(),
+          ) ??
+          1.0,
       reason: json['reason'] ?? '',
-      status: json['status'] ?? 'Pending',
-      appliedDate: DateTime.parse(json['appliedDate']),
+      status: _displayStatus(json['status'] ?? 'PENDING'),
+      appliedDate: DateTime.parse((json['applied_at'] ?? json['appliedDate']).toString()),
     );
+  }
+
+  static String _displayStatus(dynamic value) {
+    switch (value.toString().toUpperCase()) {
+      case 'APPROVED': return 'Approved';
+      case 'REJECTED': return 'Rejected';
+      case 'WITHDRAWN': return 'Withdrawn';
+      default: return 'Pending';
+    }
   }
 
   Map<String, dynamic> toJson() {

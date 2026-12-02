@@ -3,6 +3,7 @@ import {
   CalendarCheck2,
   ChevronRight,
   ClipboardList,
+  ClipboardCheck,
   Fingerprint,
   LayoutDashboard,
   MapPin,
@@ -43,7 +44,8 @@ const navItems = [
     ],
   },
   { label: 'Leaves', path: '/leaves', icon: NotebookPen },
-  { label: 'Companies', path: '/companies', icon: Building2, superadminOnly: true },
+  { label: 'Approval Requests', path: '/approval-requests', icon: ClipboardCheck, permission: 'employees.view_employee' },
+  { label: 'Companies', path: '/companies', icon: Building2, platformSuperadminOnly: true },
   { label: 'Branches', path: '/branches', icon: MapPin },
   {
     label: 'Biometric ',
@@ -124,10 +126,12 @@ export function Sidebar({ collapsed, onToggle, onNavigate, belowHeader = false }
     user = null
   }
 
-  const canSee = ({ superadminOnly, path }) => {
+  const canSee = ({ superadminOnly, platformSuperadminOnly, path }) => {
+    if (platformSuperadminOnly) return user?.is_global === true
     if (superadminOnly) return user?.role === 'SUPERADMIN'
     if (path === '/employees') return user?.role === 'SUPERADMIN' || user?.permissions?.includes('employees.view_employee')
     if (path === '/attendance') return user?.role === 'SUPERADMIN' || user?.permissions?.includes('employees.view_employee')
+    if (path === '/approval-requests') return user?.role === 'SUPERADMIN' || user?.permissions?.includes('employees.view_employee')
     if (path === '/payroll/bulk-attendance-adjustments') return user?.role === 'SUPERADMIN' || user?.permissions?.includes('employees.view_employee')
     if (path === '/permissions') return user?.role === 'SUPERADMIN' || user?.role === 'ADMIN'
     if (path === '/shifts' || path === '/shift-assignments') return user?.role === 'SUPERADMIN' || user?.permissions?.includes('shifts.view_shift')

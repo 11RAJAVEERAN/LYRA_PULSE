@@ -29,6 +29,7 @@ apiClient.interceptors.request.use((config) => {
     const branchScopedPath = path === 'employees/' || path === 'devices/'
       || path.startsWith('attendance/admin/') || path === 'attendance/admin/'
       || path === 'attendance-permissions/'
+      || path.startsWith('leaves/approvals/')
     const branchId = window.localStorage.getItem(SELECTED_BRANCH_KEY)
     if (branchScopedPath && branchId && config.params?.branch == null) {
       config.params = { ...config.params, branch: branchId }

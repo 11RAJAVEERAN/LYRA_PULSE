@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:dio/dio.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../app/theme/app_colors.dart';
 import 'package:get/get.dart';
@@ -40,6 +41,26 @@ class LeaveController extends GetxController {
 
   List<LeaveModel> get historyLeaves =>
       leaveList.where((e) => e.status != 'Pending').toList();
+
+  List<LeaveModel> get approvedLeaves =>
+      leaveList.where((leave) => leave.status == 'Approved').toList();
+
+  bool isApprovedDate(DateTime date) {
+    final day = DateTime(date.year, date.month, date.day);
+    return approvedLeaves.any((leave) {
+      final start = DateTime(leave.startDate.year, leave.startDate.month, leave.startDate.day);
+      final end = DateTime(leave.endDate.year, leave.endDate.month, leave.endDate.day);
+      return !day.isBefore(start) && !day.isAfter(end);
+    });
+  }
+
+  bool hasApprovedOverlap(DateTime start, DateTime end) {
+    return approvedLeaves.any((leave) {
+      final approvedStart = DateTime(leave.startDate.year, leave.startDate.month, leave.startDate.day);
+      final approvedEnd = DateTime(leave.endDate.year, leave.endDate.month, leave.endDate.day);
+      return !end.isBefore(approvedStart) && !start.isAfter(approvedEnd);
+    });
+  }
 
   double get totalAvailableLeaves {
     return leaveBalances.entries
@@ -88,6 +109,9 @@ bool get isSingleDay {
     if (endDate.value!.isBefore(startDate.value!)) {
       return false;
     }
+    if (hasApprovedOverlap(startDate.value!, endDate.value!)) {
+      return false;
+    }
 
     if (selectedLeaveType.value != 'LWP' &&
         calculatedDays > selectedLeaveBalance) {
@@ -107,13 +131,20 @@ bool get isSingleDay {
     loadLeaves();
   }
 
-  void loadLeaves() {
-    leaveList.assignAll(_service.getLeaves());
-    leaveBalances.assignAll(_service.getLeaveBalances());
+  Future<void> loadLeaves() async {
+    isLoading.value = true;
+    try {
+      leaveList.assignAll(await _service.getLeaves());
+    } catch (_) {
+      Get.snackbar('Unable to load leaves', 'Please try again.');
+    } finally {
+      isLoading.value = false;
+    }
   }
 
   void changeTab(int index) {
     selectedTab.value = index;
+    loadLeaves();
   }
 
   void selectLeaveType(String? value) {
@@ -153,6 +184,10 @@ void _syncDuration() {
 
 void setStartDate(DateTime date) {
   final d = DateTime(date.year, date.month, date.day);
+  if (isApprovedDate(d)) {
+    Get.snackbar('Date unavailable', 'This date already has approved leave.');
+    return;
+  }
   startDate.value = d;
 
   // End date illana, illa start-ku munnadi irundha, end = start (one day leave)
@@ -163,7 +198,14 @@ void setStartDate(DateTime date) {
 }
 
 void setEndDate(DateTime date) {
-  endDate.value = DateTime(date.year, date.month, date.day);
+  final end = DateTime(date.year, date.month, date.day);
+  final start = startDate.value;
+  if (start == null) return;
+  if (hasApprovedOverlap(start, end)) {
+    Get.snackbar('Date unavailable', 'The selected range includes an approved leave date.');
+    return;
+  }
+  endDate.value = end;
   _syncDuration();
 }
 
@@ -206,28 +248,19 @@ void setEndDate(DateTime date) {
     isLoading.value = true;
 
     try {
-      final leave = LeaveModel(
-        id: DateTime.now().microsecondsSinceEpoch.toString(),
+      await _service.applyLeave(
         leaveType: selectedLeaveType.value,
         startDate: startDate.value!,
         endDate: endDate.value!,
         duration: selectedDuration.value,
-        totalDays: calculatedDays,
         reason: reason.value.trim(),
-        status: 'Pending',
-        appliedDate: DateTime.now(),
       );
+      await loadLeaves();
+      clearForm();
+      Get.back();
+      await Future<void>.delayed(const Duration(milliseconds: 250));
 
-      final success = await _service.applyLeave(leave);
-
-      if (success) {
-        loadLeaves();
-        clearForm();
-
-        Get.back();
-
-        // UI only: dialog styling
-        Get.dialog(
+      await Get.dialog<void>(
           Dialog(
             backgroundColor: AppColors.surface,
             surfaceTintColor: Colors.transparent,
@@ -242,20 +275,17 @@ void setEndDate(DateTime date) {
           ),
           barrierDismissible: false,
         );
-      }
     } catch (e) {
-      Get.snackbar('Error', 'Unable to apply leave.');
+      Get.snackbar('Unable to apply leave', _apiErrorMessage(e));
     } finally {
       isLoading.value = false;
     }
   }
 
   Future<void> withdrawLeave(String id) async {
-    final success = await _service.withdrawLeave(id);
-
-    if (success) {
-      loadLeaves();
-
+    try {
+      await _service.withdrawLeave(id);
+      await loadLeaves();
       Get.back();
 
       Get.snackbar(
@@ -263,12 +293,28 @@ void setEndDate(DateTime date) {
         'Leave withdrawn successfully.',
         snackPosition: SnackPosition.BOTTOM,
       );
-    } else {
+    } catch (error) {
       Get.snackbar(
-        'Error',
-        'Unable to withdraw this leave.',
+        'Unable to withdraw leave',
+        _apiErrorMessage(error),
       );
     }
+  }
+
+  String _apiErrorMessage(Object error) {
+    if (error is DioException) {
+      final data = error.response?.data;
+      if (data is Map) {
+        final message = data['message'] ?? data['detail'];
+        if (message != null && message.toString().isNotEmpty) return message.toString();
+        for (final entry in data.entries) {
+          final value = entry.value;
+          if (value is List && value.isNotEmpty) return value.first.toString();
+          if (value is String && value.isNotEmpty) return value;
+        }
+      }
+    }
+    return 'Please check your connection and try again.';
   }
 
   @override

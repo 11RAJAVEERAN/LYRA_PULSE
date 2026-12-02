@@ -51,7 +51,7 @@ class LeaveScreen extends GetView<LeaveController> {
 
               return RefreshIndicator(
                 onRefresh: () async {
-                  controller.loadLeaves();
+                  await controller.loadLeaves();
                 },
                 child: ListView.builder(
                   padding: const EdgeInsets.fromLTRB(16, 6, 16, 100),
@@ -61,7 +61,7 @@ class LeaveScreen extends GetView<LeaveController> {
 
                     return LeaveCard(
                       leave: leave,
-                      onWithdraw: isPending
+                      onWithdraw: (isPending || leave.status == 'Approved')
                           ? () {
                               Get.bottomSheet(
                                 WithdrawBottomSheet(leave: leave),
@@ -87,7 +87,8 @@ class LeaveScreen extends GetView<LeaveController> {
         backgroundColor: AppColors.primaryBlue,
         foregroundColor: AppColors.surface,
         elevation: 5,
-        onPressed: () {
+        onPressed: () async {
+          await controller.loadLeaves();
           controller.clearForm();
           Get.toNamed(AppRoutes.applyLeave);
         },

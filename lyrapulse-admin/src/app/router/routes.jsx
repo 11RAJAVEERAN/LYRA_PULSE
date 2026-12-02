@@ -26,6 +26,7 @@ import { BulkAttendanceAdjustmentsPage } from '../../features/payroll/pages/Bulk
 import { CompaniesPage } from '../../features/companies/pages/CompaniesPage'
 import { BranchesPage } from '../../features/branches/pages/BranchesPage'
 import { PermissionRoute } from './PermissionRoute'
+import { ApprovalRequestsPage } from '../../features/approvalRequests/pages/ApprovalRequestsPage'
 
 export const routes = [
   {
@@ -56,6 +57,7 @@ export const routes = [
             element: <AttendancePage />,
           },
           { path: ROUTES.bulkAttendanceAdjustments, element: <BulkAttendanceAdjustmentsPage /> },
+          { path: ROUTES.approvalRequests, element: <PermissionRoute permission="employees.view_employee"><ApprovalRequestsPage /></PermissionRoute> },
           { path: ROUTES.shifts, element: <ShiftsPage /> },
           { path: ROUTES.shiftAssignments, element: <ShiftAssignmentsPage /> },
           {
@@ -84,7 +86,7 @@ export const routes = [
           },
           {
             path: ROUTES.companies,
-            element: <PermissionRoute roles={['SUPERADMIN']}><CompaniesPage /></PermissionRoute>,
+            element: <PermissionRoute globalOnly><CompaniesPage /></PermissionRoute>,
           },
           {
             path: ROUTES.branches,

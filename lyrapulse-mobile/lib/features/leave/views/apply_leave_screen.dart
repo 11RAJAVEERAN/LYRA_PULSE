@@ -72,6 +72,15 @@ class ApplyLeaveScreen extends GetView<LeaveController> {
                 ],
               );
             }),
+            Obx(() => controller.approvedLeaves.isEmpty
+                ? const SizedBox.shrink()
+                : Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      'Dates with approved leave are unavailable.',
+                      style: GoogleFonts.inter(color: AppColors.textSecondary, fontSize: 12),
+                    ),
+                  )),
             const SizedBox(height: 22),
             _heading('Applying Leave For'),
             const SizedBox(height: 10),
@@ -308,11 +317,22 @@ class ApplyLeaveScreen extends GetView<LeaveController> {
         ? (controller.startDate.value ?? todayOnly)
         : (controller.endDate.value ?? first);
 
+    final last = DateTime(today.year + 1, 12, 31);
+    var suggested = initial.isBefore(first) ? first : initial;
+    while (!suggested.isAfter(last) && controller.isApprovedDate(suggested)) {
+      suggested = suggested.add(const Duration(days: 1));
+    }
+    if (suggested.isAfter(last)) {
+      Get.snackbar('No available date', 'There are no selectable dates in this range.');
+      return;
+    }
+
     final picked = await showDatePicker(
       context: context,
-      initialDate: initial.isBefore(first) ? first : initial,
+      initialDate: suggested,
       firstDate: first,
-      lastDate: DateTime(today.year + 1, 12, 31),
+      lastDate: last,
+      selectableDayPredicate: (day) => !controller.isApprovedDate(day),
     );
 
     if (picked == null) return;

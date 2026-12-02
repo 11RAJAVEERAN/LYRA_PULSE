@@ -10,6 +10,7 @@ export const ROUTES = {
   shiftAssignments: '/shift-assignments',
   attendanceDetails: '/attendance/:id',
   leaves: '/leaves',
+  approvalRequests: '/approval-requests',
   permissions: '/permissions',
   companies: '/companies',
   branches: '/branches',

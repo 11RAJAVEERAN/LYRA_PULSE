@@ -2,14 +2,16 @@ import { Alert, Box, Button, Stack, Typography } from '@mui/material'
 import { Link } from 'react-router-dom'
 import { authService } from '../../services/authService'
 
-export function PermissionRoute({ permission, roles = [], children }) {
+export function PermissionRoute({ permission, roles = [], globalOnly = false, children }) {
   const user = authService.getCurrentUser()
-  const allowed = roles.includes(user?.role)
-    || (permission && (
-      user?.role === 'SUPERADMIN'
-      || user?.permissions?.includes('*')
-      || user?.permissions?.includes(permission)
-    ))
+  const allowed = globalOnly
+    ? user?.is_global === true
+    : roles.includes(user?.role)
+      || (permission && (
+        user?.role === 'SUPERADMIN'
+        || user?.permissions?.includes('*')
+        || user?.permissions?.includes(permission)
+      ))
 
   if (allowed) return children
 
