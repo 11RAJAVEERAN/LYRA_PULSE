@@ -42,45 +42,45 @@ class HomeDateCalendar extends StatelessWidget {
           child: Material(
             color: AppColors.surfaceMuted,
             borderRadius: BorderRadius.circular(30),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(30),
-              onTap: onToggle,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 13,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(30),
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.calendar_month_rounded,
-                      color: AppColors.secondary,
-                      size: 21,
-                    ),
-                    const SizedBox(width: 12),
-                    Text(
-                      dateLabel,
-                      style: GoogleFonts.inter(
-                        color: AppColors.textPrimary,
-                        fontSize: 13,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Icon(
-                      showCalendar
-                          ? Icons.keyboard_arrow_up_rounded
-                          : Icons.keyboard_arrow_down_rounded,
-                      color: AppColors.textSecondary,
-                    ),
-                  ],
-                ),
-              ),
-            ),
+            // child: InkWell(
+            //   borderRadius: BorderRadius.circular(30),
+            //   onTap: onToggle,
+            //   child: Container(
+            //     padding: const EdgeInsets.symmetric(
+            //       horizontal: 13,
+            //       vertical: 10,
+            //     ),
+            //     decoration: BoxDecoration(
+            //       borderRadius: BorderRadius.circular(30),
+            //       border: Border.all(color: AppColors.border),
+            //     ),
+            //     child: Row(
+            //       mainAxisSize: MainAxisSize.min,
+            //       children: [
+            //         const Icon(
+            //           Icons.calendar_month_rounded,
+            //           color: AppColors.secondary,
+            //           size: 21,
+            //         ),
+            //         const SizedBox(width: 12),
+            //         Text(
+            //           dateLabel,
+            //           style: GoogleFonts.inter(
+            //             color: AppColors.textPrimary,
+            //             fontSize: 13,
+            //           ),
+            //         ),
+            //         const SizedBox(width: 12),
+            //         Icon(
+            //           showCalendar
+            //               ? Icons.keyboard_arrow_up_rounded
+            //               : Icons.keyboard_arrow_down_rounded,
+            //           color: AppColors.textSecondary,
+            //         ),
+            //       ],
+            //     ),
+            //   ),
+            // ),
           ),
         ),
         if (showCalendar) ...[
