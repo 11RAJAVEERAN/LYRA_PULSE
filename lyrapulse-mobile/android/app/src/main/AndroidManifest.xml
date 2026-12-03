@@ -11,7 +11,7 @@
     <uses-feature android:name="android.hardware.location.gps" android:required="false"/>
 
     <application
-        android:label="lyrapulse_mobile"
+        android:label="Lyra pulse"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
