@@ -149,17 +149,17 @@ class AttendanceCalendarGrid extends StatelessWidget {
                 controller.selectDate(day);
                 onDateTap?.call(date);
               },
-              borderRadius: BorderRadius.circular(100),
+              borderRadius: BorderRadius.circular(5),
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 160),
+                duration: const Duration(milliseconds: 16),
                 decoration: BoxDecoration(
                   color: useSelectedStyle ? AppColors.infoSurface : baseColor,
-                  borderRadius: BorderRadius.circular(100),
+                  borderRadius: BorderRadius.circular(5),
                   border: Border.all(
                     color: (selected || isToday)
                         ? AppColors.primaryBlue
                         : _borderColor(key),
-                    width: (selected || isToday) ? 2.8 : 2,
+                    width: (selected || isToday) ? 1.8 : 1,
                   ),
                 ),
                 child: Stack(
