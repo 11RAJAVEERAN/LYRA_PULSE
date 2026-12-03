@@ -13,46 +13,67 @@ class AttendanceCalendarGrid extends StatelessWidget {
     this.onDateTap,
   });
 
-  Color _statusColor(String status) {
-    switch (status) {
+  // Entha format-la status vandhaalum standard key-a maathum
+  String _normalize(String status) {
+    final s = status.toLowerCase().replaceAll(RegExp(r'[\s_\-]'), '');
+    if (s.contains('absent') || s == 'a') return 'absent';
+    if (s.contains('present') || s == 'p') return 'present';
+    if (s.contains('halfday')) return 'halfday';
+    if (s.contains('onleave') || s == 'leave') return 'leave';
+    if (s.contains('weekoff')) return 'weekoff';
+    if (s.contains('holiday')) return 'holiday';
+    if (s.contains('punch')) return 'puncherror';
+    if (s.contains('late')) return 'late';
+    return s;
+  }
+
+  Color _statusColor(String key) {
+    switch (key) {
       case 'present':
-        return AppColors.successBackground;
+        return const Color(0xFFBBF7D0); // green bg
       case 'absent':
-        return AppColors.errorBackground;
+        return const Color(0xFFFECACA); // red bg
       case 'leave':
         return AppColors.secondarySoft;
-      case 'halfDay':
+      case 'halfday':
+      case 'late':
+      case 'puncherror':
         return AppColors.warningBackground;
-      case 'weekOff':
-        return AppColors.surfaceMuted;
       case 'holiday':
         return AppColors.infoSurface;
-      case 'late':
-      case 'punchError':
-        return AppColors.warningBackground;
+      case 'weekoff':
       default:
         return AppColors.surfaceMuted;
     }
   }
 
-  Color _textColor(String status) {
-    switch (status) {
+  Color _textColor(String key) {
+    switch (key) {
       case 'present':
-        return AppColors.successDark;
+        return const Color(0xFF16A34A); // green text
       case 'absent':
-        return AppColors.errorDark;
+        return const Color(0xFFDC2626); // red text
       case 'leave':
         return AppColors.secondaryDark;
-      case 'halfDay':
+      case 'halfday':
       case 'late':
-      case 'punchError':
+      case 'puncherror':
         return AppColors.warningDark;
       case 'holiday':
         return AppColors.accent;
-      case 'weekOff':
-        return AppColors.textSecondary;
       default:
         return AppColors.textSecondary;
+    }
+  }
+
+  Color _borderColor(String key) {
+    switch (key) {
+      case 'present':
+        return AppColors.success.withValues(alpha: 0.3);
+      case 'absent':
+        return AppColors.error.withValues(alpha: 0.3);
+      default:
+        return AppColors.border;
     }
   }
 
@@ -71,13 +92,13 @@ class AttendanceCalendarGrid extends StatelessWidget {
             return Expanded(
               child: Center(
                 child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: 12),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
                   child: Text(
                     day,
                     style: GoogleFonts.inter(
                       color: AppColors.textSecondary,
                       fontSize: 12,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
@@ -93,7 +114,7 @@ class AttendanceCalendarGrid extends StatelessWidget {
             crossAxisCount: 7,
             mainAxisSpacing: 7,
             crossAxisSpacing: 7,
-            childAspectRatio: 0.88,
+            childAspectRatio: 0.99,
           ),
           itemBuilder: (context, index) {
             final day = index - offset + 1;
@@ -111,28 +132,34 @@ class AttendanceCalendarGrid extends StatelessWidget {
                 date.month == today.month &&
                 date.day == today.day;
 
-            final status = controller.statusForDay(day);
-            final baseColor = _statusColor(status);
-            final baseTextColor = _textColor(status);
+            final rawStatus = controller.statusForDay(day);
+            final key = _normalize(rawStatus);
+
+            // Debug: status enna varudhu nu console-la paaru (later remove pannu)
+
+            final baseColor = _statusColor(key);
+            final baseTextColor = _textColor(key);
+
+            // Present / Absent-na selected-a irundhaalum status color-a irukkum
+            final keepStatusBg = key == 'present' || key == 'absent';
+            final useSelectedStyle = selected && !keepStatusBg;
 
             return InkWell(
               onTap: () {
                 controller.selectDate(day);
                 onDateTap?.call(date);
               },
-              borderRadius: BorderRadius.circular(9),
+              borderRadius: BorderRadius.circular(100),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 160),
                 decoration: BoxDecoration(
-                  color: selected ? AppColors.infoSurface : baseColor,
-                  borderRadius: BorderRadius.circular(9),
+                  color: useSelectedStyle ? AppColors.infoSurface : baseColor,
+                  borderRadius: BorderRadius.circular(100),
                   border: Border.all(
-                    color: selected
+                    color: (selected || isToday)
                         ? AppColors.primaryBlue
-                        : isToday
-                            ? AppColors.primaryBlue
-                            : AppColors.border,
-                    width: selected || isToday ? 1.8 : 1,
+                        : _borderColor(key),
+                    width: (selected || isToday) ? 2.8 : 2,
                   ),
                 ),
                 child: Stack(
@@ -142,22 +169,22 @@ class AttendanceCalendarGrid extends StatelessWidget {
                         '$day',
                         style: GoogleFonts.inter(
                           fontSize: 14,
-                          fontWeight: selected || isToday
-                              ? FontWeight.w700
+                          fontWeight: (selected || isToday)
+                              ? FontWeight.w600
                               : FontWeight.w500,
-                          color: selected
+                          color: useSelectedStyle
                               ? AppColors.primaryBlue
                               : baseTextColor,
                         ),
                       ),
                     ),
-                    if (status == 'late' || status == 'punchError')
+                    if (key == 'late' || key == 'puncherror')
                       Positioned(
                         bottom: 3,
                         left: 0,
                         right: 0,
                         child: Icon(
-                          status == 'late'
+                          key == 'late'
                               ? Icons.access_time_rounded
                               : Icons.warning_amber_rounded,
                           size: 11,
