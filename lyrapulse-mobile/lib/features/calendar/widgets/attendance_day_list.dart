@@ -37,7 +37,7 @@ class AttendanceDayList extends StatelessWidget {
       case 'halfDay':
       case 'late':
       case 'punchError':
-        return AppColors.warning;
+        return AppColors.warningDark;
       case 'holiday':
         return AppColors.accent;
       case 'weekOff':
