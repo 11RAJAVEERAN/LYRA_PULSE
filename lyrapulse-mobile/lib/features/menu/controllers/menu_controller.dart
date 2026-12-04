@@ -6,8 +6,7 @@ import 'package:get/get.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../auth/controllers/auth_controller.dart';
-import '../../notification/views/notification_screen.dart';
-import 'upcoming_shifts_controller.dart';
+import '../../notification/views/notification_view.dart';import 'upcoming_shifts_controller.dart';
 import '../views/upcoming_shifts_screen.dart';
 import '../../profile/bindings/profile_binding.dart';
 import '../../profile/views/profile_screen.dart';
@@ -44,7 +43,7 @@ class LyraMenuController extends GetxController {
   // Notifications
   void openNotifications() {
     selectedMenu.value = 'Notifications';
-    Get.to(() => NotificationScreen());
+    Get.to(() => NotificationView());
   }
 
   // Schedule

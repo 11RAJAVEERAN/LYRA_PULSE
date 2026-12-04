@@ -1,7 +1,10 @@
 
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
+
 import '../../../app/theme/app_colors.dart';
+import '../../notification/controllers/notification_controller.dart';
 
 class HomeHeader extends StatelessWidget {
   final String employeeName;
@@ -15,6 +18,9 @@ class HomeHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final notificationController =
+        Get.find<NotificationController>();
+
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
       decoration: BoxDecoration(
@@ -30,6 +36,7 @@ class HomeHeader extends StatelessWidget {
       child: Row(
         children: [
           const SizedBox(width: 5),
+
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -55,19 +62,63 @@ class HomeHeader extends StatelessWidget {
               ],
             ),
           ),
+
           Material(
             color: AppColors.surface,
             shape: const CircleBorder(),
             child: InkWell(
               customBorder: const CircleBorder(),
               onTap: onNotificationTap,
-              child: const SizedBox(
-                width: 26,
-                height: 26,
-                child: Icon(
-                  Icons.notifications,
-                  color: AppColors.primary,
-                  size: 24,
+              child: SizedBox(
+                width: 40,
+                height: 40,
+                child: Center(
+                  child: Obx(() {
+                    final count =
+                        notificationController.unreadCount.value;
+
+                    return Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        const Center(
+                          child: Icon(
+                            Icons.notifications,
+                            color: AppColors.primary,
+                            size: 24,
+                          ),
+                        ),
+
+                        if (count > 0)
+                          Positioned(
+                            top: -5,
+                            right: -9,
+                            child: Container(
+                              constraints: const BoxConstraints(
+                                minWidth: 17,
+                                minHeight: 17,
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 2,
+                              ),
+                              decoration: const BoxDecoration(
+                                color: Colors.red,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Text(
+                                count > 99 ? '99+' : '$count',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    );
+                  }),
                 ),
               ),
             ),
