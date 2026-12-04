@@ -32,4 +32,6 @@ class ReportPageSerializer(serializers.Serializer):
     results = serializers.ListField(child=serializers.JSONField())
     source_available = serializers.BooleanField(required=False)
     leave_holiday_source_available = serializers.BooleanField(required=False)
+    attendance_calculation_available = serializers.BooleanField(required=False)
+    leave_classification_integration_available = serializers.BooleanField(required=False)
     message = serializers.CharField(required=False)

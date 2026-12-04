@@ -85,6 +85,7 @@ class ShiftDaySchedule(models.Model):
     end_time = models.TimeField(null=True, blank=True)
     break_start_time = models.TimeField(null=True, blank=True)
     break_end_time = models.TimeField(null=True, blank=True)
+    ends_next_day = models.BooleanField(default=False)
 
     class Meta:
         ordering = ("weekday",)
@@ -93,9 +94,12 @@ class ShiftDaySchedule(models.Model):
             models.CheckConstraint(
                 condition=(
                     Q(is_working=False, start_time__isnull=True, end_time__isnull=True,
+                      ends_next_day=False,
                       break_start_time__isnull=True, break_end_time__isnull=True)
-                    | Q(is_working=True, start_time__isnull=False, end_time__isnull=False,
+                    | Q(is_working=True, start_time__isnull=False, end_time__isnull=False, ends_next_day=False,
                         start_time__lt=F("end_time"))
+                    | Q(is_working=True, start_time__isnull=False, end_time__isnull=False, ends_next_day=True,
+                        end_time__lt=F("start_time"))
                 ),
                 name="shift_day_working_time_consistency",
             ),
@@ -106,9 +110,12 @@ class ShiftDaySchedule(models.Model):
             ),
             models.CheckConstraint(
                 condition=(Q(break_start_time__isnull=True)
-                           | Q(start_time__lt=F("break_start_time"),
-                               break_start_time__lt=F("break_end_time"),
-                               break_end_time__lt=F("end_time"))),
+                           | (Q(ends_next_day=False, start_time__lt=F("break_start_time"),
+                                break_start_time__lt=F("break_end_time"), break_end_time__lt=F("end_time")))
+                           | (Q(ends_next_day=True) & (
+                                Q(start_time__lt=F("break_start_time"), break_start_time__lt=F("break_end_time"))
+                                | Q(break_start_time__lt=F("break_end_time"), break_end_time__lt=F("end_time"))
+                           ))),
                 name="shift_day_break_inside_shift",
             ),
         ]
@@ -122,10 +129,16 @@ class ShiftDaySchedule(models.Model):
             return None
         start = datetime.combine(date.min, self.start_time)
         end = datetime.combine(date.min, self.end_time)
+        if self.ends_next_day:
+            end += __import__("datetime").timedelta(days=1)
         seconds = int((end - start).total_seconds())
         if self.break_start_time is not None and self.break_end_time is not None:
             break_start = datetime.combine(date.min, self.break_start_time)
             break_end = datetime.combine(date.min, self.break_end_time)
+            if self.ends_next_day and self.break_end_time <= self.start_time:
+                break_end += __import__("datetime").timedelta(days=1)
+            if self.ends_next_day and self.break_start_time <= self.start_time:
+                break_start += __import__("datetime").timedelta(days=1)
             seconds -= int((break_end - break_start).total_seconds())
         return seconds
 

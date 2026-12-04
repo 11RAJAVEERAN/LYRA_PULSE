@@ -27,6 +27,7 @@ import { CompaniesPage } from '../../features/companies/pages/CompaniesPage'
 import { BranchesPage } from '../../features/branches/pages/BranchesPage'
 import { PermissionRoute } from './PermissionRoute'
 import { ApprovalRequestsPage } from '../../features/approvalRequests/pages/ApprovalRequestsPage'
+import { AttendanceRulesPage } from '../../features/attendanceRules/pages/AttendanceRulesPage'
 
 export const routes = [
   {
@@ -56,6 +57,7 @@ export const routes = [
             path: ROUTES.attendance,
             element: <AttendancePage />,
           },
+          { path: ROUTES.attendanceRules, element: <PermissionRoute permission="attendance.view_attendancepolicy"><AttendanceRulesPage /></PermissionRoute> },
           { path: ROUTES.bulkAttendanceAdjustments, element: <BulkAttendanceAdjustmentsPage /> },
           { path: ROUTES.approvalRequests, element: <PermissionRoute permission="employees.view_employee"><ApprovalRequestsPage /></PermissionRoute> },
           { path: ROUTES.shifts, element: <ShiftsPage /> },

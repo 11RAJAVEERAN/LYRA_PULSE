@@ -14,8 +14,36 @@ from .bulk_adjustment_api import (
     AttendanceAdjustmentGridView,
 )
 from .attendance_log_views import AttendanceLogView, AttendancePunchCreateView, AttendancePunchUpdateView
+from .policy_views import (
+    AttendancePolicyArchiveView, AttendancePolicyAuditView, AttendancePolicyCloneView,
+    AttendancePolicyDetailView, AttendancePolicyListCreateView, AttendancePolicyOptionsView,
+    AttendancePolicyPublishView, AttendancePolicyResolveView, AttendancePolicyVersionDetailView,
+    AttendancePolicyVersionsView, AttendancePolicyBreaksView,
+)
+from .rule_views import (
+    HolidayCalendarView, HolidayCompOffView, HistoricalRecalculationApproveView,
+    HistoricalRecalculationApplyView, HistoricalRecalculationHistoryView,
+    HistoricalRecalculationPreviewView,
+)
 
 urlpatterns = [
+    path("holidays/", HolidayCalendarView.as_view(), name="attendance-holiday-calendar"),
+    path("holidays/<int:holiday_id>/comp-off/", HolidayCompOffView.as_view(), name="attendance-holiday-comp-off"),
+    path("recalculations/preview/", HistoricalRecalculationPreviewView.as_view(), name="attendance-recalculation-preview"),
+    path("recalculations/history/", HistoricalRecalculationHistoryView.as_view(), name="attendance-recalculation-history"),
+    path("recalculations/<int:recalculation_id>/approve/", HistoricalRecalculationApproveView.as_view(), name="attendance-recalculation-approve"),
+    path("recalculations/<int:recalculation_id>/apply/", HistoricalRecalculationApplyView.as_view(), name="attendance-recalculation-apply"),
+    path("policies/options/", AttendancePolicyOptionsView.as_view(), name="attendance-policy-options"),
+    path("policies/resolve/", AttendancePolicyResolveView.as_view(), name="attendance-policy-resolve"),
+    path("policies/", AttendancePolicyListCreateView.as_view(), name="attendance-policy-list-create"),
+    path("policies/<int:policy_id>/", AttendancePolicyDetailView.as_view(), name="attendance-policy-detail"),
+    path("policies/<int:policy_id>/versions/", AttendancePolicyVersionsView.as_view(), name="attendance-policy-versions"),
+    path("policies/<int:policy_id>/versions/<int:version_id>/", AttendancePolicyVersionDetailView.as_view(), name="attendance-policy-version-detail"),
+    path("policies/<int:policy_id>/versions/<int:version_id>/breaks/", AttendancePolicyBreaksView.as_view(), name="attendance-policy-breaks"),
+    path("policies/<int:policy_id>/versions/<int:version_id>/publish/", AttendancePolicyPublishView.as_view(), name="attendance-policy-publish"),
+    path("policies/<int:policy_id>/clone/", AttendancePolicyCloneView.as_view(), name="attendance-policy-clone"),
+    path("policies/<int:policy_id>/archive/", AttendancePolicyArchiveView.as_view(), name="attendance-policy-archive"),
+    path("policies/<int:policy_id>/audit/", AttendancePolicyAuditView.as_view(), name="attendance-policy-audit"),
     # ==========================================
     # MOBILE EMPLOYEE ATTENDANCE APIs (unchanged)
     # ==========================================

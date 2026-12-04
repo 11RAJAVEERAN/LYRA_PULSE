@@ -7,12 +7,19 @@ ROLE_PERMISSION_CODES = {
     User.Role.ADMIN: {
         "employees.view_employee", "employees.add_employee", "employees.change_employee",
         "shifts.view_shift", "shifts.manage_shifts", "shifts.view_shiftassignment", "shifts.assign_shiftassignment",
+        "attendance.view_attendancepolicy", "attendance.add_attendancepolicy", "attendance.change_attendancepolicy",
+        "attendance.manage_attendancepolicy", "attendance.publish_attendancepolicy", "attendance.assign_attendancepolicy",
     },
     User.Role.HR: {
         "employees.view_employee", "employees.add_employee", "employees.change_employee",
         "shifts.view_shift", "shifts.manage_shifts", "shifts.view_shiftassignment", "shifts.assign_shiftassignment",
+        "attendance.view_attendancepolicy", "attendance.add_attendancepolicy", "attendance.change_attendancepolicy",
+        "attendance.manage_attendancepolicy", "attendance.publish_attendancepolicy", "attendance.assign_attendancepolicy",
     },
-    User.Role.MANAGER: {"employees.view_employee", "shifts.view_shift", "shifts.view_shiftassignment"},
+    User.Role.MANAGER: {
+        "employees.view_employee", "shifts.view_shift", "shifts.view_shiftassignment",
+        "attendance.view_attendancepolicy",
+    },
 }
 
 

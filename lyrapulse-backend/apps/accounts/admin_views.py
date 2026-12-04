@@ -93,7 +93,7 @@ class AdminUserSerializer(serializers.ModelSerializer):
 
     def validate_permissions(self, values):
         parsed = [value.split(".", 1) for value in values]
-        allowed_apps = {"accounts", "employees", "branches", "departments", "designations"}
+        allowed_apps = {"accounts", "employees", "branches", "departments", "designations", "attendance"}
         if any(len(item) != 2 or item[0] not in allowed_apps for item in parsed):
             raise serializers.ValidationError("Permissions must use the app_label.codename format.")
         found = set(Permission.objects.filter(

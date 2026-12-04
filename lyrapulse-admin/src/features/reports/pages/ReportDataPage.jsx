@@ -29,18 +29,23 @@ const REPORT_COLUMNS = {
     { key: 'last_punch', label: 'Last Punch' },
     { key: 'total_working_display', label: 'Total Working Hours' },
     { key: 'total_break_display', label: 'Total Break Hours' },
+    { key: 'primary_status', label: 'Status' }, { key: 'is_late', label: 'Late' },
+    { key: 'late_minutes', label: 'Late Duration' }, { key: 'is_early_out', label: 'Early Out' },
+    { key: 'early_out_minutes', label: 'Early Out Minutes' },
   ],
   'working-hours': [
     { key: 'name', label: 'Employee', sort: 'employee_name' },
     { key: 'role', label: 'Roles', sort: 'designation' },
     { key: 'total_working_display', label: 'Total Working Hours' },
     { key: 'total_break_display', label: 'Total Break Hours' },
+    { key: 'late_days', label: 'Late Days' }, { key: 'early_out_days', label: 'Early Out Days' },
   ],
   muster: [
     { key: 'name', label: 'Employee', sort: 'employee_name' },
     { key: 'role', label: 'Roles', sort: 'designation' },
     { key: 'full_days', label: 'Full Days' }, { key: 'half_days', label: 'Half Days' },
     { key: 'absent_days', label: 'Absent Days' }, { key: 'week_off_days', label: 'Week Off' },
+    { key: 'review_days', label: 'Review Days' },
     { key: 'leave_days', label: 'Leaves' }, { key: 'holiday_days', label: 'Holidays' },
   ],
   'branch-wise-punch': [
@@ -199,7 +204,16 @@ export default function ReportDataPage({ report, title }) {
     const datesColumn = dates.map((date, index) => ({
       key: `day-${index}`,
       label: `${showDate(date)} (${new Date(`${date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short' })})`,
-      value: (row) => row.values?.[index],
+      value: (row) => {
+        const calculation = row.calculations?.[index]
+        const flags = calculation ? [
+          calculation.primary_status,
+          calculation.is_late ? `Late ${calculation.late_duration_display}` : null,
+          calculation.is_early_out ? `Early out ${calculation.early_out_minutes}m` : null,
+          calculation.is_missing_punch ? 'Missing punch' : null,
+        ].filter(Boolean).join(' · ') : ''
+        return [row.values?.[index], flags].filter(Boolean).join(' · ')
+      },
     }))
     if (report === 'daily-punch' || report === 'branch-wise-punch') return [...base, ...datesColumn]
     if (report === 'working-hours') return [...base, ...datesColumn]
@@ -306,7 +320,14 @@ export default function ReportDataPage({ report, title }) {
   }
 
   const renderCell = (row, column) => {
-    const value = column.value ? column.value(row) : row[column.key]
+    let value = column.value ? column.value(row) : row[column.key]
+    if (report === 'shift-wise' && column.key === 'primary_status') value = row.calculation?.primary_status ?? value
+    if (report === 'shift-wise' && column.key === 'is_late') value = row.calculation?.is_late === null ? 'Unavailable' : row.calculation?.is_late ? 'Yes' : 'No'
+    if (report === 'shift-wise' && column.key === 'late_minutes') value = row.calculation?.late_duration_display
+    if (report === 'shift-wise' && column.key === 'is_early_out') value = row.calculation?.is_early_out === null ? 'Unavailable' : row.calculation?.is_early_out ? 'Yes' : 'No'
+    if (report === 'shift-wise' && column.key === 'early_out_minutes') value = row.calculation?.early_out_minutes
+    if (report === 'working-hours' && column.key === 'late_days') value = row.calculations?.filter((item) => item.is_late).length ?? 0
+    if (report === 'working-hours' && column.key === 'early_out_days') value = row.calculations?.filter((item) => item.is_early_out).length ?? 0
     if (report === 'attendance-master' && column.key === 'date') return showDate(value)
     if (report === 'shift-wise' && column.key === 'date') return showDate(value)
     if ((column.key === 'leave_days' || column.key === 'holiday_days') && value === null) return 'Unavailable'

@@ -158,6 +158,8 @@ export default function AttendanceMasterPage() {
     workingHours: item.working_hours_display ?? "-",
     breakHours: item.break_hours_display ?? "-",
     status: item.classification_display ?? item.classification ?? "-",
+    late: item.calculation?.is_late === null || item.calculation?.is_late === undefined ? "Unavailable" : item.calculation.is_late ? `Late · ${item.calculation.late_duration_display}` : "No",
+    earlyOut: item.calculation?.is_early_out === null || item.calculation?.is_early_out === undefined ? "Unavailable" : item.calculation.is_early_out ? `Yes · ${item.calculation.early_out_minutes} min` : "No",
   }));
   const employeeOptions = [...new Map(allDisplayRows.map((row) => [row.employee, { value: row.employee, label: row.employee, sublabel: row.employeeCode }])).values()];
   const roleOptions = [...new Map(allDisplayRows.map((row) => {
@@ -863,6 +865,9 @@ export default function AttendanceMasterPage() {
                   Working Hours
                 </th>
 
+                <th>Late</th>
+                <th>Early Out</th>
+
                 <th>
                   Total
                   <br />
@@ -877,7 +882,7 @@ export default function AttendanceMasterPage() {
 
             <tbody>
               {loading ? (
-                <tr><td colSpan={9} className="am-empty">Loading attendance records…</td></tr>
+                <tr><td colSpan={11} className="am-empty">Loading attendance records…</td></tr>
               ) : displayRows.length > 0 ? (
                 displayRows.map((row) => (
                   <tr key={`${row.id}-${row.date}`}>
@@ -898,6 +903,8 @@ export default function AttendanceMasterPage() {
                     <td><button type="button" className="am-log-link" onClick={() => openAttendanceLog(row)}>{row.lastPunch}</button></td>
                     <td>{row.workingHours}</td>
                     <td>{row.breakHours}</td>
+                    <td>{row.late}</td>
+                    <td>{row.earlyOut}</td>
 
                     <td>
                       <button type="button" className="am-status am-log-link" onClick={() => openAttendanceLog(row)}>
@@ -916,7 +923,7 @@ export default function AttendanceMasterPage() {
                 ))
               ) : (
                 <tr>
-                  <td colSpan={9} className="am-empty">
+                  <td colSpan={11} className="am-empty">
                     {error || "No attendance records found."}
                   </td>
                 </tr>

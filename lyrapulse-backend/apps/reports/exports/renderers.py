@@ -12,6 +12,18 @@ from apps.branches.models import Branch
 from ..services.reports import REPORT_TITLES
 
 
+def _calculated_cell(value, calculation):
+    status = calculation.get("primary_status")
+    flags = [status] if str(value) != str(status) else []
+    if calculation.get("is_late"):
+        flags.append(f'Late {calculation.get("late_minutes")}m')
+    if calculation.get("is_early_out"):
+        flags.append(f'Early out {calculation.get("early_out_minutes")}m')
+    if calculation.get("is_missing_punch"):
+        flags.append("Missing punch")
+    return " · ".join(str(part) for part in [value, *flags] if part not in (None, ""))
+
+
 def _safe(value):
     value = "" if value is None else str(value)
     return "'" + value if value[:1] in ("=", "+", "-", "@", "\t", "\r") else value
@@ -21,30 +33,40 @@ def table_data(report, data):
     dates = data["dates"]
     date_headers = [f"{day:%d-%m-%Y} ({day:%A})" for day in dates]
     if report == "attendance-master":
-        headers = ["Employee", "Employee ID", "Role", "Department", "Date", "Day", "First Punch", "Last Punch", "Total Working Hours", "Total Break Hours", "Status"]
+        headers = ["Employee", "Employee ID", "Role", "Department", "Date", "Day", "First Punch", "Last Punch", "Total Working Hours", "Total Break Hours", "Status", "Late", "Late Minutes", "Early Out", "Early Out Minutes"]
         rows = [[row["employee"]["name"], row["employee"]["employee_code"],
                  row["designation"]["name"] if row.get("designation") else "",
                  row["department"]["name"] if row.get("department") else "",
                  row["attendance_date"], row["day"], row.get("first_punch_at") or "-",
                  row.get("last_punch_at") or "-", row.get("working_hours_display") or "-",
-                 row.get("break_hours_display") or "-", row.get("classification_display") or "-"]
+                 row.get("break_hours_display") or "-", row.get("classification_display") or "-",
+                 "Unavailable" if (row.get("calculation") or {}).get("is_late") is None else "Yes" if row["calculation"]["is_late"] else "No",
+                 (row.get("calculation") or {}).get("late_minutes"),
+                 "Unavailable" if (row.get("calculation") or {}).get("is_early_out") is None else "Yes" if row["calculation"]["is_early_out"] else "No",
+                 (row.get("calculation") or {}).get("early_out_minutes")]
                 for row in data["results"]]
     elif report == "shift-wise":
-        headers = ["Employee", "Employee ID", "Role", "Department", "Date", "Day", "Shift", "From", "To", "Break From", "Break To", "First Punch", "Last Punch", "Total Working Hours", "Total Break Hours"]
+        headers = ["Employee", "Employee ID", "Role", "Department", "Date", "Day", "Shift", "From", "To", "Break From", "Break To", "First Punch", "Last Punch", "Total Working Hours", "Total Break Hours", "Status", "Late", "Late Minutes", "Early Out", "Early Out Minutes"]
         rows = [[row["name"], row["employee_code"], row.get("role") or "", row.get("department") or "",
                  row["date"], row["day"], row["shift"], row["from"], row["to"], row["break_from"], row["break_to"],
-                 row["first_punch"], row["last_punch"], row.get("total_working_display") or "-", row.get("total_break_display") or "-"]
+                 row["first_punch"], row["last_punch"], row.get("total_working_display") or "-", row.get("total_break_display") or "-",
+                 row["calculation"]["primary_status"], "Unavailable" if row["calculation"]["is_late"] is None else "Yes" if row["calculation"]["is_late"] else "No",
+                 row["calculation"].get("late_minutes"), "Unavailable" if row["calculation"]["is_early_out"] is None else "Yes" if row["calculation"]["is_early_out"] else "No",
+                 row["calculation"].get("early_out_minutes")]
                 for row in data["results"]]
     elif report == "muster":
-        headers = ["Employee", "Employee ID", "Role", "Department", "Full Days", "Half Days", "Absent Days", "Week Off", "Leaves", "Holidays", *date_headers]
+        headers = ["Employee", "Employee ID", "Role", "Department", "Full Days", "Half Days", "Absent Days", "Week Off", "Review Days", "Leaves", "Holidays", *date_headers]
         rows = [[row["name"], row["employee_code"], row.get("role") or "", row.get("department") or "",
-                 row["full_days"], row["half_days"], row["absent_days"], row["week_off_days"],
+                 row["full_days"], row["half_days"], row["absent_days"], row["week_off_days"], row["review_days"],
                  row.get("leave_days") if row.get("leave_days") is not None else "Unavailable",
-                 row.get("holiday_days") if row.get("holiday_days") is not None else "Unavailable", *row["values"]]
+                 row.get("holiday_days") if row.get("holiday_days") is not None else "Unavailable",
+                 *[_calculated_cell(value, calculation) for value, calculation in zip(row["values"], row["calculations"])]]
                 for row in data["results"]]
     elif report == "leave-taken":
         headers = ["Employee", "Employee ID", "Role", "Leave Type", "From Date", "To Date", "Days", "Status"]
-        rows = []
+        rows = [[row["name"], row["employee_code"], row.get("role") or "", row["leave_type"],
+                 row["start_date"], row["end_date"], row["days"], row["status"]]
+                for row in data["results"]]
     else:
         first = data["results"][0] if data["results"] else {}
         prefix = ["Employee", "Employee ID", "Role", "Department"]
@@ -60,7 +82,7 @@ def table_data(report, data):
                 line.append(row.get("branch") or "")
             if report == "working-hours":
                 line.extend([row.get("total_working_display") or "-", row.get("total_break_display") or "-"])
-            line.extend(row.get("values", []))
+            line.extend(_calculated_cell(value, calculation) for value, calculation in zip(row.get("values", []), row.get("calculations", [])))
             rows.append(line)
     return headers, rows
 

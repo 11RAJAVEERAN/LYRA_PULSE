@@ -21,23 +21,34 @@ class DayScheduleInputSerializer(serializers.Serializer):
     end_time = serializers.TimeField(required=False, allow_null=True)
     break_start_time = serializers.TimeField(required=False, allow_null=True)
     break_end_time = serializers.TimeField(required=False, allow_null=True)
+    ends_next_day = serializers.BooleanField(required=False, default=False)
 
     def validate(self, attrs):
         weekday = attrs["weekday"]
         start, end = attrs.get("start_time"), attrs.get("end_time")
         break_start, break_end = attrs.get("break_start_time"), attrs.get("break_end_time")
+        overnight = attrs.get("ends_next_day", False)
         if not attrs["is_working"]:
             if any(value is not None for value in (start, end, break_start, break_end)):
                 raise serializers.ValidationError({"is_working": "Non-working days must not include timing or break values."})
-            attrs.update(start_time=None, end_time=None, break_start_time=None, break_end_time=None)
+            attrs.update(start_time=None, end_time=None, break_start_time=None, break_end_time=None, ends_next_day=False)
             return attrs
         if start is None or end is None:
             raise serializers.ValidationError({"start_time": "Start and end time are required for a working day."})
-        if end <= start:
-            raise serializers.ValidationError({"end_time": "End time must be later than start time. Overnight shifts are not supported yet."})
+        if (overnight and end >= start) or (not overnight and end <= start):
+            raise serializers.ValidationError({"end_time": "Choose a next-day end only when the shift crosses midnight; equal start and end times are invalid."})
         if (break_start is None) != (break_end is None):
             raise serializers.ValidationError({"break_start_time": "Provide both break start and break end, or leave both empty."})
-        if break_start is not None and not (start < break_start < break_end < end):
+        if overnight and break_start is not None and break_end is not None:
+            from datetime import datetime, timedelta
+            base = datetime.combine(timezone.localdate(), start)
+            shift_end = datetime.combine(timezone.localdate(), end) + timedelta(days=1)
+            break_start_at = datetime.combine(timezone.localdate(), break_start) + (timedelta(days=1) if break_start <= start else timedelta())
+            break_end_at = datetime.combine(timezone.localdate(), break_end) + (timedelta(days=1) if break_end <= start else timedelta())
+            inside = base < break_start_at < break_end_at < shift_end
+        else:
+            inside = break_start is not None and break_end is not None and start < break_start < break_end < end
+        if break_start is not None and not inside:
             raise serializers.ValidationError({"break_start_time": "Break must be inside shift timing and have positive duration."})
         return attrs
 
@@ -62,6 +73,7 @@ def day_output(day):
         "end_time": day.end_time,
         "break_start_time": day.break_start_time,
         "break_end_time": day.break_end_time,
+        "ends_next_day": day.ends_next_day,
         "scheduled_working_seconds": day.scheduled_working_seconds,
     }
 

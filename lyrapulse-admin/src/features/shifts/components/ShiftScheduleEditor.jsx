@@ -10,7 +10,7 @@ export const WEEKDAYS = [
 ]
 
 export const emptyDay = (weekday) => ({
-  weekday, is_working: false, start_time: null, end_time: null, break_start_time: null, break_end_time: null, break_enabled: false,
+  weekday, is_working: false, start_time: null, end_time: null, ends_next_day: false, break_start_time: null, break_end_time: null, break_enabled: false,
 })
 
 export const emptyWeek = () => WEEKDAYS.map(([weekday]) => emptyDay(weekday))
@@ -25,10 +25,13 @@ export function scheduledSeconds(day) {
   if (!day?.is_working) return null
   const start = minutes(day.start_time)
   const end = minutes(day.end_time)
-  if (start == null || end == null || end <= start) return null
+  if (start == null || end == null || (day.ends_next_day ? end >= start : end <= start)) return null
+  const shiftEnd = end + (day.ends_next_day ? 1440 : 0)
   const breakStart = minutes(day.break_start_time)
   const breakEnd = minutes(day.break_end_time)
-  return (end - start - (breakStart != null && breakEnd != null ? breakEnd - breakStart : 0)) * 60
+  const normalizedBreakStart = breakStart == null ? null : breakStart + (day.ends_next_day && breakStart <= start ? 1440 : 0)
+  const normalizedBreakEnd = breakEnd == null ? null : breakEnd + (day.ends_next_day && breakEnd <= start ? 1440 : 0)
+  return (shiftEnd - start - (normalizedBreakStart != null && normalizedBreakEnd != null ? normalizedBreakEnd - normalizedBreakStart : 0)) * 60
 }
 
 export function formatDuration(seconds) {
@@ -72,12 +75,14 @@ export function formatScheduleSummary(value) {
 }
 
 function isValidCommonTiming(common) {
-  if (!common.start_time || !common.end_time || common.end_time <= common.start_time) return false
+  if (!common.start_time || !common.end_time || (common.ends_next_day ? common.end_time >= common.start_time : common.end_time <= common.start_time)) return false
   if (!common.has_break) return true
-  return Boolean(common.break_start_time && common.break_end_time
-    && common.start_time < common.break_start_time
-    && common.break_start_time < common.break_end_time
-    && common.break_end_time < common.end_time)
+  if (!common.break_start_time || !common.break_end_time) return false
+  const start = minutes(common.start_time)
+  const end = minutes(common.end_time) + (common.ends_next_day ? 1440 : 0)
+  const breakStart = minutes(common.break_start_time) + (common.ends_next_day && minutes(common.break_start_time) <= start ? 1440 : 0)
+  const breakEnd = minutes(common.break_end_time) + (common.ends_next_day && minutes(common.break_end_time) <= start ? 1440 : 0)
+  return start < breakStart && breakStart < breakEnd && breakEnd < end
 }
 
 function TimePicker({ value, onChange, label, disabled = false }) {
@@ -124,7 +129,7 @@ function TimePicker({ value, onChange, label, disabled = false }) {
 }
 
 export function ShiftScheduleEditor({ days, onChange, errors = {} }) {
-  const [common, setCommon] = useState({ start_time: '', end_time: '', has_break: false, break_start_time: '', break_end_time: '' })
+  const [common, setCommon] = useState({ start_time: '', end_time: '', ends_next_day: false, has_break: false, break_start_time: '', break_end_time: '' })
   const workingCount = days.filter((day) => day.is_working).length
   const commonTimingValid = isValidCommonTiming(common)
 
@@ -134,6 +139,7 @@ export function ShiftScheduleEditor({ days, onChange, errors = {} }) {
       ...day,
       start_time: common.start_time,
       end_time: common.end_time,
+      ends_next_day: common.ends_next_day,
       break_start_time: common.has_break ? common.break_start_time || null : null,
       break_end_time: common.has_break ? common.break_end_time || null : null,
       break_enabled: common.has_break,
@@ -168,6 +174,7 @@ export function ShiftScheduleEditor({ days, onChange, errors = {} }) {
                 <Typography variant="body2" fontWeight={600}>End Time</Typography>
                 <TimePicker label="Common end time" value={common.end_time} onChange={(value) => setCommon((v) => ({ ...v, end_time: value ?? '' }))} />
               </Stack>
+              <FormControlLabel sx={{ m: 0, minHeight: 40, px: 1, border: 1, borderColor: 'divider', borderRadius: 1 }} control={<Switch size="small" checked={common.ends_next_day} onChange={(e) => setCommon((v) => ({ ...v, ends_next_day: e.target.checked }))} />} label={<Typography variant="body2">Ends next day</Typography>} />
             </Stack>
             <FormControlLabel
               sx={{ m: 0, minHeight: 40, px: 1, border: 1, borderColor: 'divider', borderRadius: 1, alignSelf: { xs: 'flex-start', md: 'flex-end' } }}
@@ -227,6 +234,7 @@ export function ShiftScheduleEditor({ days, onChange, errors = {} }) {
                       {timeField(day, 'start_time', 'Start')}
                       <Typography color="text.secondary">→</Typography>
                       {timeField(day, 'end_time', 'End')}
+                      <FormControlLabel sx={{ m: 0, ml: 0.5 }} control={<Switch size="small" checked={Boolean(day.ends_next_day)} onChange={(e) => onChange(updateDay(days, day.weekday, { ends_next_day: e.target.checked }))} inputProps={{ 'aria-label': `${day.weekday} shift ends next day` }} />} label={<Typography variant="caption">Next day</Typography>} />
                     </Stack>
                   ) : <Typography variant="body2" color="text.secondary">Not scheduled</Typography>}
                 </TableCell>

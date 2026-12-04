@@ -35,6 +35,7 @@ const navItems = [
       { label: 'Shifts', path: '/shifts', permission: 'shifts.view_shift' },
       { label: 'Shift Assignments', path: '/shift-assignments', permission: 'shifts.view_shift' },
       { label: 'Attendance Permission', path: '/permissions' },
+      { label: 'Attendance Rules', path: '/attendance-rules', permission: 'attendance.view_attendancepolicy' },
     ],
   },
   {
@@ -129,6 +130,7 @@ export function Sidebar({ collapsed, onToggle, onNavigate, belowHeader = false }
   const canSee = ({ superadminOnly, platformSuperadminOnly, path }) => {
     if (platformSuperadminOnly) return user?.is_global === true
     if (superadminOnly) return user?.role === 'SUPERADMIN'
+    if (path === '/attendance-rules') return user?.role === 'SUPERADMIN' || user?.permissions?.includes('*') || user?.permissions?.includes('attendance.view_attendancepolicy')
     if (path === '/employees') return user?.role === 'SUPERADMIN' || user?.permissions?.includes('employees.view_employee')
     if (path === '/attendance') return user?.role === 'SUPERADMIN' || user?.permissions?.includes('employees.view_employee')
     if (path === '/approval-requests') return user?.role === 'SUPERADMIN' || user?.permissions?.includes('employees.view_employee')
