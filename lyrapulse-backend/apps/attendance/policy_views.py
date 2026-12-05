@@ -13,9 +13,9 @@ from apps.employees.models import Employee
 from apps.organizations.models import Organization
 from apps.shifts.models import Shift
 
-from .models import AttendancePolicy, AttendancePolicyAudit, AttendancePolicyVersion
+from .models import AttendancePolicy, AttendancePolicyAudit, AttendancePolicyBreak, AttendancePolicyVersion
 from .policy_serializers import (
-    PolicyCloneSerializer, PolicyCreateSerializer, PolicyMetadataSerializer,
+    PolicyCloneSerializer, PolicyUnifiedCreateSerializer, PolicyMetadataSerializer,
     PolicyResolveQuerySerializer, PolicyVersionDatesSerializer, PolicyBreakSerializer, policy_payload, version_payload,
 )
 from .policy_services import (
@@ -103,9 +103,14 @@ class AttendancePolicyListCreateView(APIView):
     def post(self, request):
         _require(request.user, "attendance.manage_attendancepolicy")
         _require(request.user, "attendance.assign_attendancepolicy")
-        serializer = PolicyCreateSerializer(data=request.data)
+        serializer = PolicyUnifiedCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
+        publish = data.get("publish", False)
+        if publish:
+            _require(request.user, "attendance.publish_attendancepolicy")
+        initial_version = data.get("initial_version", {})
+        version_values = data.pop("validated_initial_version")
         organization = accessible_organization(request.user, data["organization_id"])
         branch, shift, employee = validate_scope_target(
             request.user, organization, data["scope"], data.get("target_id"),
@@ -121,14 +126,52 @@ class AttendancePolicyListCreateView(APIView):
             version = AttendancePolicyVersion.objects.create(
                 policy=policy, version=1, effective_from=data["effective_from"],
                 effective_to=data.get("effective_to"), created_by=request.user,
+                **{key: value for key, value in version_values.items()
+                   if key not in ("effective_from", "effective_to", "expected_updated_at")},
             )
+            created_breaks = []
+            for break_data in initial_version.get("breaks", []):
+                break_values = dict(break_data)
+                shift_id = break_values.pop("shift_id", None)
+                break_values.pop("expected_updated_at", None)
+                break_shift = Shift.objects.select_related("branch").filter(pk=shift_id).first() if shift_id else None
+                if shift_id and (break_shift is None or break_shift.branch.organization_id != organization.pk):
+                    raise ValidationError({"initial_version": {"breaks": "Select a shift in the policy organization."}})
+                if break_shift and not request.user.has_global_scope and break_shift.branch_id not in request.user.scoped_branch_ids():
+                    raise ValidationError({"initial_version": {"breaks": "Selected shift is outside your branch access."}})
+                if break_shift and policy.scope == AttendancePolicy.Scope.BRANCH and break_shift.branch_id != policy.branch_id:
+                    raise ValidationError({"initial_version": {"breaks": "Selected shift must belong to the policy branch."}})
+                if break_shift and policy.scope == AttendancePolicy.Scope.SHIFT and policy.shift_id != break_shift.pk:
+                    raise ValidationError({"initial_version": {"breaks": "Break shift must match the policy shift."}})
+                if break_shift and policy.scope == AttendancePolicy.Scope.EMPLOYEE and break_shift.branch_id != policy.employee.branch_id:
+                    raise ValidationError({"initial_version": {"breaks": "Selected shift must belong to the employee's branch."}})
+                active = break_values.get("is_active", True)
+                if active and any(
+                    item["is_active"] and item["shift"] == break_shift
+                    and break_values["start_time"] < item["end_time"]
+                    and break_values["end_time"] > item["start_time"]
+                    for item in created_breaks
+                ):
+                    raise ValidationError({"initial_version": {"breaks": "Scheduled breaks for the same shift cannot overlap."}})
+                item = AttendancePolicyBreak.objects.create(
+                    version=version, shift=break_shift, **break_values,
+                )
+                created_breaks.append({
+                    "shift": break_shift, "start_time": item.start_time,
+                    "end_time": item.end_time, "is_active": item.is_active,
+                })
         except IntegrityError as exc:
             raise ValidationError({"name": "A policy with this name already exists in the organization."}) from exc
         audit(policy, request.user, "CREATED", version=version, after={
             "name": policy.name, "scope": policy.scope, "effective_from": version.effective_from.isoformat(),
             "effective_to": version.effective_to.isoformat() if version.effective_to else None,
         })
-        return success_response(policy_payload(policy), "Draft policy saved.", status=201)
+        if publish:
+            publish_version(policy=policy, version_id=version.pk, actor=request.user)
+            policy.refresh_from_db()
+        return success_response(
+            policy_payload(policy), "Policy published." if publish else "Draft policy saved.", status=201,
+        )
 
 
 class AttendancePolicyDetailView(APIView):

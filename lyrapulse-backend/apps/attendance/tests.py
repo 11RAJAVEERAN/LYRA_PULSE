@@ -4,7 +4,7 @@ import re
 import shutil
 import tempfile
 import unittest
-from datetime import datetime, time, timezone as dt_timezone
+from datetime import datetime, time, timedelta, timezone as dt_timezone
 from decimal import Decimal
 from io import BytesIO
 from unittest.mock import patch
@@ -426,7 +426,7 @@ class CheckOutTests(AttendanceAPITestCase):
     def test_24_checkout_without_check_in_rejected(self):
         response = self.check_out()
         self.assertEqual(response.status_code, 409)
-        self.assertEqual(self.error_code(response), "NOT_CHECKED_IN")
+        self.assertEqual(self.error_code(response), "UNMATCHED_CHECK_OUT")
         self.assertEqual(Attendance.objects.count(), 0)
         self.assertEqual(self.media_files(), [])
 
@@ -487,8 +487,8 @@ class CheckOutTests(AttendanceAPITestCase):
         with patch("django.utils.timezone.now", return_value=yesterday):
             self.assertEqual(self.check_in().status_code, 201)
         with patch("django.utils.timezone.now", return_value=today):
-            self.assertEqual(self.error_code(self.check_out()), "NOT_CHECKED_IN")
-            self.assertEqual(self.check_in().status_code, 201)  # a new day gets its own row
+            self.assertEqual(self.error_code(self.check_out()), "UNMATCHED_CHECK_OUT")
+            self.assertEqual(self.check_in().status_code, 201)  # a new workday gets its own session
         self.assertEqual(Attendance.objects.count(), 2)
 
 
@@ -504,6 +504,25 @@ class TodayTests(AttendanceAPITestCase):
         self.assertIsNone(data["check_in_at"])
         self.assertIsNone(data["check_out_at"])
         self.assertRegex(data["attendance_date"], r"^\d{4}-\d{2}-\d{2}$")
+
+    def test_old_open_session_does_not_appear_as_today_or_run_the_work_timer(self):
+        today = timezone.localdate()
+        old_date = today - timedelta(days=11)
+        old_check_in = timezone.make_aware(datetime.combine(old_date, time(9)))
+        Attendance.objects.create(
+            employee=self.employee,
+            branch=self.branch,
+            attendance_date=old_date,
+            check_in_at=old_check_in,
+            source="MANUAL",
+        )
+
+        data = self.today()
+
+        self.assertEqual(data["attendance_date"], today.isoformat())
+        self.assertEqual(data["state"], "NOT_CHECKED_IN")
+        self.assertIsNone(data["check_in_at"])
+        self.assertEqual(data["sessions"], [])
 
     def test_32_checked_in(self):
         self.check_in()

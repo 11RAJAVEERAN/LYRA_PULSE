@@ -26,6 +26,10 @@ class AttendanceCalculation:
     scheduled_net_work_minutes: int | None
     actual_work_minutes: int
     actual_work_seconds: int
+    session_count: int
+    completed_session_count: int
+    incomplete_session_count: int
+    confirmed_break_seconds: int
     actual_paid_break_minutes: int | None
     actual_unpaid_break_minutes: int | None
     net_work_minutes: int
@@ -94,6 +98,16 @@ def _actual_work_seconds(sessions):
     if boundary is not None:
         seconds += int((boundary[1] - boundary[0]).total_seconds())
     return seconds, overlap
+
+
+def _confirmed_break_seconds(sessions):
+    """Count gaps only when a later check-in confirms the preceding check-out."""
+    ordered = sorted(sessions, key=lambda session: (session.check_in_at, session.pk or 0))
+    total = 0
+    for previous, following in zip(ordered, ordered[1:]):
+        if previous.check_out_at and following.check_in_at >= previous.check_out_at:
+            total += _duration_seconds(previous.check_out_at, following.check_in_at)
+    return total
 
 
 def _actual_break_seconds_in_work(sessions, actual_breaks, break_type):
@@ -191,7 +205,7 @@ def calculate_attendance_day(employee, work_date, sessions, *, branch_id=None, a
         is_early_out = early_seconds > 0
     elif not end:
         reasons.append("EARLY_OUT_UNAVAILABLE")
-    missing = any(getattr(s, "check_out_at", None) is None for s in sessions) or (not sessions and bool(schedule and schedule.is_working))
+    missing = any(getattr(s, "check_out_at", None) is None for s in sessions)
     if missing:
         reasons.append("MISSING_PUNCH")
     if overlapping_sessions:
@@ -269,7 +283,10 @@ def calculate_attendance_day(employee, work_date, sessions, *, branch_id=None, a
         timezone.localtime(start).isoformat() if start else None, timezone.localtime(end).isoformat() if end else None,
         _minutes(gross) if gross is not None else None, _minutes(paid) if gross is not None else None,
         _minutes(unpaid) if gross is not None else None, _minutes(scheduled_net) if scheduled_net is not None else None,
-        _minutes(actual_seconds), actual_seconds, actual_paid, actual_unpaid,
+        _minutes(actual_seconds), actual_seconds,
+        len(sessions), sum(1 for s in sessions if s.check_in_at and s.check_out_at and s.check_out_at >= s.check_in_at),
+        sum(1 for s in sessions if s.check_out_at is None), _confirmed_break_seconds(sessions),
+        actual_paid, actual_unpaid,
         _minutes(net_actual_seconds), net_actual_seconds, status,
         is_late, late_minutes, late_display, is_early_out, early_out_minutes, missing,
         "REVIEW" if reasons else "CALCULATED", tuple(dict.fromkeys(reasons)), timezone.now().isoformat(),

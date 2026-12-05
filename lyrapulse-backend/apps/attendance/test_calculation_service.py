@@ -53,8 +53,48 @@ class CentralAttendanceCalculationTests(TestCase):
         self.version.published_at = timezone.now()
         self.version.save()
 
-    def punch(self, hour, minute=0):
-        return timezone.make_aware(dt.datetime.combine(self.day, dt.time(hour, minute)))
+    def punch(self, hour, minute=0, second=0, microsecond=0):
+        return timezone.make_aware(dt.datetime.combine(self.day, dt.time(hour, minute, second, microsecond)))
+
+    def configure_short_shift(self):
+        schedule = self.shift.schedule_for(self.day).days.get(weekday=self.day.strftime("%A").upper())
+        schedule.start_time = dt.time(12, 25)
+        schedule.end_time = dt.time(12, 45)
+        schedule.save(update_fields=("start_time", "end_time"))
+        # These fixtures belong to the 09:00–18:00 setup and do not apply to this shift.
+        AttendancePolicyBreak.objects.filter(version=self.version).delete()
+
+    def test_short_shift_full_coverage_with_configured_policy_is_full_day_and_on_time(self):
+        self.configure_short_shift()
+        sessions = [SimpleNamespace(
+            pk=1, branch_id=self.branch.pk,
+            check_in_at=self.punch(12, 24, 53, 382032),
+            check_out_at=self.punch(13, 1, 48, 742862),
+        )]
+
+        result = calculate_attendance_day(self.employee, self.day, sessions)
+
+        self.assertEqual(result.scheduled_gross_minutes, 20)
+        self.assertEqual(result.scheduled_unpaid_break_minutes, 0)
+        self.assertEqual(result.scheduled_net_work_minutes, 20)
+        self.assertEqual(result.actual_work_minutes, 36)
+        self.assertFalse(result.is_late)
+        self.assertEqual(result.late_minutes, 0)
+        self.assertEqual(result.primary_status, "FD")
+        self.assertEqual(result.calculation_status, "CALCULATED")
+
+    def test_short_shift_with_missing_out_remains_review(self):
+        self.configure_short_shift()
+        sessions = [SimpleNamespace(
+            pk=1, branch_id=self.branch.pk,
+            check_in_at=self.punch(12, 24), check_out_at=None,
+        )]
+
+        result = calculate_attendance_day(self.employee, self.day, sessions)
+
+        self.assertTrue(result.is_missing_punch)
+        self.assertEqual(result.primary_status, "REVIEW")
+        self.assertIn("MISSING_PUNCH", result.review_reasons)
 
     def test_threshold_grace_and_scheduled_breaks_use_one_result_without_double_deduction(self):
         sessions = [
@@ -83,3 +123,26 @@ class CentralAttendanceCalculationTests(TestCase):
         self.assertFalse(result.is_late)
         self.assertEqual(result.late_minutes, 10)
         self.assertEqual(result.primary_status, "HD")
+
+    def test_break_is_confirmed_only_by_a_later_check_in(self):
+        sessions = [
+            SimpleNamespace(pk=1, branch_id=self.branch.pk, check_in_at=self.punch(9), check_out_at=self.punch(11, 30)),
+            SimpleNamespace(pk=2, branch_id=self.branch.pk, check_in_at=self.punch(12), check_out_at=self.punch(18)),
+        ]
+        result = calculate_attendance_day(self.employee, self.day, sessions)
+
+        self.assertEqual(result.session_count, 2)
+        self.assertEqual(result.completed_session_count, 2)
+        self.assertEqual(result.incomplete_session_count, 0)
+        self.assertEqual(result.confirmed_break_seconds, 30 * 60)
+        self.assertFalse(result.is_missing_punch)
+
+    def test_final_checkout_does_not_create_an_open_break_or_missing_punch(self):
+        session = SimpleNamespace(
+            pk=1, branch_id=self.branch.pk, check_in_at=self.punch(9), check_out_at=self.punch(18),
+        )
+        result = calculate_attendance_day(self.employee, self.day, [session])
+
+        self.assertEqual(result.confirmed_break_seconds, 0)
+        self.assertFalse(result.is_missing_punch)
+        self.assertEqual(result.incomplete_session_count, 0)

@@ -173,8 +173,8 @@ def _todays_attendance_exists(employee, today):
     return Attendance.objects.filter(employee=employee, attendance_date=today).exists()
 
 
-def _effective_shift_end(employee, on_date):
-    """Return today's assigned shift end as a local aware datetime, if configured."""
+def _effective_shift_window(employee, on_date):
+    """Return the assigned shift's local aware start/end, including overnight end dates."""
     assignment = (ShiftAssignment.objects
         .filter(
             employee=employee,
@@ -207,8 +207,32 @@ def _effective_shift_end(employee, on_date):
         ).order_by("weekday").first()
     if day is None:
         return None
+    local_start = datetime.combine(on_date, day.start_time)
     local_end = datetime.combine(on_date, day.end_time)
-    return timezone.make_aware(local_end, timezone.get_current_timezone())
+    if day.ends_next_day:
+        local_end += timedelta(days=1)
+    tz = timezone.get_current_timezone()
+    return timezone.make_aware(local_start, tz), timezone.make_aware(local_end, tz)
+
+
+def _effective_shift_end(employee, on_date):
+    window = _effective_shift_window(employee, on_date)
+    return window[1] if window else None
+
+
+def _attendance_work_date(employee, at):
+    """Anchor overnight-shift punches to the shift's start date."""
+    today = timezone.localdate(at)
+    previous_day = today - timedelta(days=1)
+    previous_window = _effective_shift_window(employee, previous_day)
+    if previous_window and previous_window[1].date() == today and previous_window[0] <= at:
+        open_session = Attendance.objects.filter(
+            employee=employee, attendance_date=previous_day, check_out_at__isnull=True,
+            check_in_at__lt=at,
+        ).order_by("-check_in_at", "-pk").first()
+        if open_session is not None or at <= previous_window[1]:
+            return previous_day
+    return today
 
 
 def _is_open_attendance_conflict(error):
@@ -225,7 +249,7 @@ def _is_open_attendance_conflict(error):
 @transaction.atomic
 def check_in(
     *, employee, branch, latitude=None, longitude=None, accuracy=None, location_timestamp=None, photo=None,
-    location_required=True, method=AttendanceEvent.Method.MOBILE_GPS, device=None, device_event=None,
+    location_required=True, method=AttendanceEvent.Method.MOBILE_GPS, device=None, device_event=None, occurred_at=None,
 ):
     employee = Employee.objects.select_for_update().get(pk=employee.pk)
     verification = None
@@ -235,12 +259,10 @@ def check_in(
         if not verification.verified:
             raise _outside_radius_error(verification)
 
-    now = timezone.now()  # server time; any client-supplied time is ignored
-    today = timezone.localdate(now)
+    now = occurred_at or timezone.now()  # device events retain their validated event time; mobile uses server time
+    today = _attendance_work_date(employee, now)
     already_checked_in = AttendanceError("ALREADY_CHECKED_IN", "You already have an open attendance session.", 409)
-    if _todays_attendance_exists(employee, today) and Attendance.objects.filter(
-        employee=employee, attendance_date=today, check_out_at__isnull=True
-    ).exists():
+    if Attendance.objects.filter(employee=employee, attendance_date=today, check_out_at__isnull=True).exists():
         raise already_checked_in
     latest = Attendance.objects.filter(
         employee=employee, attendance_date=today, check_out_at__isnull=False,
@@ -249,6 +271,8 @@ def check_in(
         shift_end = _effective_shift_end(employee, today)
         if shift_end is None or latest.check_out_at >= shift_end:
             raise AttendanceError("ALREADY_CHECKED_OUT", "Today's attendance is already completed.", 409)
+        if now <= latest.check_out_at:
+            raise AttendanceError("INVALID_PUNCH_SEQUENCE", "Check-in must be later than the previous check-out.", 409)
 
     lat, lon, _ = validate_coordinates(latitude, longitude) if location_required else (None, None, None)
     attendance = Attendance(
@@ -282,7 +306,7 @@ def check_in(
 @transaction.atomic
 def check_out(
     *, employee, branch, latitude=None, longitude=None, accuracy=None, location_timestamp=None, photo=None,
-    location_required=True, method=AttendanceEvent.Method.MOBILE_GPS, device=None, device_event=None,
+    location_required=True, method=AttendanceEvent.Method.MOBILE_GPS, device=None, device_event=None, occurred_at=None,
 ):
     employee = Employee.objects.select_for_update().get(pk=employee.pk)
     verification = None
@@ -292,8 +316,8 @@ def check_out(
         if not verification.verified:
             raise _outside_radius_error(verification)
 
-    now = timezone.now()
-    today = timezone.localdate(now)
+    now = occurred_at or timezone.now()
+    today = _attendance_work_date(employee, now)
     lat, lon, _ = validate_coordinates(latitude, longitude) if location_required else (None, None, None)
     attendance = None
     try:
@@ -305,9 +329,11 @@ def check_out(
             if attendance is None:
                 if Attendance.objects.filter(employee=employee, attendance_date=today, check_out_at__isnull=False).exists():
                     raise AttendanceError("ALREADY_CHECKED_OUT", "There is no open session to check out.", 409)
-                raise AttendanceError("NOT_CHECKED_IN", "You do not have an open attendance session.", 409)
+                raise AttendanceError("UNMATCHED_CHECK_OUT", "Check-in is required before check-out.", 409)
             if attendance.branch_id != branch.pk:
                 raise AttendanceError("BRANCH_MISMATCH", "Your branch changed since check-in. Please contact HR.", 409)
+            if now <= attendance.check_in_at:
+                raise AttendanceError("INVALID_PUNCH_SEQUENCE", "Check-out must be later than check-in.", 409)
             attendance.check_out_at = now
             attendance.check_out_latitude = _decimal7(lat) if lat is not None else None
             attendance.check_out_longitude = _decimal7(lon) if lon is not None else None
@@ -413,7 +439,8 @@ def _idempotent_mobile_punch_once(*, key, employee, action, payload_fingerprint,
 
 
 def today_state(employee):
-    today = timezone.localdate()
+    now = timezone.now()
+    today = _attendance_work_date(employee, now)
     sessions = list(Attendance.objects.filter(employee=employee, attendance_date=today).order_by("check_in_at"))
     open_session = next((row for row in reversed(sessions) if row.check_out_at is None), None)
     attendance = open_session or (sessions[-1] if sessions else None)

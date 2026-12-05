@@ -55,16 +55,17 @@ class FingerprintAttendanceEventView(APIView):
                 happened = values["occurred_at"]
                 if happened > timezone.now():
                     raise ValidationError({"occurred_at": "Device timestamp is ahead of the backend clock; synchronize the device clock."})
+                work_date = services._attendance_work_date(employee, happened)
                 today_open = Attendance.objects.select_for_update().filter(
                     employee=employee,
-                    attendance_date=timezone.localdate(),
+                    attendance_date=work_date,
                     check_out_at__isnull=True,
                 ).order_by("-check_in_at").first()
                 if today_open and happened <= today_open.check_in_at:
                     raise ValidationError({"occurred_at": "Event is older than the open session; check the device queue order."})
                 if not today_open:
                     latest_today = Attendance.objects.filter(
-                        employee=employee, attendance_date=timezone.localdate(),
+                        employee=employee, attendance_date=work_date,
                     ).order_by("-check_out_at", "-check_in_at").first()
                     if latest_today and latest_today.check_out_at and happened <= latest_today.check_out_at:
                         raise ValidationError({"occurred_at": "Event is older than the latest attendance action."})
@@ -73,12 +74,14 @@ class FingerprintAttendanceEventView(APIView):
                         attendance = services.check_out(
                             employee=employee, branch=device.branch, location_required=False,
                             method=AttendanceEvent.Method.BIOMETRIC, device=device, device_event=ledger,
+                            occurred_at=happened,
                         )
                         action, result = AttendanceEvent.Action.CHECK_OUT, "CHECKED_OUT"
                     else:
                         attendance = services.check_in(
                             employee=employee, branch=device.branch, location_required=False,
                             method=AttendanceEvent.Method.BIOMETRIC, device=device, device_event=ledger,
+                            occurred_at=happened,
                         )
                         action, result = AttendanceEvent.Action.CHECK_IN, "CHECKED_IN"
                 except AttendanceError as exc:
@@ -138,7 +141,7 @@ class AdminManualAttendanceView(APIView):
                 attendance = current
             else:
                 attendance = Attendance.objects.create(employee=employee, branch=employee.branch,
-                    attendance_date=timezone.localdate(now), check_in_at=now,
+                    attendance_date=services._attendance_work_date(employee, now), check_in_at=now,
                     source=AttendanceEvent.Method.MANUAL, created_by=request.user)
                 action = AttendanceEvent.Action.CHECK_IN
             AttendanceEvent.objects.create(attendance=attendance, action=action,

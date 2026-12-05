@@ -168,9 +168,10 @@ def _is_full_shift(employee, attendance_date, sessions, schedule):
     if schedule is None:
         # Keep the existing full-day default when no effective shift schedule exists.
         return True
-    shift_end = timezone.make_aware(
-        dt.datetime.combine(attendance_date, schedule.end_time), timezone.get_current_timezone(),
-    )
+    local_end = dt.datetime.combine(attendance_date, schedule.end_time)
+    if schedule.ends_next_day:
+        local_end += dt.timedelta(days=1)
+    shift_end = timezone.make_aware(local_end, timezone.get_current_timezone())
     if max(session.check_out_at for session in completed) >= shift_end:
         return True
     expected = schedule.scheduled_working_seconds

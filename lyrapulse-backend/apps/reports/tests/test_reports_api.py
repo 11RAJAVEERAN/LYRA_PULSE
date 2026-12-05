@@ -291,7 +291,8 @@ class ReportsApiTests(AdminAttendanceTestCase):
         arun = next(row for row in data["results"] if row["employee"]["employee_code"] == "EMP001")
         self.assertEqual(arun["working_seconds"], 8 * 3600 + 56 * 60)
         self.assertEqual(arun["first_punch_at"], self.arun_att.check_in_at.isoformat())
-        self.assertIsNone(arun["break_hours_display"])
+        self.assertEqual(arun["total_break_seconds"], 0)
+        self.assertEqual(arun["break_hours_display"], "0h 0m")
 
     def test_employee_date_matrix_uses_actual_attendance(self):
         response = self.get(f"{BASE}daily-punch/", start_date=self.today, end_date=self.today)

@@ -117,6 +117,11 @@ class HomeWorkingCard extends StatelessWidget {
               Obx(() {
                 final workingTime =
                     attendanceController.formattedWorkingDuration;
+                final parts = workingTime.split(':');
+                final hoursAndMinutes = parts.length >= 2
+                    ? '${parts[0]}:${parts[1]}'
+                    : workingTime;
+                final seconds = parts.length >= 3 ? parts[2] : null;
 
                 return FittedBox(
                   fit: BoxFit.scaleDown,
@@ -125,9 +130,7 @@ class HomeWorkingCard extends StatelessWidget {
                     text: TextSpan(
                       children: [
                         TextSpan(
-                          text: workingTime.length >= 5
-                              ? workingTime.substring(0, 5)
-                              : workingTime,
+                          text: hoursAndMinutes,
                           style: GoogleFonts.inter(
                             color: AppColors.surface,
                             fontSize: 30,
@@ -135,7 +138,7 @@ class HomeWorkingCard extends StatelessWidget {
                             height: 1.15,
                           ),
                         ),
-                        if (workingTime.length >= 8) ...[
+                        if (seconds != null) ...[
                           TextSpan(
                             text: ':',
                             style: GoogleFonts.inter(
@@ -146,7 +149,7 @@ class HomeWorkingCard extends StatelessWidget {
                             ),
                           ),
                           TextSpan(
-                            text: workingTime.substring(6, 8),
+                            text: seconds,
                             style: GoogleFonts.inter(
                               color: AppColors.surface,
                               fontSize: 19,

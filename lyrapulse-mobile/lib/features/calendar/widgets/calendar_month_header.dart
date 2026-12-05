@@ -50,8 +50,8 @@ class CalendarMonthHeader extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(30),
         child: SizedBox(
-          width: 46,
-          height: 46,
+          width: 40,
+          height: 40,
           child: Icon(
             icon,
             color: AppColors.primaryBlue,

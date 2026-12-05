@@ -29,8 +29,9 @@ class AttendancePolicyApiTests(TestCase):
         self.base = "/api/v1/attendance/policies/"
         self.work_date = timezone.localdate()
 
-    def create_policy(self, *, name, scope="ORGANIZATION", target_id=None, effective_from=None):
-        response = self.client.post(self.base, {
+    def create_policy(self, *, name, scope="ORGANIZATION", target_id=None, effective_from=None,
+                      initial_version=None, publish=False):
+        payload = {
             "organization_id": self.organization.pk,
             "name": name,
             "description": "Policy test fixture",
@@ -38,7 +39,12 @@ class AttendancePolicyApiTests(TestCase):
             "target_id": target_id,
             "effective_from": (effective_from or self.work_date).isoformat(),
             "effective_to": None,
-        }, format="json")
+        }
+        if initial_version is not None:
+            payload["initial_version"] = initial_version
+        if publish:
+            payload["publish"] = True
+        response = self.client.post(self.base, payload, format="json")
         self.assertEqual(response.status_code, 201, response.data)
         return response.data["data"]
 
@@ -59,6 +65,117 @@ class AttendancePolicyApiTests(TestCase):
         self.assertTrue(data["resolved"])
         self.assertEqual(data["policy"]["id"], policy["id"])
         self.assertEqual(data["version"]["id"], version_id)
+
+    def test_unified_create_saves_policy_and_complete_draft_v1_together(self):
+        policy = self.create_policy(
+            name="Unified Draft",
+            effective_from=self.work_date + dt.timedelta(days=1),
+            initial_version={
+                "automatic_classification_enabled": True,
+                "full_day_threshold_type": "PERCENTAGE", "full_day_threshold_value": "90",
+                "half_day_threshold_type": "PERCENTAGE", "half_day_threshold_value": "50",
+                "below_half_day_status": "ABSENT", "minimum_working_minutes": 30,
+                "grace_period_enabled": True, "grace_period_minutes": 7,
+                "late_calculation_method": "SHIFT_START_TO_FIRST_CHECK_IN",
+                "late_duration_display": "HOURS_MINUTES",
+                "breaks": [{
+                    "name": "Lunch", "break_type": "UNPAID", "start_time": "13:00",
+                    "end_time": "13:30", "shift_id": None, "is_active": True,
+                }],
+            },
+        )
+
+        saved_policy = AttendancePolicy.objects.get(pk=policy["id"])
+        versions = list(saved_policy.versions.all())
+        self.assertEqual(len(versions), 1)
+        version = versions[0]
+        self.assertEqual(version.version, 1)
+        self.assertEqual(version.status, AttendancePolicyVersion.Status.DRAFT)
+        self.assertTrue(version.automatic_classification_enabled)
+        self.assertEqual(str(version.full_day_threshold_value), "90.00")
+        self.assertEqual(str(version.half_day_threshold_value), "50.00")
+        self.assertEqual(version.below_half_day_status, "ABSENT")
+        self.assertEqual(version.minimum_working_minutes, 30)
+        self.assertTrue(version.grace_period_enabled)
+        self.assertEqual(version.grace_period_minutes, 7)
+        self.assertEqual(version.late_duration_display, "HOURS_MINUTES")
+        self.assertEqual(version.breaks.count(), 1)
+        self.assertEqual(version.breaks.get().name, "Lunch")
+        self.assertEqual(saved_policy.audit_entries.count(), 1)
+
+    def test_unified_create_publish_is_atomic_and_does_not_duplicate_v1(self):
+        future = self.work_date + dt.timedelta(days=2)
+        policy = self.create_policy(
+            name="Unified Published", scope="BRANCH", target_id=self.branch.pk,
+            effective_from=future, publish=True,
+            initial_version={
+                "automatic_classification_enabled": True,
+                "full_day_threshold_type": "PERCENTAGE", "full_day_threshold_value": "90",
+                "half_day_threshold_type": "PERCENTAGE", "half_day_threshold_value": "50",
+            },
+        )
+        saved_policy = AttendancePolicy.objects.get(pk=policy["id"])
+        versions = list(saved_policy.versions.all())
+        self.assertEqual(len(versions), 1)
+        self.assertEqual(versions[0].version, 1)
+        self.assertEqual(versions[0].status, AttendancePolicyVersion.Status.PUBLISHED)
+        self.assertEqual(saved_policy.status, AttendancePolicy.Status.PUBLISHED)
+        self.assertEqual(policy["status"], AttendancePolicy.Status.PUBLISHED)
+        self.assertEqual(
+            set(saved_policy.audit_entries.values_list("action", flat=True)),
+            {"CREATED", "PUBLISHED"},
+        )
+
+        rejected = self.client.post(self.base, {
+            "organization_id": self.organization.pk, "name": "Overlapping Unified Policy",
+            "scope": "BRANCH", "target_id": self.branch.pk,
+            "effective_from": (future + dt.timedelta(days=1)).isoformat(),
+            "publish": True,
+            "initial_version": {},
+        }, format="json")
+        self.assertEqual(rejected.status_code, 400, rejected.data)
+        self.assertFalse(AttendancePolicy.objects.filter(name="Overlapping Unified Policy").exists())
+        self.assertEqual(AttendancePolicy.objects.count(), 1)
+
+    def test_unified_create_validation_and_permission_failures_leave_no_policy(self):
+        invalid_rules = self.client.post(self.base, {
+            "organization_id": self.organization.pk, "name": "Invalid Unified Rules",
+            "scope": "ORGANIZATION", "effective_from": self.work_date.isoformat(),
+            "initial_version": {
+                "full_day_threshold_type": "PERCENTAGE", "full_day_threshold_value": "101",
+            },
+        }, format="json")
+        self.assertEqual(invalid_rules.status_code, 400, invalid_rules.data)
+        self.assertFalse(AttendancePolicy.objects.exists())
+
+        bad_break_target = self.client.post(self.base, {
+            "organization_id": self.organization.pk, "name": "Invalid Unified Break",
+            "scope": "ORGANIZATION", "effective_from": self.work_date.isoformat(),
+            "initial_version": {"breaks": [{
+                "name": "Out of scope", "break_type": "UNPAID", "start_time": "13:00",
+                "end_time": "13:30", "shift_id": 999999, "is_active": True,
+            }]},
+        }, format="json")
+        self.assertEqual(bad_break_target.status_code, 400, bad_break_target.data)
+        self.assertFalse(AttendancePolicy.objects.exists())
+
+        branch_admin = User.objects.create_user(
+            "9300000010", role=User.Role.ADMIN, organization=self.organization,
+        )
+        branch_admin.allowed_branches.add(self.branch)
+        branch_admin.user_permissions.add(*Permission.objects.filter(
+            content_type__app_label="attendance",
+            codename__in=("manage_attendancepolicy", "assign_attendancepolicy"),
+        ))
+        self.client.force_authenticate(branch_admin)
+        unauthorized_publish = self.client.post(self.base, {
+            "organization_id": self.organization.pk, "name": "Unauthorized Unified Publish",
+            "scope": "BRANCH", "target_id": self.branch.pk,
+            "effective_from": (self.work_date + dt.timedelta(days=1)).isoformat(),
+            "publish": True,
+        }, format="json")
+        self.assertEqual(unauthorized_publish.status_code, 403, unauthorized_publish.data)
+        self.assertFalse(AttendancePolicy.objects.exists())
 
     def test_more_specific_branch_policy_replaces_organization_policy(self):
         organization_policy = self.create_policy(name="Organization Default")

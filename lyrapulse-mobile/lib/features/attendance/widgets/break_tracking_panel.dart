@@ -271,22 +271,13 @@ class _BreakTrackingPanelState extends State<BreakTrackingPanel> {
 
                       const SizedBox(height: 12),
 
-                      if (controller.isOnBreak)
-                        Text(
-                          'You are currently on break.',
-                          style: GoogleFonts.inter(
-                            color: AppColors.warningDark,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        )
-                      else
-                        Text(
-                          'Break duration is calculated from attendance sessions.',
-                          style: GoogleFonts.inter(
-                            fontSize: 12,
-                            color: AppColors.textSecondary,
-                          ),
+                      Text(
+                        'Break duration is calculated from completed attendance sessions.',
+                        style: GoogleFonts.inter(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
                         ),
+                      ),
                     ],
                   ],
                 ),

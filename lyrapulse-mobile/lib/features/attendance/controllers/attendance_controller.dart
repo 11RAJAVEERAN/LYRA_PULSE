@@ -84,30 +84,35 @@ class AttendanceController extends GetxController {
       canCheckIn || (state?.mayNeedCheckInRefresh ?? false);
   bool get canTriggerAttendanceAction =>
       canAttemptCheckIn || canCheckOut;
-  bool get isOnBreak => state == AttendanceState.onBreak;
 
   /// Worked time derived from the backend timestamps. Reactive: read inside Obx.
   Duration get workingDuration {
     final current = today.value;
     if (current == null) return Duration.zero;
+    if (current.state == AttendanceState.notCheckedIn) return Duration.zero;
     if (current.sessions.isEmpty) {
       final start = current.checkInAt;
       if (start == null) return Duration.zero;
-      final difference = (current.checkOutAt ?? _now.value).difference(start);
+      final end = current.checkOutAt ??
+          (current.state == AttendanceState.checkedIn ? _now.value : null);
+      if (end == null) return Duration.zero;
+      final difference = end.difference(start);
       return difference.isNegative ? Duration.zero : difference;
     }
     var total = Duration.zero;
     for (final session in current.sessions) {
       final start = session.checkInAt;
       if (start == null) continue;
-      final difference = (session.checkOutAt ?? _now.value).difference(start);
+      final end = session.checkOutAt ??
+          (current.state == AttendanceState.checkedIn ? _now.value : null);
+      if (end == null) continue;
+      final difference = end.difference(start);
       if (!difference.isNegative) total += difference;
     }
     return total;
   }
 
-  /// Breaks are the gaps between preserved work-session rows. The last gap
-  /// keeps ticking while the backend reports that today's state is ON_BREAK.
+  /// Breaks are confirmed only when a later session has checked in.
   Duration get breakDuration {
     final sessions = today.value?.sessions ?? const <TodaySession>[];
     var total = Duration.zero;
@@ -116,7 +121,7 @@ class AttendanceController extends GetxController {
       if (ended == null) continue;
       final resumed = index + 1 < sessions.length
           ? sessions[index + 1].checkInAt
-          : (isOnBreak ? _now.value : null);
+          : null;
       if (resumed == null) continue;
       final gap = resumed.difference(ended);
       if (!gap.isNegative) total += gap;
@@ -151,7 +156,7 @@ class AttendanceController extends GetxController {
       case AttendanceState.checkedOut:
         return 'Completed';
       case AttendanceState.onBreak:
-        return 'On break';
+        return 'Checked out';
       case AttendanceState.notCheckedIn:
         return 'Not checked in';
       case null:
@@ -265,7 +270,7 @@ class AttendanceController extends GetxController {
   }
 
   void _syncTicker() {
-    if (state == AttendanceState.checkedIn || state == AttendanceState.onBreak) {
+    if (state == AttendanceState.checkedIn) {
       _now.value = DateTime.now();
       _ticker ??= Timer.periodic(
           const Duration(seconds: 1), (_) => _now.value = DateTime.now());

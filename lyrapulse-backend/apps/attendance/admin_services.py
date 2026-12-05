@@ -287,13 +287,15 @@ def attendance_first_last_punches(sessions):
 
 
 def total_break_seconds(sessions):
-    """Breaks are only the measured gap between a completed session and the next session that day."""
+    """Return only confirmed gaps; one completed session has zero break time."""
     ordered = sorted(sessions, key=lambda session: (session.check_in_at, session.pk or 0))
+    if not ordered:
+        return None
     total = 0
     for previous, following in zip(ordered, ordered[1:]):
         if previous.check_out_at and following.check_in_at >= previous.check_out_at:
             total += int((following.check_in_at - previous.check_out_at).total_seconds())
-    return total if len(ordered) > 1 else None
+    return total
 
 
 # ----------------------------------------------------------------------------------------------------------------

@@ -47,14 +47,11 @@ class HomeActivityCard extends StatelessWidget {
           entries.add(_activityRow('Check Out', _time(checkOut), false));
           final resumed = index + 1 < sessions.length
               ? sessions[index + 1].checkInAt
-              : (attendanceController.isOnBreak ? now : null);
+              : null;
           if (resumed != null) {
             final duration = resumed.difference(checkOut);
             if (!duration.isNegative) {
-              entries.add(_buildBreakCard(
-                duration,
-                index + 1 == sessions.length && attendanceController.isOnBreak,
-              ));
+              entries.add(_buildBreakCard(duration));
             }
           }
         }
@@ -123,7 +120,7 @@ class HomeActivityCard extends StatelessWidget {
     });
   }
 
-  Widget _buildBreakCard(Duration duration, bool isActive) {
+  Widget _buildBreakCard(Duration duration) {
     final seconds = duration.inSeconds < 0 ? 0 : duration.inSeconds;
     final minutes = seconds ~/ 60;
     final remainingSeconds = seconds % 60;
@@ -167,7 +164,7 @@ class HomeActivityCard extends StatelessWidget {
                 const SizedBox(width: 7),
                 Flexible(
                   child: Text(
-                    isActive ? '$label · Ongoing' : label,
+                    label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.inter(

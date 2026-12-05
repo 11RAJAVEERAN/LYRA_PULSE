@@ -82,6 +82,39 @@ class PolicyBreakSerializer(serializers.ModelSerializer):
         return attrs
 
 
+class PolicyInitialVersionSerializer(serializers.Serializer):
+    automatic_classification_enabled = serializers.BooleanField(required=False)
+    full_day_threshold_type = serializers.ChoiceField(choices=(("FIXED_HOURS", "Fixed hours"), ("PERCENTAGE", "Percentage")), required=False, allow_null=True)
+    full_day_threshold_value = serializers.DecimalField(max_digits=7, decimal_places=2, required=False, allow_null=True, min_value=0)
+    half_day_threshold_type = serializers.ChoiceField(choices=(("FIXED_HOURS", "Fixed hours"), ("PERCENTAGE", "Percentage")), required=False, allow_null=True)
+    half_day_threshold_value = serializers.DecimalField(max_digits=7, decimal_places=2, required=False, allow_null=True, min_value=0)
+    below_half_day_status = serializers.ChoiceField(choices=(("ABSENT", "Absent"), ("REVIEW", "Review")), required=False)
+    minimum_working_minutes = serializers.IntegerField(required=False, allow_null=True, min_value=0)
+    grace_period_enabled = serializers.BooleanField(required=False)
+    grace_period_minutes = serializers.IntegerField(required=False, allow_null=True, min_value=0)
+    late_calculation_method = serializers.ChoiceField(choices=(("SHIFT_START_TO_FIRST_CHECK_IN", "Shift start to first check-in"),), required=False)
+    late_duration_display = serializers.ChoiceField(choices=(("MINUTES", "Minutes"), ("HOURS_MINUTES", "Hours and minutes")), required=False)
+    breaks = PolicyBreakSerializer(many=True, required=False)
+
+
+class PolicyUnifiedCreateSerializer(PolicyCreateSerializer):
+    initial_version = PolicyInitialVersionSerializer(required=False)
+    publish = serializers.BooleanField(required=False, default=False, write_only=True)
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        initial = attrs.get("initial_version", {})
+        rules = {key: value for key, value in initial.items() if key != "breaks"}
+        version_data = PolicyVersionDatesSerializer(data={
+            "effective_from": attrs["effective_from"],
+            "effective_to": attrs.get("effective_to"),
+            **rules,
+        })
+        version_data.is_valid(raise_exception=True)
+        attrs["validated_initial_version"] = version_data.validated_data
+        return attrs
+
+
 class PolicyCloneSerializer(PolicyCreateSerializer):
     organization_id = serializers.IntegerField(min_value=1, required=False)
     source_version_id = serializers.IntegerField(min_value=1, required=False)

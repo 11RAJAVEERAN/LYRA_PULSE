@@ -219,8 +219,8 @@ def _master_row(row):
         "working_seconds": seconds, "working_hours_display": _format_duration(seconds),
         "first_punch_at": timezone.localtime(first).isoformat() if first else None,
         "last_punch_at": timezone.localtime(last).isoformat() if last else None,
-        "total_break_seconds": _break_seconds(row.sessions),
-        "break_hours_display": _format_duration(_break_seconds(row.sessions)),
+        "total_break_seconds": calculation.confirmed_break_seconds if calculation else _break_seconds(row.sessions),
+        "break_hours_display": _format_duration(calculation.confirmed_break_seconds if calculation else _break_seconds(row.sessions)),
     }
 
 
@@ -365,7 +365,7 @@ def _report_rows(report, user, filters, paginate=True):
                 sessions = attendance.get((employee.pk, day), [])
                 calculation = calculations[(employee.pk, day)]
                 day_calculations.append(calculation.as_dict())
-                total_break_seconds += attendance_services.total_break_seconds(sessions) or 0
+                total_break_seconds += calculation.confirmed_break_seconds
                 if report == "daily-punch":
                     daily_values.append(_punch_times(sessions)[0])
                 else:
@@ -376,7 +376,7 @@ def _report_rows(report, user, filters, paginate=True):
                            "calculations": day_calculations,
                            "total_working_seconds": total_seconds if report == "working-hours" else None,
                            "total_working_display": _format_duration(total_seconds) if report == "working-hours" else None,
-                           "total_break_display": _format_duration(total_break_seconds) if report == "working-hours" and total_break_seconds else None})
+                           "total_break_display": _format_duration(total_break_seconds) if report == "working-hours" and any(attendance.get((employee.pk, day)) for day in dates) else None})
         return {"results": output, **meta, "dates": dates, "source_available": True}
 
     if report == "shift-wise":
@@ -412,7 +412,7 @@ def _report_rows(report, user, filters, paginate=True):
                 calculation = calculations[(employee.pk, day)]
                 first, last = _punch_times(sessions)
                 working_seconds = calculation.actual_work_seconds if any(session.check_out_at for session in sessions) else None
-                break_seconds = _break_seconds(sessions)
+                break_seconds = calculation.confirmed_break_seconds
                 output.append({**payloads[employee.pk], "date": day.isoformat(), "day": day.strftime("%A"),
                     "employee_id": employee.pk, "role_id": employee.designation_id,
                     "shift_id": assignment.shift_id,
@@ -425,7 +425,7 @@ def _report_rows(report, user, filters, paginate=True):
                     "total_working_display": _format_duration(working_seconds),
                     "primary_status": calculation.primary_status,
                     "calculation": calculation.as_dict(),
-                    "total_break_display": _format_duration(break_seconds) if break_seconds else None,
+                    "total_break_display": _format_duration(break_seconds) if sessions else None,
                     "is_working_day": schedule.is_working if schedule else None})
         filter_options = {
             "employees": sorted({(row["employee_id"], row["name"], row["employee_code"]) for row in output}, key=lambda item: item[1].lower()),

@@ -315,16 +315,13 @@ class EmployeeAttendanceDayView(APIView):
         break_seconds = total_break_seconds(sessions)
         if sessions and break_seconds is None:
             break_seconds = 0
-        # Keep today's live timers consistent with Home's session and gap calculation.
+        # An open session may have a live work timer. A break is confirmed only by a later check-in.
         if attendance_date == today:
             now = timezone.now()
             open_session = next((item for item in reversed(sessions) if item.check_out_at is None), None)
             if open_session:
                 elapsed = max(0, int((now - open_session.check_in_at).total_seconds()))
                 working_seconds = (working_seconds or 0) + elapsed
-            elif sessions and sessions[-1].check_out_at and services.today_state(employee).get("state") == "ON_BREAK":
-                gap = max(0, int((now - sessions[-1].check_out_at).total_seconds()))
-                break_seconds = (break_seconds or 0) + gap
 
         assignment = employee.shift_assignments.filter(
             effective_from__lte=attendance_date,

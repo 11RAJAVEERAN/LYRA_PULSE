@@ -59,7 +59,7 @@ class AttendanceLogApiTests(AdminAttendanceTestCase):
         day = data["dates"][0]
         self.assertEqual(day["classification"], "FD")
         self.assertEqual(day["working_seconds"], 8 * 3600 + 56 * 60)
-        self.assertIsNone(day["break_seconds"])
+        self.assertEqual(day["break_seconds"], 0)
         self.assertEqual(day["sessions"][0]["id"], self.arun_att.pk)
 
     def test_out_of_scope_employee_is_not_disclosed(self):

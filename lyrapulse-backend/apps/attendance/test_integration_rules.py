@@ -109,10 +109,14 @@ class IntegrationRulesTests(TestCase):
         )
         # Fix both punches inside the assigned shift so this test checks session
         # behavior without depending on the wall clock or weakening shift rules.
-        punch_time = timezone.make_aware(datetime.combine(today, time(10)))
-        with patch("django.utils.timezone.now", return_value=punch_time):
-            for _ in range(2):
+        punch_times = [
+            timezone.make_aware(datetime.combine(today, time(10))),
+            timezone.make_aware(datetime.combine(today, time(11))),
+        ]
+        for punch_time in punch_times:
+            with patch("django.utils.timezone.now", return_value=punch_time):
                 self.assertEqual(self.post_mobile("check-in").status_code, 201)
+            with patch("django.utils.timezone.now", return_value=punch_time + timedelta(minutes=30)):
                 self.assertEqual(self.post_mobile("check-out").status_code, 200)
         rows = Attendance.objects.filter(employee=self.employee).order_by("check_in_at")
         self.assertEqual(rows.count(), 2)

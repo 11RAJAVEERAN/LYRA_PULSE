@@ -73,21 +73,30 @@ const initialForm = (user, extra = {}) => ({
   effective_from: today(), effective_to: '', automatic_classification_enabled: false,
   full_day_threshold_type: '', full_day_threshold_value: '', half_day_threshold_type: '', half_day_threshold_value: '',
   below_half_day_status: 'REVIEW', minimum_working_minutes: '', grace_period_enabled: false,
-  grace_period_minutes: '', late_duration_display: 'MINUTES', breaks: [], ...extra,
+  grace_period_minutes: '', late_calculation_method: 'SHIFT_START_TO_FIRST_CHECK_IN',
+  late_duration_display: 'MINUTES', breaks: [], ...extra,
 })
 
 function errorText(error) {
   const data = error?.response?.data
   const errors = data?.errors
   if (errors && typeof errors === 'object') {
-    return Object.entries(errors).map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join(' ') : value}`).join(' ')
+    const flatten = (value, path = '') => {
+      if (Array.isArray(value)) return value.flatMap((item) => flatten(item, path))
+      if (value && typeof value === 'object') {
+        return Object.entries(value).flatMap(([key, item]) => flatten(item, path ? `${path}.${key}` : key))
+      }
+      return [path ? `${path}: ${value}` : String(value)]
+    }
+    return flatten(errors).join(' ')
   }
   return data?.message || data?.detail || error?.message || 'The request could not be completed.'
 }
 
 function StatusChip({ status }) {
   const color = status === 'PUBLISHED' ? 'success' : status === 'ARCHIVED' ? 'default' : 'warning'
-  return <Chip size="small" color={color} label={status?.[0] + status?.slice(1).toLowerCase()} />
+  const label = status === 'PUBLISHED' ? 'Active' : status?.[0] + status?.slice(1).toLowerCase()
+  return <Chip size="small" color={color} label={label} />
 }
 
 function PolicyDialog({ state, user, onClose, onSaved }) {
@@ -108,22 +117,14 @@ function PolicyDialog({ state, user, onClose, onSaved }) {
   const busyMutation = useMutation({
     mutationFn: async ({ publish }) => {
       let result
-      if (state.mode === 'create') result = await attendanceRulesApi.create(payload())
+      if (state.mode === 'create') result = await attendanceRulesApi.create({
+        ...payload(), initial_version: initialVersionPayload(), publish,
+      })
       else if (state.mode === 'clone') result = await attendanceRulesApi.clone(state.source.id, payload())
       if (state.mode === 'newVersion' || state.mode === 'editVersion') {
         const versionPayload = {
           ...(state.mode === 'editVersion' ? { expected_updated_at: state.version.updated_at } : {}),
-          effective_from: form.effective_from, effective_to: form.effective_to || null,
-          automatic_classification_enabled: form.automatic_classification_enabled,
-          full_day_threshold_type: form.full_day_threshold_type || null,
-          full_day_threshold_value: form.full_day_threshold_value || null,
-          half_day_threshold_type: form.half_day_threshold_type || null,
-          half_day_threshold_value: form.half_day_threshold_value || null,
-          below_half_day_status: form.below_half_day_status,
-          minimum_working_minutes: form.minimum_working_minutes == null || form.minimum_working_minutes === '' ? null : Number(form.minimum_working_minutes),
-          grace_period_enabled: form.grace_period_enabled,
-          grace_period_minutes: form.grace_period_minutes == null || form.grace_period_minutes === '' ? null : Number(form.grace_period_minutes),
-          late_duration_display: form.late_duration_display,
+          ...versionDataPayload(),
         }
         const saved = state.mode === 'newVersion'
           ? await attendanceRulesApi.createVersion(state.policy.id, versionPayload)
@@ -159,7 +160,7 @@ function PolicyDialog({ state, user, onClose, onSaved }) {
       } else if (state.mode !== 'create' && state.mode !== 'clone') {
         result = await attendanceRulesApi.update(state.policy.id, { name: form.name.trim(), description: form.description })
       }
-      if (publish) {
+      if (publish && state.mode !== 'create') {
         const version = state.mode === 'create' || state.mode === 'clone' ? result?.latest_version : result
         if (!version?.id) throw new Error('The server did not return the saved draft version.')
         await attendanceRulesApi.publish(state.mode === 'create' || state.mode === 'clone' ? result.id : state.policy.id, version.id)
@@ -190,6 +191,41 @@ function PolicyDialog({ state, user, onClose, onSaved }) {
     setForm((current) => ({ ...current, breaks: current.breaks.map((item, itemIndex) => itemIndex === index ? { ...item, ...patch } : item) }))
   }
 
+  function rulesPayload() {
+    return {
+      automatic_classification_enabled: form.automatic_classification_enabled,
+      full_day_threshold_type: form.full_day_threshold_type || null,
+      full_day_threshold_value: form.full_day_threshold_value || null,
+      half_day_threshold_type: form.half_day_threshold_type || null,
+      half_day_threshold_value: form.half_day_threshold_value || null,
+      below_half_day_status: form.below_half_day_status,
+      minimum_working_minutes: form.minimum_working_minutes === '' ? null : Number(form.minimum_working_minutes),
+      grace_period_enabled: form.grace_period_enabled,
+      grace_period_minutes: form.grace_period_minutes === '' ? null : Number(form.grace_period_minutes),
+      late_calculation_method: form.late_calculation_method,
+      late_duration_display: form.late_duration_display,
+    }
+  }
+
+  function initialVersionPayload() {
+    return {
+      ...rulesPayload(),
+      breaks: form.breaks.map((item) => ({
+        name: item.name.trim(), break_type: item.break_type,
+        start_time: item.start_time, end_time: item.end_time,
+        shift_id: item.shift_id ? Number(item.shift_id) : null,
+        is_active: item.is_active !== false,
+      })),
+    }
+  }
+
+  function versionDataPayload() {
+    return {
+      effective_from: form.effective_from, effective_to: form.effective_to || null,
+      ...rulesPayload(),
+    }
+  }
+
   function payload() {
     return {
       organization_id: Number(form.organization_id), name: form.name.trim(), description: form.description,
@@ -199,7 +235,7 @@ function PolicyDialog({ state, user, onClose, onSaved }) {
   }
 
   const validate = () => {
-    if (state.mode === 'newVersion' || state.mode === 'editVersion') {
+    if (state.mode === 'create' || state.mode === 'newVersion' || state.mode === 'editVersion') {
       if (!form.effective_from) return 'Effective From is required.'
       if (form.effective_to && form.effective_to < form.effective_from) return 'Effective To must be on or after Effective From.'
       if (form.grace_period_enabled && form.grace_period_minutes === '') return 'Set the grace period in minutes or disable grace.'
@@ -215,7 +251,7 @@ function PolicyDialog({ state, user, onClose, onSaved }) {
       for (const item of form.breaks) {
         if (!item.name || !item.start_time || !item.end_time || item.start_time >= item.end_time) return 'Each scheduled break needs a name and valid start/end times.'
       }
-      return ''
+      if (state.mode !== 'create') return ''
     }
     if (!form.organization_id) return 'Select an organization.'
     if (!form.name.trim()) return 'Policy name is required.'
@@ -235,8 +271,8 @@ function PolicyDialog({ state, user, onClose, onSaved }) {
   const versionOnly = state.mode === 'newVersion' || state.mode === 'editVersion'
   const readOnlyScope = state.mode === 'newVersion' || state.mode === 'editVersion' || state.mode === 'editPolicy'
   const title = state.mode === 'create' ? 'Create Attendance Policy'
-    : state.mode === 'clone' ? 'Clone Parent Policy'
-      : state.mode === 'newVersion' ? `New Version · ${state.policy.name}`
+    : state.mode === 'clone' ? 'Copy Policy'
+      : state.mode === 'newVersion' ? `Create New Version · ${state.policy.name}`
         : state.mode === 'editVersion' ? `Edit Draft v${state.version.version}`
           : 'Edit Draft Policy'
 
@@ -249,6 +285,7 @@ function PolicyDialog({ state, user, onClose, onSaved }) {
           {busyMutation.isError ? <Alert severity="error">{errorText(busyMutation.error)}</Alert> : null}
           {!versionOnly && state.mode !== 'editPolicy' ? (
             <>
+              {state.mode === 'create' ? <Typography variant="h6">Policy details</Typography> : null}
               <FormControl fullWidth disabled={!globalAdmin}>
                 <InputLabel>Organization</InputLabel>
                 <Select label="Organization" value={form.organization_id} onChange={(event) => setForm({ ...form, organization_id: event.target.value, target_id: '' })}>
@@ -281,7 +318,7 @@ function PolicyDialog({ state, user, onClose, onSaved }) {
               <TextField label="Effective To" type="date" value={form.effective_to} onChange={(event) => setForm({ ...form, effective_to: event.target.value })} InputLabelProps={{ shrink: true }} />
             </Box>
           ) : null}
-          {versionOnly ? (
+          {versionOnly || state.mode === 'create' ? (
             <Stack spacing={2}>
               <Divider /><Typography variant="h6">Working-time rules</Typography>
               <FormControl fullWidth><InputLabel>Automatic day classification</InputLabel><Select label="Automatic day classification" value={String(form.automatic_classification_enabled)} onChange={(event) => setForm({ ...form, automatic_classification_enabled: event.target.value === 'true' })}><MenuItem value="false">Disabled</MenuItem><MenuItem value="true">Enabled</MenuItem></Select></FormControl>
@@ -298,6 +335,7 @@ function PolicyDialog({ state, user, onClose, onSaved }) {
               <FormControl fullWidth><InputLabel>Grace period</InputLabel><Select label="Grace period" value={String(form.grace_period_enabled)} onChange={(event) => setForm({ ...form, grace_period_enabled: event.target.value === 'true' })}><MenuItem value="false">Disabled</MenuItem><MenuItem value="true">Enabled</MenuItem></Select></FormControl>
               {form.grace_period_enabled ? <TextField label="Grace duration (minutes)" type="number" inputProps={{ min: 0, step: 1 }} value={form.grace_period_minutes} onChange={(event) => setForm({ ...form, grace_period_minutes: event.target.value })} /> : null}
               <FormControl><InputLabel>Late duration display</InputLabel><Select label="Late duration display" value={form.late_duration_display} onChange={(event) => setForm({ ...form, late_duration_display: event.target.value })}><MenuItem value="MINUTES">Minutes</MenuItem><MenuItem value="HOURS_MINUTES">Hours and minutes</MenuItem></Select></FormControl>
+              <FormControl><InputLabel>Late calculation method</InputLabel><Select label="Late calculation method" value={form.late_calculation_method} onChange={(event) => setForm({ ...form, late_calculation_method: event.target.value })}><MenuItem value="SHIFT_START_TO_FIRST_CHECK_IN">Shift start to first check-in</MenuItem></Select></FormControl>
               <Divider /><Stack direction="row" justifyContent="space-between" alignItems="center"><Typography variant="h6">Scheduled breaks</Typography><Button onClick={() => setForm({ ...form, breaks: [...form.breaks, { name: '', break_type: 'UNPAID', start_time: '', end_time: '', shift_id: '', is_active: true }] })}>Add break</Button></Stack>
               {form.breaks.map((item, index) => <Box key={item.id || `new-${index}`} sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1.2fr 1fr 1fr 1fr 1fr 1fr' }, gap: 1, alignItems: 'center' }}>
                 <TextField label="Break name" value={item.name} onChange={(event) => setBreak(index, { name: event.target.value })} />
@@ -319,7 +357,7 @@ function PolicyDialog({ state, user, onClose, onSaved }) {
           {state.source ? <Alert severity="info">This is a separate policy. The server records which parent policy and version were copied.</Alert> : null}
           {optionsQuery.isError ? <Alert severity="error">{errorText(optionsQuery.error)}</Alert> : null}
           {optionsQuery.isLoading && form.organization_id ? <Stack direction="row" spacing={1} alignItems="center"><CircularProgress size={18} /><Typography variant="body2">Loading organization scope options…</Typography></Stack> : null}
-          {!versionOnly ? <Alert severity="info">Policy identity, scope, version dates, and audit history are stored by the backend. Working-time rules are configured in each version.</Alert> : null}
+          {!versionOnly && state.mode !== 'create' ? <Alert severity="info">Policy identity, scope, version dates, and audit history are stored by the backend. Working-time rules are configured in each version.</Alert> : null}
         </Stack>
       </DialogContent>
       <DialogActions sx={{ px: 3, py: 2 }}>
@@ -357,13 +395,13 @@ function HistoryDialog({ state, onClose }) {
   const query = state.kind === 'versions' ? versions : audit
   return (
     <Dialog open fullWidth maxWidth="md" onClose={onClose}>
-      <DialogTitle>{state.kind === 'versions' ? `Version History · ${state.policy.name}` : `Audit History · ${state.policy.name}`}</DialogTitle>
+      <DialogTitle>{state.kind === 'versions' ? `View Versions · ${state.policy.name}` : `Change History · ${state.policy.name}`}</DialogTitle>
       <DialogContent dividers>
         {query.isLoading ? <CircularProgress size={24} /> : query.isError ? <Alert severity="error">{errorText(query.error)}</Alert> : rows.length ? (
           <Table size="small">
             <TableHead><TableRow>{state.kind === 'versions' ? <><TableCell>Version</TableCell><TableCell>Status</TableCell><TableCell>Effective From</TableCell><TableCell>Effective To</TableCell><TableCell>Published By</TableCell></> : <><TableCell>When</TableCell><TableCell>Action</TableCell><TableCell>Actor</TableCell><TableCell>Details</TableCell></>}</TableRow></TableHead>
             <TableBody>{rows.map((row) => state.kind === 'versions' ? (
-              <TableRow key={row.id}><TableCell>v{row.version}</TableCell><TableCell><StatusChip status={row.status} /></TableCell><TableCell>{row.effective_from}</TableCell><TableCell>{row.effective_to || 'No end date'}</TableCell><TableCell>{row.published_by || '—'}</TableCell></TableRow>
+              <TableRow key={row.id}><TableCell>v{row.version}</TableCell><TableCell><StatusChip status={row.status} /></TableCell><TableCell>{row.effective_from}</TableCell><TableCell>{row.effective_to || 'No End Date'}</TableCell><TableCell>{row.published_by || '—'}</TableCell></TableRow>
             ) : (
               <TableRow key={row.id}><TableCell>{new Date(row.changed_at).toLocaleString()}</TableCell><TableCell>{row.action}</TableCell><TableCell>{row.actor}</TableCell><TableCell sx={{ maxWidth: 280, whiteSpace: 'normal' }}>{row.reason || JSON.stringify(row.after)}</TableCell></TableRow>
             ))}</TableBody>
@@ -442,7 +480,7 @@ export function AttendanceRulesPage() {
       <Typography color="text.secondary" sx={{ mt: -1.5, mb: 2.5 }}>Manage policy scope, versioned working-time rules, scheduled breaks, and access.</Typography>
 
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(4, 1fr)' }, gap: 2, mb: 2.5 }}>
-        {[["Total Policies", allPolicies.length, <ShieldCheck size={20} />], ["Published", publishedCount, <Eye size={20} />], ["Draft", draftCount, <Clock3 size={20} />], ["Archived", archivedCount, <Archive size={20} />]].map(([label, value, icon]) => (
+        {[["Total Policies", allPolicies.length, <ShieldCheck size={20} />], ["Active", publishedCount, <Eye size={20} />], ["Draft", draftCount, <Clock3 size={20} />], ["Archived", archivedCount, <Archive size={20} />]].map(([label, value, icon]) => (
           <Card key={label} variant="outlined"><CardContent sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', py: '16px !important' }}><Box><Typography variant="body2" color="text.secondary">{label}</Typography><Typography variant="h5" fontWeight={700}>{value}</Typography></Box><Box sx={{ p: 1, borderRadius: 1.5, color: 'primary.main', bgcolor: 'action.hover', display: 'flex' }}>{icon}</Box></CardContent></Card>
         ))}
       </Box>
@@ -463,18 +501,18 @@ export function AttendanceRulesPage() {
                   </Stack>
                   <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
                     <Chip size="small" variant="outlined" icon={<History size={15} />} label={policy.latest_version ? `v${policy.latest_version.version}` : 'No version'} />
-                    {policy.latest_version ? <Chip size="small" variant="outlined" label={`${policy.latest_version.effective_from} → ${policy.latest_version.effective_to || 'Open ended'}`} /> : null}
-                    <Chip size="small" variant="outlined" icon={<UsersRound size={15} />} label={`${policy.version_count} version${policy.version_count === 1 ? '' : 's'}`} />
+                    {policy.latest_version ? <Chip size="small" variant="outlined" label={`${policy.latest_version.effective_from} → ${policy.latest_version.effective_to || 'No End Date'}`} /> : null}
+                    <Chip size="small" variant="outlined" icon={<UsersRound size={15} />} label={`${policy.version_count} Version${policy.version_count === 1 ? '' : 's'}`} />
                   </Stack>
                   {policy.description ? <Typography variant="body2" color="text.secondary">{policy.description}</Typography> : null}
                   <Divider />
                   <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-                    <Button size="small" startIcon={<History size={16} />} onClick={() => setHistory({ kind: 'versions', policy })}>Version History</Button>
-                    <Button size="small" onClick={() => setHistory({ kind: 'audit', policy })}>Audit History</Button>
-                    {canManage && canAssign ? <Button size="small" startIcon={<Copy size={16} />} onClick={() => openClone(policy)}>Clone</Button> : null}
-                    {canManage && policy.status !== 'ARCHIVED' ? <Button size="small" onClick={() => actionForPolicy(policy)}>{policy.latest_version?.status === 'DRAFT' ? 'Edit Draft' : policy.status === 'PUBLISHED' ? 'New Version' : 'Edit Policy'}</Button> : null}
+                    <Button size="small" startIcon={<History size={16} />} onClick={() => setHistory({ kind: 'versions', policy })}>View Versions</Button>
+                    <Button size="small" onClick={() => setHistory({ kind: 'audit', policy })}>Change History</Button>
+                    {canManage && canAssign ? <Button size="small" startIcon={<Copy size={16} />} onClick={() => openClone(policy)}>Copy Policy</Button> : null}
+                    {canManage && (policy.status !== 'ARCHIVED' || policy.latest_version?.status === 'DRAFT') ? <Button size="small" onClick={() => actionForPolicy(policy)}>{policy.latest_version?.status === 'DRAFT' ? 'Edit Draft' : policy.status === 'PUBLISHED' ? 'Create New Version' : 'Edit Policy'}</Button> : null}
                     {canPublish && policy.latest_version?.status === 'DRAFT' ? <Button size="small" variant="contained" onClick={() => publish.mutate({ policy, version: policy.latest_version })} disabled={publish.isPending}>Publish Policy</Button> : null}
-                    {canPublish && policy.status === 'PUBLISHED' ? <Button size="small" color="warning" onClick={() => archive.mutate(policy)} disabled={archive.isPending}>Archive</Button> : null}
+                    {canPublish && policy.status === 'PUBLISHED' ? <Button size="small" color="warning" onClick={() => archive.mutate(policy)} disabled={archive.isPending}>Archive Policy</Button> : null}
                   </Stack>
                 </Stack>
               </CardContent>
