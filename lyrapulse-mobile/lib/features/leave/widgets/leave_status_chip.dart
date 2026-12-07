@@ -25,7 +25,7 @@ LeaveStatusStyle leaveStatusStyle(String status) {
           'Withdrawn', AppColors.textSecondary, AppColors.leaveWithdrawnBackground);
     default:
       return const LeaveStatusStyle(
-          'Pending', AppColors.leavePending, AppColors.leavePendingBackground);
+          'Pending', AppColors.warning, AppColors.warningBackground);
   }
 }
 

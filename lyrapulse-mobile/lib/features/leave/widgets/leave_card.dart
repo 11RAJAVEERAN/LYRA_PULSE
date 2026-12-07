@@ -55,7 +55,7 @@ class LeaveCard extends StatelessWidget {
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(10),
         child: Material(
           color: AppColors.surface,
           child: InkWell(
@@ -106,7 +106,7 @@ class LeaveCard extends StatelessWidget {
       children: [
         // Date box
         Container(
-          width: 52,
+          width: 45,
           padding: const EdgeInsets.symmetric(vertical: 8),
           decoration: BoxDecoration(
             color: style.bg,
@@ -164,8 +164,8 @@ class LeaveCard extends StatelessWidget {
           OutlinedButton(
             onPressed: onWithdraw,
             style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.leavePending,
-              side: const BorderSide(color: AppColors.leavePending, width: 1.5),
+              foregroundColor: AppColors.warning,
+              side: const BorderSide(color: AppColors.warning, width: 1.5),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12)),
               padding:
