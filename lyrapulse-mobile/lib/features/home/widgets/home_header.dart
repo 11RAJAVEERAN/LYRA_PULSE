@@ -102,14 +102,14 @@ class HomeHeader extends StatelessWidget {
                                 vertical: 2,
                               ),
                               decoration: const BoxDecoration(
-                                color: Colors.red,
+                                color: AppColors.error,
                                 shape: BoxShape.circle,
                               ),
                               child: Text(
                                 count > 99 ? '99+' : '$count',
                                 textAlign: TextAlign.center,
                                 style: const TextStyle(
-                                  color: Colors.white,
+                                  color: AppColors.surface,
                                   fontSize: 10,
                                   fontWeight: FontWeight.bold,
                                 ),

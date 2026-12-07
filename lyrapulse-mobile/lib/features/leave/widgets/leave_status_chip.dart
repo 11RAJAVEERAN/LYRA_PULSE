@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+
 import '../../../app/theme/app_colors.dart';
-import 'package:flutter/material.dart';
 
 class LeaveStatusStyle {
   final String label;
@@ -14,19 +13,19 @@ LeaveStatusStyle leaveStatusStyle(String status) {
   switch (status.toLowerCase().trim()) {
     case 'approved':
       return const LeaveStatusStyle(
-          'Approved', AppColors.success, Color(0xFFE8F7EE));
+          'Approved', AppColors.success, AppColors.leaveApprovedBackground);
     case 'rejected':
     case 'not approved':
     case 'not_approved':
       return const LeaveStatusStyle(
-          'Not Approved', AppColors.error, Color(0xFFFDECEC));
+          'Not Approved', AppColors.error, AppColors.leaveRejectedBackground);
     case 'withdrawn': 
     case 'cancelled':
       return const LeaveStatusStyle(
-          'Withdrawn', AppColors.textSecondary, Color(0xFFF1F2F4));
+          'Withdrawn', AppColors.textSecondary, AppColors.leaveWithdrawnBackground);
     default:
       return const LeaveStatusStyle(
-          'Pending', Color(0xFF1585C7), Color(0xFFE6F3FB));
+          'Pending', AppColors.leavePending, AppColors.leavePendingBackground);
   }
 }
 

@@ -44,11 +44,11 @@ class _AttendanceSuccessScreenState extends State<AttendanceSuccessScreen>
     final rnd = math.Random(7);
     const palette = [
       AppColors.success,
-      Color(0xFFFFC107),
-      Color(0xFF42A5F5),
-      Color(0xFFEC407A),
-      Color(0xFF7E57C2),
-      Color(0xFFFF7043),
+      AppColors.confettiAmber,
+      AppColors.confettiBlue,
+      AppColors.confettiPink,
+      AppColors.confettiPurple,
+      AppColors.confettiOrange,
     ];
     _particles = List.generate(80, (_) {
       return _Particle(
@@ -422,16 +422,18 @@ class _TimeTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = active ? AppColors.success : Colors.grey;
+    final color = active ? AppColors.success : AppColors.textSecondary;
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 14),
       decoration: BoxDecoration(
         color: active
             ? AppColors.successBackground.withValues(alpha: 0.6)
-            : Colors.grey.withValues(alpha: 0.08),
+            : AppColors.textSecondary.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: active ? AppColors.success.withValues(alpha: 0.35) : Colors.transparent,
+          color: active
+              ? AppColors.success.withValues(alpha: 0.35)
+              : AppColors.transparent,
         ),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -469,7 +471,7 @@ class _CheckPainter extends CustomPainter {
       ..lineTo(w * 0.73, h * 0.36);
 
     final paint = Paint()
-      ..color = Colors.white
+      ..color = AppColors.surface
       ..style = PaintingStyle.stroke
       ..strokeWidth = 8
       ..strokeCap = StrokeCap.round

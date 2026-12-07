@@ -306,7 +306,7 @@ class LeaveController extends GetxController {
       await Get.dialog<void>(
         Dialog(
           backgroundColor: AppColors.surface,
-          surfaceTintColor: Colors.transparent,
+          surfaceTintColor: AppColors.transparent,
           insetPadding: const EdgeInsets.symmetric(horizontal: 28),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(28),
@@ -409,7 +409,7 @@ class LeaveSuccessContent extends StatelessWidget {
               ),
               child: const Icon(
                 Icons.check_rounded,
-                color: Colors.white,
+                color: AppColors.surface,
                 size: 44,
               ),
             ),
@@ -474,7 +474,7 @@ class LeaveSuccessContent extends StatelessWidget {
             onPressed: () => Get.back(),
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primaryBlue,
-              foregroundColor: Colors.white,
+              foregroundColor: AppColors.surface,
               elevation: 0,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),

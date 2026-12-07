@@ -190,11 +190,11 @@ class _ShutterButton extends StatelessWidget {
                       padding: EdgeInsets.all(18),
                       child: CircularProgressIndicator(
                         strokeWidth: 3,
-                        color: Colors.white,
+                        color: AppColors.surface,
                       ),
                     )
                   : const Icon(Icons.camera_alt_rounded,
-                      color: Colors.white, size: 28),
+                      color: AppColors.surface, size: 28),
             ),
           ),
         ),

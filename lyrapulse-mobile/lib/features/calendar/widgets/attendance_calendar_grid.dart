@@ -30,9 +30,9 @@ class AttendanceCalendarGrid extends StatelessWidget {
   Color _statusColor(String key) {
     switch (key) {
       case 'present':
-        return const Color(0xFFBBF7D0); // green bg
+        return AppColors.calendarPresentBackground;
       case 'absent':
-        return const Color(0xFFFECACA); // red bg
+        return AppColors.calendarAbsentBackground;
       case 'leave':
         return AppColors.secondarySoft;
       case 'halfday':
@@ -50,9 +50,9 @@ class AttendanceCalendarGrid extends StatelessWidget {
   Color _textColor(String key) {
     switch (key) {
       case 'present':
-        return const Color(0xFF16A34A); // green text
+        return AppColors.success;
       case 'absent':
-        return const Color(0xFFDC2626); // red text
+        return AppColors.error;
       case 'leave':
         return AppColors.secondaryDark;
       case 'halfday':

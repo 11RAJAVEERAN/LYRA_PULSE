@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../app/theme/app_colors.dart';
 import '../controllers/splash_controller.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -143,7 +144,7 @@ class _SplashScreenState extends State<SplashScreen>
             : 12;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF020A22),
+      backgroundColor: AppColors.splashBackground,
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -158,10 +159,10 @@ class _SplashScreenState extends State<SplashScreen>
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    Color(0xFF071A43),
-                    Color(0xFF061535),
-                    Color(0xFF020A22),
-                    Color(0xFF02081C),
+                    AppColors.splashBackgroundMid,
+                    AppColors.splashBackgroundDeep,
+                    AppColors.splashBackground,
+                    AppColors.splashBackgroundDark,
                   ],
                   stops: [
                     0.0,
@@ -183,7 +184,7 @@ class _SplashScreenState extends State<SplashScreen>
             left: -120,
             child: _ambientGlow(
               size: isTablet ? 430 : 330,
-              color: const Color(0xFF006EFF),
+              color: AppColors.splashBlue,
               opacity: 0.20,
             ),
           ),
@@ -197,7 +198,7 @@ class _SplashScreenState extends State<SplashScreen>
             right: -150,
             child: _ambientGlow(
               size: isTablet ? 380 : 300,
-              color: const Color(0xFF174BFF),
+              color: AppColors.splashRoyalBlue,
               opacity: 0.13,
             ),
           ),
@@ -216,9 +217,9 @@ class _SplashScreenState extends State<SplashScreen>
                 decoration: BoxDecoration(
                   gradient: RadialGradient(
                     colors: [
-                      const Color(0xFF156FFF).withValues(alpha: 0.13),
-                      const Color(0xFF087DFF).withValues(alpha: 0.05),
-                      Colors.transparent,
+                      AppColors.splashGlowBlue.withValues(alpha: 0.13),
+                      AppColors.splashElectricBlue.withValues(alpha: 0.05),
+                      AppColors.transparent,
                     ],
                   ),
                 ),
@@ -326,7 +327,7 @@ class _SplashScreenState extends State<SplashScreen>
                                       shape: BoxShape.circle,
                                       boxShadow: [
                                         BoxShadow(
-                                          color: const Color(0xFF008CFF)
+                                          color: AppColors.splashBrightBlue
                                               .withValues(alpha: opacity),
                                           blurRadius: 45,
                                           spreadRadius: 12,
@@ -385,14 +386,14 @@ class _SplashScreenState extends State<SplashScreen>
                         'Lyra Pulse',
                         textAlign: TextAlign.center,
                         style: GoogleFonts.inter(
-                          color: const Color(0xFFF7FAFF),
+                          color: AppColors.splashWhite,
                           fontSize: titleSize,
                           fontWeight: FontWeight.w700,
                           letterSpacing: -0.6,
                           height: 1.05,
                           shadows: [
                             Shadow(
-                              color: const Color(0xFF2D79FF)
+                              color: AppColors.splashLightBlue
                                   .withValues(alpha: 0.30),
                               blurRadius: 18,
                             ),
@@ -413,7 +414,7 @@ class _SplashScreenState extends State<SplashScreen>
                         'WORK BETTER TOGETHER',
                         textAlign: TextAlign.center,
                         style: GoogleFonts.inter(
-                          color: const Color(0xFFB9D3F7),
+                          color: AppColors.splashPaleBlue,
                           fontSize: taglineSize,
                           fontWeight: FontWeight.w400,
                           letterSpacing: 2.2,
@@ -462,13 +463,13 @@ class _SplashScreenState extends State<SplashScreen>
                                         begin: Alignment.topCenter,
                                         end: Alignment.bottomCenter,
                                         colors: [
-                                          Color(0xFF69B7FF),
-                                          Color(0xFF087DFF),
+                                          AppColors.splashSkyBlue,
+                                          AppColors.splashElectricBlue,
                                         ],
                                       ),
                                       boxShadow: [
                                         BoxShadow(
-                                          color: const Color(0xFF159CFF)
+                                          color: AppColors.splashCyanBlue
                                               .withValues(
                                             alpha: opacity * 0.55,
                                           ),
@@ -513,7 +514,7 @@ class _SplashScreenState extends State<SplashScreen>
             colors: [
               color.withValues(alpha: opacity),
               color.withValues(alpha: opacity * 0.35),
-              Colors.transparent,
+              AppColors.transparent,
             ],
           ),
         ),
@@ -651,7 +652,7 @@ class _LyraLogoPainter extends CustomPainter {
 
     final Paint glowPaint = Paint()
       ..isAntiAlias = true
-      ..color = const Color(0xFF008CFF).withValues(alpha: 0.25)
+      ..color = AppColors.splashBrightBlue.withValues(alpha: 0.25)
       ..maskFilter = const MaskFilter.blur(
         BlurStyle.normal,
         13,
@@ -672,10 +673,10 @@ class _LyraLogoPainter extends CustomPainter {
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
         colors: [
-          Color(0xFF6D72FF),
-          Color(0xFF328CFF),
-          Color(0xFF087DFF),
-          Color(0xFF00BFFF),
+          AppColors.splashIndigo,
+          AppColors.splashPeriwinkle,
+          AppColors.splashElectricBlue,
+          AppColors.splashCyan,
         ],
         stops: [
           0.0,
@@ -703,7 +704,7 @@ class _LyraLogoPainter extends CustomPainter {
 
     final Paint highlightPaint = Paint()
       ..isAntiAlias = true
-      ..color = Colors.white.withValues(alpha: 0.12);
+      ..color = AppColors.surface.withValues(alpha: 0.12);
 
     final Path highlightPath = Path();
 
@@ -782,10 +783,10 @@ class _LogoArcPainter extends CustomPainter {
         startAngle: progress * math.pi * 2,
         endAngle: progress * math.pi * 2 + math.pi * 1.5,
         colors: [
-          Colors.transparent,
-          const Color(0xFF197BFF).withValues(alpha: 0.15),
-          const Color(0xFF00D9FF).withValues(alpha: 0.80),
-          Colors.transparent,
+          AppColors.transparent,
+          AppColors.splashArcBlue.withValues(alpha: 0.15),
+          AppColors.splashNeonCyan.withValues(alpha: 0.80),
+          AppColors.transparent,
         ],
         stops: const [
           0.0,
@@ -834,42 +835,42 @@ class _ParticlePainter extends CustomPainter {
         y: 0.28,
         radius: 1.3,
         speed: 0.8,
-        color: const Color(0xFF159CFF),
+        color: AppColors.splashCyanBlue,
       ),
       _Particle(
         x: 0.82,
         y: 0.34,
         radius: 1.1,
         speed: 0.6,
-        color: const Color(0xFF6B5CFF),
+        color: AppColors.splashViolet,
       ),
       _Particle(
         x: 0.20,
         y: 0.47,
         radius: 0.9,
         speed: 0.7,
-        color: const Color(0xFF00CFFF),
+        color: AppColors.splashAqua,
       ),
       _Particle(
         x: 0.76,
         y: 0.53,
         radius: 1.4,
         speed: 0.5,
-        color: const Color(0xFF4E72FF),
+        color: AppColors.splashBlueViolet,
       ),
       _Particle(
         x: 0.34,
         y: 0.62,
         radius: 0.8,
         speed: 0.9,
-        color: const Color(0xFF8C6BFF),
+        color: AppColors.splashLavender,
       ),
       _Particle(
         x: 0.90,
         y: 0.66,
         radius: 0.9,
         speed: 0.75,
-        color: const Color(0xFF00BFFF),
+        color: AppColors.splashCyan,
       ),
     ];
 
@@ -966,9 +967,9 @@ class _PremiumWavePainter extends CustomPainter {
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
         colors: [
-          Color(0x50105CFF),
-          Color(0x30116EFF),
-          Color(0x00105CFF),
+          AppColors.splashBlueGlow,
+          AppColors.splashBlueGlowMid,
+          AppColors.splashBlueGlowClear,
         ],
       ),
     );
@@ -989,9 +990,9 @@ class _PremiumWavePainter extends CustomPainter {
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: [
-          Color(0x45136EFF),
-          Color(0x2513A4FF),
-          Color(0x000B4EFF),
+          AppColors.splashVioletGlow,
+          AppColors.splashVioletGlowMid,
+          AppColors.splashVioletGlowClear,
         ],
       ),
     );
@@ -1012,9 +1013,9 @@ class _PremiumWavePainter extends CustomPainter {
         begin: Alignment.topRight,
         end: Alignment.bottomLeft,
         colors: [
-          Color(0x605D28E8),
-          Color(0x383E2DB8),
-          Color(0x00131C62),
+          AppColors.splashPurpleGlow,
+          AppColors.splashPurpleGlowMid,
+          AppColors.splashPurpleGlowClear,
         ],
       ),
     );
@@ -1031,7 +1032,7 @@ class _PremiumWavePainter extends CustomPainter {
       amplitude: 17,
       frequency: 1.2,
       phase: 0.4,
-      color: const Color(0xFF087DFF),
+      color: AppColors.splashElectricBlue,
       opacity: 0.65,
       strokeWidth: 1.2,
     );
@@ -1044,7 +1045,7 @@ class _PremiumWavePainter extends CustomPainter {
       amplitude: 19,
       frequency: 1.5,
       phase: 2.0,
-      color: const Color(0xFF00CFFF),
+      color: AppColors.splashAqua,
       opacity: 0.45,
       strokeWidth: 1.0,
     );
@@ -1057,7 +1058,7 @@ class _PremiumWavePainter extends CustomPainter {
       amplitude: 20,
       frequency: 1.4,
       phase: 3.2,
-      color: const Color(0xFF8062FF),
+      color: AppColors.splashPurple,
       opacity: 0.55,
       strokeWidth: 1.1,
     );
@@ -1094,7 +1095,7 @@ class _PremiumWavePainter extends CustomPainter {
       final Paint paint = Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 0.45
-        ..color = Colors.white.withValues(alpha: 0.055);
+        ..color = AppColors.surface.withValues(alpha: 0.055);
 
       canvas.drawPath(
         path,

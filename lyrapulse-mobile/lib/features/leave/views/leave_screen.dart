@@ -157,7 +157,7 @@ final leaves = isPending
       child: Container(
         padding: const EdgeInsets.all(5),
         decoration: BoxDecoration(
-          color: const Color(0xFFE5E7EB),
+          color: AppColors.leaveTabs,
           borderRadius: BorderRadius.circular(18),
         ),
         child: Obx(
@@ -184,12 +184,12 @@ final leaves = isPending
           duration: const Duration(milliseconds: 200),
           padding: const EdgeInsets.symmetric(vertical: 12),
           decoration: BoxDecoration(
-            color: selected ? AppColors.surface : Colors.transparent,
+            color: selected ? AppColors.surface : AppColors.transparent,
             borderRadius: BorderRadius.circular(14),
             boxShadow: selected
                 ? const [
                     BoxShadow(
-                      color: Color(0x14000000),
+                      color: AppColors.tabShadow,
                       blurRadius: 6,
                       offset: Offset(0, 2),
                     ),

@@ -517,7 +517,7 @@ class _ProgressRingPainter extends CustomPainter {
       final tipAngle = -math.pi / 2 + sweep;
       final tip =
           center + Offset(math.cos(tipAngle), math.sin(tipAngle)) * radius;
-      canvas.drawCircle(tip, 2.4, Paint()..color = Colors.white);
+      canvas.drawCircle(tip, 2.4, Paint()..color = AppColors.surface);
     }
   }
 
@@ -561,7 +561,7 @@ class _BlastPainter extends CustomPainter {
         Paint()
           ..shader = RadialGradient(
             colors: [
-              Colors.white.withValues(alpha: (1 - f) * 0.65),
+              AppColors.surface.withValues(alpha: (1 - f) * 0.65),
               color.withValues(alpha: (1 - f) * 0.45),
               color.withValues(alpha: 0),
             ],

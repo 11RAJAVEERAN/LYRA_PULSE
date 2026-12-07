@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../app/theme/app_colors.dart';
 import '../models/leave_model.dart';
 import 'leave_status_chip.dart';
 
@@ -43,11 +44,11 @@ class LeaveCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(20),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x0F000000),
+            color: AppColors.subtleShadow,
             blurRadius: 12,
             offset: Offset(0, 4),
           ),
@@ -56,7 +57,7 @@ class LeaveCard extends StatelessWidget {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(20),
         child: Material(
-          color: Colors.white,
+          color: AppColors.surface,
           child: InkWell(
             onTap: onTap,
             child: IntrinsicHeight(
@@ -139,20 +140,20 @@ class LeaveCard extends StatelessWidget {
                 style: GoogleFonts.inter(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
-                  color: const Color(0xFF111827),
+                  color: AppColors.leaveTextPrimary,
                 ),
               ),
               const SizedBox(height: 4),
               Text(
                 _daysText,
                 style: GoogleFonts.inter(
-                    fontSize: 14, color: const Color(0xFF4B5563)),
+                    fontSize: 14, color: AppColors.leaveTextSecondary),
               ),
               const SizedBox(height: 4),
               Text(
                 _appliedText(leave.appliedDate),
                 style: GoogleFonts.inter(
-                    fontSize: 13, color: const Color(0xFF9CA3AF)),
+                    fontSize: 13, color: AppColors.leaveTextMuted),
               ),
             ],
           ),
@@ -163,8 +164,8 @@ class LeaveCard extends StatelessWidget {
           OutlinedButton(
             onPressed: onWithdraw,
             style: OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFF1585C7),
-              side: const BorderSide(color: Color(0xFF1585C7), width: 1.5),
+              foregroundColor: AppColors.leavePending,
+              side: const BorderSide(color: AppColors.leavePending, width: 1.5),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12)),
               padding:
@@ -183,7 +184,7 @@ class LeaveCard extends StatelessWidget {
                 LeaveStatusChip(status: leave.status),
                 const SizedBox(width: 4),
                 const Icon(Icons.chevron_right,
-                    color: Color(0xFF6B7280), size: 22),
+                    color: AppColors.leaveTextTertiary, size: 22),
               ],
             ),
           ),
@@ -196,14 +197,14 @@ class LeaveCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF3F4F6),
+        color: AppColors.leaveSurface,
         borderRadius: BorderRadius.circular(14),
       ),
       child: IntrinsicHeight(
         child: Row(
           children: [
             Expanded(child: _kv('Leave type', leave.leaveType)),
-            const VerticalDivider(width: 24, color: Color(0xFFD9DCE1)),
+            const VerticalDivider(width: 24, color: AppColors.leaveDivider),
             Expanded(
               child: _kv(
                 'Reason',
@@ -222,7 +223,7 @@ class LeaveCard extends StatelessWidget {
       children: [
         Text(k,
             style: GoogleFonts.inter(
-                fontSize: 14, color: const Color(0xFF6B7280))),
+                fontSize: 14, color: AppColors.leaveTextTertiary)),
         const SizedBox(height: 4),
         Text(
           v,
@@ -230,7 +231,7 @@ class LeaveCard extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: GoogleFonts.inter(
               fontSize: 15,
-              color: const Color(0xFF111827),
+              color: AppColors.leaveTextPrimary,
               fontWeight: FontWeight.w500),
         ),
       ],

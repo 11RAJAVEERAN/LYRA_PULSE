@@ -224,7 +224,7 @@ class _LoginButton extends StatelessWidget {
             ],
           ),
           child: Material(
-            color: Colors.transparent,
+            color: AppColors.transparent,
             child: InkWell(
               borderRadius: radius,
               onTap: onPressed,
@@ -300,10 +300,10 @@ class _LoginIllustration extends StatelessWidget {
   // Alpha-only fade masks: they soften the image edges into the page
   // background; the transparent/black values are never painted.
   static const _fadeColors = [
-    Colors.transparent,
-    Colors.black,
-    Colors.black,
-    Colors.transparent,
+    AppColors.transparent,
+    AppColors.black,
+    AppColors.black,
+    AppColors.transparent,
   ];
 
   @override
