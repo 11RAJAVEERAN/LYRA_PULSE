@@ -12,16 +12,12 @@ import apiClient from '../../../services/apiClient'
 const REPORT_COLUMNS = {
   'daily-punch': [
     { key: 'name', label: 'Employee', sort: 'employee_name' },
-    { key: 'employee_code', label: 'Employee ID' },
     { key: 'role', label: 'Roles', sort: 'designation' },
-    { key: 'department', label: 'Department' },
     { key: 'branch', label: 'Branch' },
   ],
   'shift-wise': [
     { key: 'name', label: 'Employee', sort: 'employee_name' },
-    { key: 'employee_code', label: 'Employee ID' },
     { key: 'role', label: 'Roles', sort: 'designation' },
-    { key: 'department', label: 'Department' },
     { key: 'date', label: 'Date' }, { key: 'day', label: 'Day' },
     { key: 'shift', label: 'Shift' }, { key: 'from', label: 'From' },
     { key: 'to', label: 'To' }, { key: 'break_from', label: 'Break From' },
@@ -50,13 +46,11 @@ const REPORT_COLUMNS = {
   ],
   'branch-wise-punch': [
     { key: 'name', label: 'Employee', sort: 'employee_name' },
-    { key: 'employee_code', label: 'Employee Code' },
     { key: 'role', label: 'Roles', sort: 'designation' },
-    { key: 'department', label: 'Department' }, { key: 'branch', label: 'Branch' },
+    { key: 'branch', label: 'Branch' },
   ],
   'leave-taken': [
     { key: 'name', label: 'Employee', sort: 'employee_name' },
-    { key: 'employee_code', label: 'Employee ID' },
     { key: 'role', label: 'Roles' }, { key: 'leave_type', label: 'Leave Type' },
     { key: 'start_date', label: 'From Date' }, { key: 'end_date', label: 'To Date' },
     { key: 'days', label: 'Days' }, { key: 'status', label: 'Status' },
@@ -73,16 +67,16 @@ const formatMinutes = (value) => {
   return `${minutes}m`
 }
 
-// Reports laid out like the Employees table: Employee (name + ID) and Roles (role + department) stay pinned on the left.
-const STICKY_REPORTS = ['working-hours', 'muster']
+// Keep Employee and Roles pinned while the report's remaining columns scroll horizontally.
+const STICKY_REPORTS = ['daily-punch', 'shift-wise', 'working-hours', 'muster', 'branch-wise-punch', 'leave-taken']
 
 const todayIso = () => {
   const today = new Date()
   return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
 }
-const earlierIso = (days) => {
+const monthStartIso = () => {
   const date = new Date()
-  date.setDate(date.getDate() - days)
+  date.setDate(1)
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
 const showDate = (value) => value ? String(value).split('-').reverse().join('-') : '-'
@@ -105,11 +99,11 @@ const SHIFT_HEADER_COLUMNS = {
 }
 
 export default function ReportDataPage({ report, title }) {
-  const [fromDate, setFromDate] = useState(earlierIso(27))
+  const [fromDate, setFromDate] = useState(monthStartIso())
   const [toDate, setToDate] = useState(todayIso())
   const [branch, setBranch] = useState('')
   const [search, setSearch] = useState('')
-  const [filters, setFilters] = useState({ start_date: earlierIso(27), end_date: todayIso(), branch: '', search: '' })
+  const [filters, setFilters] = useState({ start_date: monthStartIso(), end_date: todayIso(), branch: '', search: '' })
   const [branches, setBranches] = useState([])
   const [dates, setDates] = useState([])
   const [rows, setRows] = useState([])
@@ -141,7 +135,7 @@ export default function ReportDataPage({ report, title }) {
   }, [])
 
   useEffect(() => {
-    if (report !== 'shift-wise' && !STICKY_REPORTS.includes(report)) return undefined
+    if (!STICKY_REPORTS.includes(report)) return undefined
     let active = true
     Promise.all([apiClient.get('/employees/'), apiClient.get('/designations/')])
       .then(([employeeResponse, designationResponse]) => {
@@ -168,9 +162,9 @@ export default function ReportDataPage({ report, title }) {
     }
     if (!params.branch) delete params.branch
     if (!params.search) delete params.search
-    const clientFilters = STICKY_REPORTS.includes(report) ? columnFilters : {}
+    const clientFilters = ['working-hours', 'muster'].includes(report) ? columnFilters : {}
     const clientFiltered = Boolean(clientFilters.employees?.length || clientFilters.roles?.length)
-    // The working-hours API has no employee/role filters (only shift-wise does), so while one is active
+    // Working-hours and muster have no employee/role filters, so while one is active
     // every page is fetched and filtered/paginated here. The backend is left untouched.
     const loadRows = async () => {
       if (!clientFiltered) return reportsApi.list(report, params, controller.signal)
@@ -361,18 +355,18 @@ export default function ReportDataPage({ report, title }) {
 
   const attendanceCell = (row, column) => {
     const value = renderCell(row, column)
-    if (STICKY_REPORTS.includes(report) && column.key === 'name') {
+    if (column.key === 'name') {
       return (
         <div className="wh-stack">
-          <button type="button" className="rd-log-link wh-name" onClick={() => openAttendanceLog(row)}>{value}</button>
+          <button type="button" className="rd-log-link wh-name wh-primary" onClick={() => openAttendanceLog(row)}>{value}</button>
           {row.employee_code ? <span className="wh-sub">{row.employee_code}</span> : null}
         </div>
       )
     }
-    if (STICKY_REPORTS.includes(report) && column.key === 'role') {
+    if (column.key === 'role') {
       return (
         <div className="wh-stack">
-          <span>{showValue(row.role)}</span>
+          <span className="wh-primary">{showValue(row.role)}</span>
           {row.department ? <span className="wh-sub">{row.department}</span> : null}
         </div>
       )
@@ -406,9 +400,12 @@ export default function ReportDataPage({ report, title }) {
         .rd-select,.rd-input { height:40px; min-width:190px; padding:0 12px; border:1px solid ${colors.border}; border-radius:7px; background:${colors.surface}; color:${colors.textPrimary}; font:inherit; }
         .rd-table-card { width:100%; overflow:hidden; border:1px solid ${colors.border}; border-radius:10px; background:${colors.surface}; }
         .rd-scroll { max-height:70vh; overflow:auto; }
-        .rd-table { width:max-content; min-width:100%; border-collapse:separate; border-spacing:0; font-size:13px; }
-        .rd-table th { position:sticky; top:0; z-index:2; padding:8px 12px; white-space:nowrap; background:${colors.infoBackground}; color:${colors.primary}; border-bottom:1px solid ${colors.border}; text-align:left; }
-        .rd-table td { padding:12px 14px; white-space:nowrap; background:${colors.surface}; border-bottom:1px solid ${colors.border}; }
+        .rd-table { width:max-content; min-width:100%; border-collapse:separate; border-spacing:0; font-family:${typography.fontFamily}; font-size:${typography.body2.fontSize}; color:${colors.textPrimary}; }
+        .rd-table th { position:sticky; top:0; z-index:2; min-height:40px; padding:8px 12px; white-space:nowrap; background:${colors.infoBackground}; color:${colors.primary}; border-bottom:1px solid ${colors.border}; font-family:${typography.fontFamily}; font-size:0.8125rem; font-weight:600; letter-spacing:0; text-align:left; vertical-align:middle; }
+        .rd-table td { height:64px; padding:10px 12px; white-space:nowrap; background:${colors.surface}; color:${colors.textPrimary}; border-bottom:1px solid ${colors.border}; font-family:${typography.fontFamily}; font-size:${typography.body2.fontSize}; font-weight:450; line-height:${typography.body2.lineHeight}; vertical-align:middle; }
+        .rd-table tbody tr:hover td { background:${colors.hover}; }
+        .rd-table td.rd-employee { min-width:220px; }
+        .rd-table td.rd-role { min-width:210px; }
         .rd-log-link { padding:0; border:0; background:transparent; color:inherit; font:inherit; text-align:left; text-decoration:underline; text-underline-offset:2px; cursor:pointer; }
         .rd-log-link:focus-visible { outline:2px solid ${colors.focusRing}; outline-offset:2px; border-radius:2px; }
         .rd-sort { display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; padding:0; border:0; background:transparent; color:inherit; font:inherit; font-weight:inherit; cursor:pointer; }
@@ -427,14 +424,18 @@ export default function ReportDataPage({ report, title }) {
         .report-data-page .wh-table tbody tr { height:64px; }
         .report-data-page .wh-table tbody tr:hover td { background:${colors.hover}; }
         .report-data-page .wh-table thead th:nth-child(1), .report-data-page .wh-table td.wh-c1 { position:sticky; left:0; width:var(--wh-c1); min-width:var(--wh-c1); max-width:var(--wh-c1); }
-        .report-data-page .wh-table thead th:nth-child(2), .report-data-page .wh-table td.wh-c2 { position:sticky; left:var(--wh-c1); width:var(--wh-c2); min-width:var(--wh-c2); max-width:var(--wh-c2); box-shadow:1px 0 0 ${colors.border}, 6px 0 8px -6px rgba(15,23,42,.18); }
+        .report-data-page .wh-table thead th:nth-child(2), .report-data-page .wh-table td.wh-c2 { position:sticky; left:var(--wh-c1); width:var(--wh-c2); min-width:var(--wh-c2); max-width:var(--wh-c2); border-right:1px solid ${colors.border}; box-shadow:none; }
+        .report-data-page .wh-table thead th:nth-child(1), .report-data-page .wh-table thead th:nth-child(2) { background:${colors.infoBackground}; }
+        .report-data-page .wh-table tbody td.wh-c1, .report-data-page .wh-table tbody td.wh-c2 { background:${colors.surface}; }
+        .report-data-page .wh-table tbody tr:hover td.wh-c1, .report-data-page .wh-table tbody tr:hover td.wh-c2 { background:${colors.hover}; }
         .report-data-page .wh-table thead th:nth-child(-n+2) { z-index:4; }
         .report-data-page .wh-table td.wh-c1, .report-data-page .wh-table td.wh-c2 { z-index:1; overflow:hidden; }
         .report-data-page .wh-stack { display:flex; flex-direction:column; min-width:0; }
         .report-data-page .wh-stack > * { display:block; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; line-height:1.35; }
-        .report-data-page .rd-log-link.wh-name { font-weight:600; color:${colors.textPrimary}; text-decoration:none; }
+        .report-data-page .wh-primary { font-size:${typography.subtitle2.fontSize}; font-weight:${typography.subtitle2.fontWeight}; line-height:${typography.subtitle2.lineHeight}; color:${colors.textPrimary}; }
+        .report-data-page .rd-log-link.wh-name { text-decoration:none; }
         .report-data-page .rd-log-link.wh-name:hover { text-decoration:underline; text-underline-offset:2px; }
-        .report-data-page .wh-sub { font-size:${typography.caption.fontSize}; font-weight:${typography.caption.fontWeight}; color:${colors.textSecondary}; line-height:1.3; font-variant-numeric:tabular-nums; }
+        .report-data-page .wh-sub { margin-top:3px; font-size:${typography.caption.fontSize}; font-weight:${typography.caption.fontWeight}; color:${colors.textSecondary}; line-height:${typography.caption.lineHeight}; font-variant-numeric:tabular-nums; }
         @media(max-width:700px) { .rd-header { align-items:flex-start; flex-direction:column; } .rd-filters { align-items:stretch; flex-direction:column; } .rd-date { justify-content:space-between; } .rd-date input { width:42%; } .rd-select,.rd-input,.rd-search { width:100%; } }
       `}</style>
 
@@ -462,7 +463,7 @@ export default function ReportDataPage({ report, title }) {
       {error && !loading && <div className="rd-message rd-error" role="alert">{error}</div>}
       <section className="rd-table-card">
         <div className={`rd-scroll${STICKY_REPORTS.includes(report) ? ' wh-scroll' : ''}`}>
-          <table className={`rd-table${report === 'shift-wise' ? ' shift-wise-table' : ''}${STICKY_REPORTS.includes(report) ? ' wh-table' : ''}`}>
+          <table className={`rd-table${report === 'shift-wise' ? ' shift-wise-table' : ''} wh-table`}>
             <thead><tr>{columns.map((column) => {
               const filterColumn = report === 'shift-wise' || STICKY_REPORTS.includes(report) ? SHIFT_HEADER_COLUMNS[column.key] : null
               const options = STICKY_REPORTS.includes(report) ? (filterColumn?.filterId === 'employees' ? workingHoursOptions.employees : filterColumn?.filterId === 'roles' ? workingHoursOptions.roles : undefined)
@@ -479,7 +480,7 @@ export default function ReportDataPage({ report, title }) {
               ) : <th key={column.key}>{column.sort ? <button className="rd-sort" type="button" onClick={() => toggleSort(column.sort)}>{column.label}{sort.field === column.sort ? sort.descending ? <SortDown size={15} /> : <ChevronUp size={15} /> : <ChevronsUpDown size={15} />}</button> : column.label}</th>
             })}</tr></thead>
             <tbody>
-              {loading ? <tr><td colSpan={columns.length} className="rd-empty">Loading report…</td></tr> : rows.length ? rows.map((row, rowIndex) => <tr key={`${row.employee_code ?? row.id ?? row.date}-${row.date ?? rowIndex}`}>{columns.map((column, columnIndex) => <td key={column.key} className={STICKY_REPORTS.includes(report) && columnIndex < 2 ? `wh-c${columnIndex + 1}` : undefined}>{attendanceCell(row, column)}</td>)}</tr>) : <tr><td colSpan={columns.length} className="rd-empty">{report === 'leave-taken' ? 'No leave records found.' : 'No records found for this filter.'}</td></tr>}
+              {loading ? <tr><td colSpan={columns.length} className="rd-empty">Loading report…</td></tr> : rows.length ? rows.map((row, rowIndex) => <tr key={`${row.employee_code ?? row.id ?? row.date}-${row.date ?? rowIndex}`}>{columns.map((column, columnIndex) => <td key={column.key} className={[column.key === 'name' ? 'rd-employee' : '', column.key === 'role' ? 'rd-role' : '', STICKY_REPORTS.includes(report) && columnIndex < 2 ? `wh-c${columnIndex + 1}` : ''].filter(Boolean).join(' ') || undefined}>{attendanceCell(row, column)}</td>)}</tr>) : <tr><td colSpan={columns.length} className="rd-empty">{report === 'leave-taken' ? 'No leave records found.' : 'No records found for this filter.'}</td></tr>}
             </tbody>
           </table>
         </div>
@@ -497,5 +498,3 @@ export default function ReportDataPage({ report, title }) {
     </div>
   )
 }
-
-

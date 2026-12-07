@@ -7,7 +7,7 @@ import {
 } from '@mui/material'
 import { alpha } from '@mui/material/styles'
 import {
-  Building2, ChevronLeft, ChevronRight, Fingerprint, MoreVertical, RefreshCw, Search,
+  Building2, Fingerprint, MoreVertical, RefreshCw, Search,
   Settings, ShieldCheck, Smartphone, UserRound,
 } from 'lucide-react'
 import { EmptyState } from '../../../components/common/EmptyState'
@@ -15,9 +15,10 @@ import { LoadingState } from '../../../components/common/LoadingState'
 import { ErrorState } from '../../../components/common/ErrorState'
 import { attendancePermissionsApi } from '../api/attendancePermissionsApi'
 import { authService } from '../../../services/authService'
+import apiClient from '../../../services/apiClient'
 import { headCellSx } from '../../employees/components/ColumnHeader'
 
-const PAGE_SIZE = 25
+const PAGE_SIZES = [10, 25, 50, 100]
 
 /* Fields kept exactly as before (API keys unchanged) */
 const fields = [
@@ -90,10 +91,10 @@ const switchSx = (C) => ({
 /* Table header/body cell styling now comes from the Employee table:
    header = shared headCellSx (imported above), body = row-level `& td` rule in the TableRow below. */
 
-/* Sticky (frozen) columns so Employee stays visible while scrolling horizontally */
+/* Sticky (frozen) columns so Employee and Department stay visible while scrolling horizontally */
 const stickyHead = (C, left, extra = {}) => ({ position: 'sticky', left, zIndex: 3, bgcolor: headCellSx.bgcolor ?? C.card, ...extra })
 const stickyBody = (C, left, extra = {}) => ({ position: 'sticky', left, zIndex: 2, bgcolor: C.card, ...extra })
-const stickyEdge = (C) => ({ boxShadow: C.edgeShadow })
+const stickyEdge = (C) => ({ borderRight: `1px solid ${C.border}`, boxShadow: 'none' })
 
 const checkboxSx = (C) => ({
   p: '6px',
@@ -129,31 +130,35 @@ function pageWindow(page, totalPages) {
 }
 
 const pageButtonSx = (C, active) => ({
-  minWidth: 28,
-  width: 28,
-  height: 28,
+  minWidth: 34,
+  height: 34,
   p: 0,
-  borderRadius: '50%',
+  px: 1,
+  borderRadius: '6px',
   fontSize: C.caption,
   fontWeight: 600,
   boxShadow: 'none',
   textTransform: 'none',
-  bgcolor: active ? C.primary : C.hover,
+  bgcolor: active ? C.primary : C.card,
   color: active ? C.card : C.navy,
-  '&:hover': { bgcolor: active ? C.primaryDark : C.border, boxShadow: 'none' },
+  border: `1px solid ${active ? C.primary : C.border}`,
+  '&:hover': { bgcolor: active ? C.primaryDark : C.hover, boxShadow: 'none' },
+  '&.Mui-disabled': { opacity: 0.5, borderColor: C.border },
 })
 
-const arrowButtonSx = (C) => ({
-  minWidth: 28,
-  width: 28,
-  height: 28,
-  p: 0,
-  borderRadius: '8px',
+const pageNavButtonSx = (C) => ({
+  minWidth: 76,
+  height: 34,
+  px: 1.25,
+  borderRadius: '6px',
+  fontSize: C.caption,
   color: C.navy,
   borderColor: C.border,
   bgcolor: C.card,
-  '&:hover': { borderColor: C.primary, bgcolor: C.active },
-  '&.Mui-disabled': { color: C.disabled, borderColor: C.border },
+  textTransform: 'none',
+  boxShadow: 'none',
+  '&:hover': { borderColor: C.primary, bgcolor: C.active, boxShadow: 'none' },
+  '&.Mui-disabled': { color: C.disabled, borderColor: C.border, opacity: 0.5 },
 })
 
 
@@ -181,7 +186,6 @@ export function AttendancePermissionsPage() {
     focusShadow: '0 0 0 3px ' + alpha(theme.palette.primary.light, 0.10),
     controlShadow: theme.shadows[1],
     cardShadow: theme.shadows[1],
-    edgeShadow: '6px 0 8px -6px ' + alpha(theme.palette.text.primary, 0.14),
     caption: theme.typography.caption.fontSize,
     body1: theme.typography.body1.fontSize,
     body2: theme.typography.body2.fontSize,
@@ -196,6 +200,7 @@ export function AttendancePermissionsPage() {
   const [method, setMethod] = useState('all')
   const [branch, setBranch] = useState('all')
   const [page, setPage] = useState(0)
+  const [pageSize, setPageSize] = useState(10)
   const [selected, setSelected] = useState([])
   const [notice, setNotice] = useState(null)
   const [rowMenu, setRowMenu] = useState(null) // { anchor, rowId }
@@ -206,8 +211,8 @@ export function AttendancePermissionsPage() {
     method,
     branch: branch === 'all' ? undefined : branch,
     page: page + 1,
-    page_size: PAGE_SIZE,
-  }), [search, method, branch, page])
+    page_size: pageSize,
+  }), [search, method, branch, page, pageSize])
 
   const query = useQuery({
     queryKey: ['attendance-permissions', user?.id, params],
@@ -217,6 +222,25 @@ export function AttendancePermissionsPage() {
   const branchQuery = useQuery({
     queryKey: ['attendance-permission-branches', user?.id],
     queryFn: attendancePermissionsApi.branches,
+  })
+
+  const directory = useQuery({
+    queryKey: ['attendance-permission-employee-directory', user?.id],
+    queryFn: async () => {
+      const [employeeResponse, departmentResponse, designationResponse] = await Promise.all([
+        apiClient.get('/employees/'), apiClient.get('/departments/'), apiClient.get('/designations/'),
+      ])
+      const list = (response) => {
+        const data = response.data?.data ?? response.data
+        return Array.isArray(data) ? data : []
+      }
+      const departments = new Map(list(departmentResponse).map((item) => [String(item.id), item.name]))
+      const designations = new Map(list(designationResponse).map((item) => [String(item.id), item.name]))
+      return new Map(list(employeeResponse).map((item) => [String(item.id), {
+        department: departments.get(String(item.department)) ?? '',
+        designation: designations.get(String(item.designation)) ?? '',
+      }]))
+    },
   })
 
   const refresh = () =>
@@ -257,9 +281,9 @@ export function AttendancePermissionsPage() {
 
   const rows = query.data?.results ?? []
   const totalCount = query.data?.count ?? 0
-  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
-  const rangeStart = totalCount === 0 ? 0 : page * PAGE_SIZE + 1
-  const rangeEnd = Math.min(totalCount, page * PAGE_SIZE + rows.length)
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize))
+  const rangeStart = totalCount === 0 ? 0 : page * pageSize + 1
+  const rangeEnd = Math.min(totalCount, page * pageSize + rows.length)
 
   const allOnPage = rows.length > 0 && rows.every((row) => selected.includes(row.id))
   const someOnPage = rows.some((row) => selected.includes(row.id))
@@ -536,7 +560,7 @@ export function AttendancePermissionsPage() {
       ) : (
         /* Same wrapper as the Employee page table */
         <Paper variant="outlined" sx={{ overflow: 'hidden', minWidth: 0, maxWidth: '100%' }}>
-          <TableContainer sx={{ border: 0, borderRadius: 0, maxHeight: 'max(calc(100vh - 300px), 448px)', '& .MuiTableHead-root .MuiTableCell-head': { position: 'sticky', top: 0, zIndex: 3 }, '& .MuiTableHead-root .MuiTableCell-head:nth-of-type(-n+2)': { zIndex: 4 } }}>
+          <TableContainer sx={{ border: 0, borderRadius: 0, maxHeight: 'max(calc(100vh - 300px), 448px)', '& .MuiTableHead-root .MuiTableCell-head': { position: 'sticky', top: 0, zIndex: 3 }, '& .MuiTableHead-root .MuiTableCell-head:nth-of-type(-n+3)': { zIndex: 4 } }}>
             <Table
               aria-label="Employee attendance permissions"
               size="small"
@@ -562,10 +586,10 @@ export function AttendancePermissionsPage() {
                       inputProps={{ 'aria-label': 'Select all employees on this page' }}
                     />
                   </TableCell>
-                  <TableCell sx={{ ...headCellSx, ...stickyHead(C, 44, stickyEdge(C)), minWidth: 230 }}>
+                  <TableCell sx={{ ...headCellSx, ...stickyHead(C, 44), width: 230, minWidth: 230, maxWidth: 230 }}>
                     Employee
                   </TableCell>
-                  <TableCell sx={{ ...headCellSx, minWidth: 170 }}>Role / Designation</TableCell>
+                  <TableCell sx={{ ...headCellSx, ...stickyHead(C, 274, stickyEdge(C)), width: 220, minWidth: 220, maxWidth: 220 }}>Department / Designation</TableCell>
                   <TableCell sx={{ ...headCellSx, minWidth: 210 }}>Attendance Method</TableCell>
                   {fields.map(([field, label]) => (
                     <TableCell key={field} align="center" sx={{ ...headCellSx, minWidth: 160 }}>
@@ -617,17 +641,19 @@ export function AttendancePermissionsPage() {
                         />
                       </TableCell>
 
-                      <TableCell sx={{ ...stickyBody(C, 44, stickyEdge(C)), minWidth: 230 }}>
-                        <Typography
-                          variant="body2"
-                          noWrap
-                          sx={{ fontWeight: 600, color: 'text.primary', lineHeight: 1.35 }}
-                        >
-                          {row.name}
-                        </Typography>
+                      <TableCell sx={{ ...stickyBody(C, 44), width: 230, minWidth: 230, maxWidth: 230 }}>
+                        <Stack spacing={0.25} sx={{ minWidth: 0 }}>
+                          <Typography variant="body2" noWrap sx={{ fontWeight: 600, color: 'text.primary', lineHeight: 1.35 }}>{row.name}</Typography>
+                          <Typography variant="caption" noWrap color="text.secondary" sx={{ lineHeight: 1.3 }}>{row.employee_code || '—'}</Typography>
+                        </Stack>
                       </TableCell>
 
-                      <TableCell sx={{ minWidth: 170 }}>{row.role || '—'}</TableCell>
+                      <TableCell sx={{ ...stickyBody(C, 274, stickyEdge(C)), width: 220, minWidth: 220, maxWidth: 220 }}>
+                        <Stack spacing={0.25} sx={{ minWidth: 0 }}>
+                          <Typography variant="body2" noWrap sx={{ fontWeight: 600, lineHeight: 1.35 }}>{directory.data?.get(String(row.id))?.department || '—'}</Typography>
+                          <Typography variant="caption" noWrap color="text.secondary" sx={{ lineHeight: 1.3 }}>{directory.data?.get(String(row.id))?.designation || row.role || '—'}</Typography>
+                        </Stack>
+                      </TableCell>
 
                       <TableCell sx={{ minWidth: 210 }}>
                         <Chip
@@ -760,15 +786,24 @@ export function AttendancePermissionsPage() {
               Showing {rangeStart} – {rangeEnd} of {totalCount} employees
             </Typography>
 
-            <Stack direction="row" spacing={0.75} alignItems="center" component="nav" aria-label="Pagination">
+            <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" component="nav" aria-label="Pagination">
+              <Typography sx={{ color: C.muted, fontSize: C.caption }}>Rows per page</Typography>
+              <FormControl size="small" sx={{ minWidth: 78, ...controlSx(C) }}>
+                <Select
+                  value={pageSize}
+                  inputProps={{ 'aria-label': 'Rows per page' }}
+                  onChange={(event) => { setPageSize(Number(event.target.value)); setPage(0); setSelected([]) }}
+                >
+                  {PAGE_SIZES.map((size) => <MenuItem key={size} value={size}>{size}</MenuItem>)}
+                </Select>
+              </FormControl>
               <Button
                 variant="outlined"
-                aria-label="Previous page"
                 disabled={page === 0}
                 onClick={() => changePage(page - 1)}
-                sx={arrowButtonSx(C)}
+                sx={pageNavButtonSx(C)}
               >
-                <ChevronLeft size={16} aria-hidden="true" />
+                Previous
               </Button>
 
               {pageWindow(page, totalPages).map((index) => (
@@ -785,12 +820,11 @@ export function AttendancePermissionsPage() {
 
               <Button
                 variant="outlined"
-                aria-label="Next page"
                 disabled={page >= totalPages - 1}
                 onClick={() => changePage(page + 1)}
-                sx={arrowButtonSx(C)}
+                sx={pageNavButtonSx(C)}
               >
-                <ChevronRight size={16} aria-hidden="true" />
+                Next
               </Button>
             </Stack>
           </Stack>

@@ -63,7 +63,7 @@ export default function AttendanceMasterPage() {
   const today = new Date();
   const toIso = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
   const endDefault = toIso(today);
-  const startDefaultDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 27);
+  const startDefaultDate = new Date(today.getFullYear(), today.getMonth(), 1);
   const startDefault = toIso(startDefaultDate);
   const [startDate, setStartDate] = useState(startDefault);
   const [endDate, setEndDate] = useState(endDefault);
@@ -514,15 +514,38 @@ export default function AttendanceMasterPage() {
         }
 
         .am-table .am-employee {
+          position: sticky;
+          left: 0;
+          z-index: 1;
+          width: 220px;
           min-width: 220px;
+          max-width: 220px;
           padding-right: 18px;
-          border-right: 1px solid ${colors.border};
+          background: ${colors.surface};
         }
 
         .am-table .am-role {
+          position: sticky;
+          left: 220px;
+          z-index: 1;
+          width: 210px;
           min-width: 210px;
+          max-width: 210px;
           padding-right: 18px;
           border-right: 1px solid ${colors.border};
+          background: ${colors.surface};
+          box-shadow: none;
+        }
+
+        .am-table thead .am-employee,
+        .am-table thead .am-role {
+          z-index: 4;
+          background: ${colors.infoBackground};
+        }
+
+        .am-table tbody tr:hover .am-employee,
+        .am-table tbody tr:hover .am-role {
+          background: ${colors.hover};
         }
 
         .am-sort {
@@ -754,7 +777,11 @@ export default function AttendanceMasterPage() {
 
           .am-table .am-employee,
           .am-table .am-role {
+            position: static;
+            left: auto;
+            width: auto;
             min-width: 0;
+            max-width: none;
           }
 
           @page {

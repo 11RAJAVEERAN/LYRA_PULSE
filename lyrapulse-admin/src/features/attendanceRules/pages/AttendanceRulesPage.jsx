@@ -30,43 +30,6 @@ function currentUser() {
   }
 }
 
-const ruleGroups = [
-  {
-    title: 'Phase 1 · Policy foundation',
-    description: 'Available now: whole-policy replacement, scoped hierarchy, version dates, and role-scoped access.',
-    rules: [
-      ['Rule 1 · Employee policy replacement', 'A more specific employee policy replaces the complete parent policy. Clone a parent policy to start a separate policy at a narrower scope.'],
-      ['Rule 2 · Policy hierarchy', 'Resolution priority is Employee → Shift → Branch → Organization. Published overlaps at the same scope and date are rejected.'],
-      ['Rule 10 · Versioning and effective dates', 'Draft and published versions are kept separately. Published versions cannot be edited; create a new version for later changes.'],
-      ['Rule 11 · Role-based permissions', 'Policy view, edit, publish, and assignment permissions use Django permissions plus existing organization and branch scope.'],
-    ],
-    ready: true,
-  },
-  {
-    title: 'Phase 2 · Working time rules',
-    description: 'Versioned working-time thresholds, late grace, scheduled paid/unpaid breaks, and a shared calculation service.',
-    rules: [
-      ['Rule 3 · Full day / half day', 'Thresholds based on scheduled net working time, in hours or as a percentage.'],
-      ['Rule 4 · Grace period / late', 'Grace period, late flag, and actual late duration. Grace does not reduce worked time.'],
-      ['Rule 5 · Paid / unpaid break', 'Paid and unpaid break treatment with no double deduction.'],
-      ['Rule 6 · Multiple breaks', 'Named scheduled breaks separated from actual break intervals.'],
-    ],
-    ready: true,
-  },
-  {
-    title: 'Phase 3 · Advanced attendance rules',
-    description: 'Leave context and holiday rules feed the shared attendance result. Overnight shifts use an explicit next-day schedule setting; recalculation apply awaits payroll lock integration.',
-    rules: [
-      ['Rule 7 · Leave + attendance', 'Partial leave, work during leave, and review conflicts for leave with punches.'],
-      ['Rule 8 · Holiday calendar', 'Organization and branch calendars, holiday categories, and holiday work treatment.'],
-      ['Rule 9 · Night shift / cross-midnight', 'Next-day shift end, work-date attribution, and overnight breaks.'],
-      ['Rule 12 · Historical recalculation', 'Permissioned preview, reason, confirmation, audit, and payroll-lock protection.'],
-    ],
-    ready: true,
-    statusLabel: 'Rules enabled · Recalculation apply blocked',
-  },
-]
-
 const initialForm = (user, extra = {}) => ({
   organization_id: user.organization_id ? String(user.organization_id) : '',
   name: '', description: '', scope: 'ORGANIZATION', target_id: '',
@@ -525,21 +488,6 @@ export function AttendanceRulesPage() {
         <Typography variant="body2" color="text.secondary">Showing {filtered.length ? page * pageSize + 1 : 0}–{Math.min((page + 1) * pageSize, filtered.length)} of {filtered.length} policies</Typography>
         <Stack direction="row" spacing={1} alignItems="center"><Button disabled={page === 0} onClick={() => setPage((value) => value - 1)}>Previous</Button><Chip label={page + 1} color="primary" /><Button disabled={page + 1 >= totalPages} onClick={() => setPage((value) => value + 1)}>Next</Button></Stack>
       </CardContent></Card>
-
-      <Stack spacing={2.5} sx={{ mt: 4 }}>
-        <Typography variant="h5" fontWeight={700}>Attendance Rule Configuration</Typography>
-        {ruleGroups.map((group) => (
-          <Box key={group.title}>
-            <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1 }}>
-              <Box><Typography variant="h6" fontWeight={700}>{group.title}</Typography><Typography variant="body2" color="text.secondary">{group.description}</Typography></Box>
-              <Chip size="small" color={group.statusLabel ? 'warning' : group.ready ? 'success' : 'default'} label={group.statusLabel || (group.ready ? 'Foundation enabled' : 'Not implemented')} />
-            </Stack>
-            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(2, 1fr)' }, gap: 1.5 }}>
-              {group.rules.map(([title, description]) => <Card key={title} variant="outlined"><CardContent sx={{ py: '14px !important' }}><Typography fontWeight={700} gutterBottom>{title}</Typography><Typography variant="body2" color="text.secondary">{description}</Typography>{!group.ready ? <Chip sx={{ mt: 1.5 }} size="small" variant="outlined" label="Configuration unavailable in this phase" /> : null}</CardContent></Card>)}
-            </Box>
-          </Box>
-        ))}
-      </Stack>
 
       <Box sx={{ mt: 3 }}><AdvancedAttendanceRules /></Box>
 
