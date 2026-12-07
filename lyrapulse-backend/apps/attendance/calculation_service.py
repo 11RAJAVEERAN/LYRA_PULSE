@@ -10,6 +10,27 @@ from .admin_services import attendance_first_last_punches
 from .models import AttendanceAdjustment
 from .policy_services import resolve_policy_for_date
 
+ATTENDANCE_STATUS_LABELS = {
+    "FD": "FD",
+    "HD": "HD",
+    "A": "Absent",
+    "WO": "Weekly Off",
+    "HOLIDAY": "Holiday",
+    "LEAVE": "Leave",
+    "MISSING_PUNCH": "Missing Punch",
+    "BELOW_HALF_DAY": "Below Half-Day",
+    "AUTO_CLASSIFICATION_DISABLED": "Automatic Classification Disabled",
+    "POLICY_CONFIGURATION_ERROR": "Attendance Rule Configuration Error",
+    "MINIMUM_WORK_NOT_MET": "Minimum Work Time Not Met",
+    "SCHEDULE_UNAVAILABLE": "Shift Schedule Unavailable",
+    "ATTENDANCE_CONFLICT": "Attendance Conflict",
+    "LEAVE_CONFLICT": "Leave and Attendance Conflict",
+}
+
+
+def attendance_status_display(code):
+    return ATTENDANCE_STATUS_LABELS.get(code, code or "-")
+
 
 @dataclass(frozen=True)
 class AttendanceCalculation:
@@ -59,6 +80,7 @@ class AttendanceCalculation:
     def as_dict(self):
         data = asdict(self)
         data["review_reasons"] = list(self.review_reasons)
+        data["primary_status_display"] = attendance_status_display(self.primary_status)
         return data
 
 
@@ -102,7 +124,10 @@ def _actual_work_seconds(sessions):
 
 def _confirmed_break_seconds(sessions):
     """Count gaps only when a later check-in confirms the preceding check-out."""
-    ordered = sorted(sessions, key=lambda session: (session.check_in_at, session.pk or 0))
+    ordered = sorted(
+        (session for session in sessions if session.check_in_at),
+        key=lambda session: (session.check_in_at, session.pk or 0),
+    )
     total = 0
     for previous, following in zip(ordered, ordered[1:]):
         if previous.check_out_at and following.check_in_at >= previous.check_out_at:
@@ -205,78 +230,101 @@ def calculate_attendance_day(employee, work_date, sessions, *, branch_id=None, a
         is_early_out = early_seconds > 0
     elif not end:
         reasons.append("EARLY_OUT_UNAVAILABLE")
-    missing = any(getattr(s, "check_out_at", None) is None for s in sessions)
+    missing = any(
+        getattr(s, "check_in_at", None) is None or getattr(s, "check_out_at", None) is None
+        for s in sessions
+    )
     if missing:
         reasons.append("MISSING_PUNCH")
     if overlapping_sessions:
         reasons.append("OVERLAPPING_PUNCH_SESSIONS")
     if adjustment is None:
         adjustment = AttendanceAdjustment.objects.filter(employee=employee, attendance_date=work_date).values_list("code", flat=True).first()
-    if version is None:
-        # Keep the established no-policy classification behavior, while routing it
-        # through this shared result so reports remain consistent. The legacy helper
-        # accounts for completed sessions, effective schedules, week-offs and adjustments.
+
+    from apps.leaves.models import LeaveRequest
+    leave = LeaveRequest.objects.filter(
+        employee=employee, start_date__lte=work_date, end_date__gte=work_date,
+    ).order_by("-applied_at", "-pk").first()
+    approved_leave = leave if leave and leave.status == LeaveRequest.Status.APPROVED else None
+    from .models import Holiday
+    holiday = Holiday.objects.filter(organization_id=employee.branch.organization_id, holiday_date=work_date).filter(
+        __import__("django.db.models", fromlist=["Q"]).Q(branch__isnull=True)
+        | __import__("django.db.models", fromlist=["Q"]).Q(branch_id=branch_id)
+    ).order_by("-branch_id").first()
+    leave_conflict = False
+
+    def legacy_classification():
+        """Use the established fallback where no automatic policy thresholds apply."""
         from types import SimpleNamespace
         from .attendance_adjustment_service import apply_attendance_classifications
 
         legacy_row = SimpleNamespace(employee=employee, attendance_date=work_date, sessions=sessions)
         key = (employee.pk, work_date)
         apply_attendance_classifications(
-            [legacy_row],
-            {key: adjustment} if adjustment else {},
-            {key} if week_off else set(),
+            [legacy_row], {key: adjustment} if adjustment else {}, {key} if week_off else set(),
         )
-        status = adjustment or legacy_row.classification
+        return adjustment or legacy_row.classification
+
+    if missing:
+        status = "MISSING_PUNCH"
+    elif overlapping_sessions:
+        status = "ATTENDANCE_CONFLICT"
+    elif adjustment:
+        status = adjustment
+    elif holiday and not sessions:
+        status = "HOLIDAY"
+    elif (week_off or (schedule is not None and not schedule.is_working)) and not holiday:
+        status = "WO"
+    elif not sessions and schedule is None:
+        status = "SCHEDULE_UNAVAILABLE"
+    elif not sessions:
+        status = "A"
+    elif schedule is None:
+        status = "SCHEDULE_UNAVAILABLE"
+        reasons.append("SCHEDULE_UNAVAILABLE")
+    elif version is None:
+        status = legacy_classification()
+    elif not schedule.is_working:
+        status = "WO"
+    elif not version.automatic_classification_enabled:
+        status = "AUTO_CLASSIFICATION_DISABLED"
+        reasons.append("AUTO_CLASSIFICATION_DISABLED")
     else:
-        status = "WO" if week_off else "A" if not sessions else "REVIEW"
-    if version and sessions and not missing and not overlapping_sessions and schedule and version.automatic_classification_enabled:
         full = _threshold_seconds(version, "full_day", scheduled_net)
         half = _threshold_seconds(version, "half_day", scheduled_net)
-        if full is not None and half is not None:
-            if half > full:
-                status = "REVIEW"
-                reasons.append("INVALID_THRESHOLD_ORDER")
-            elif version.minimum_working_minutes and net_actual_seconds < version.minimum_working_minutes * 60:
-                status = "REVIEW"
-                reasons.append("MINIMUM_WORKING_DURATION_NOT_MET")
-            elif net_actual_seconds >= full:
-                status = "FD"
-            elif net_actual_seconds >= half:
-                status = "HD"
-            else:
-                status = "A" if version.below_half_day_status == "ABSENT" else "REVIEW"
-        else:
+        if full is None or half is None:
+            status = "POLICY_CONFIGURATION_ERROR"
             reasons.append("CLASSIFICATION_THRESHOLDS_UNCONFIGURED")
-    elif version and sessions:
-        reasons.append("CLASSIFICATION_RULE_UNAVAILABLE")
-    if version and adjustment:
-        status = adjustment
+        elif half > full:
+            status = "POLICY_CONFIGURATION_ERROR"
+            reasons.append("INVALID_THRESHOLD_ORDER")
+        elif version.minimum_working_minutes and net_actual_seconds < version.minimum_working_minutes * 60:
+            status = "MINIMUM_WORK_NOT_MET"
+            reasons.append("MINIMUM_WORKING_DURATION_NOT_MET")
+        elif net_actual_seconds >= full:
+            status = "FD"
+        elif net_actual_seconds >= half:
+            status = "HD"
+        else:
+            status = "A" if version.below_half_day_status == "ABSENT" else "BELOW_HALF_DAY"
+
+    if approved_leave:
+        if not sessions and not adjustment:
+            status = "LEAVE"
+        elif sessions:
+            leave_conflict = True
+            reasons.append("APPROVED_LEAVE_WITH_PUNCHES")
+            if not adjustment and approved_leave.duration == "HALF_DAY" and status == "HD":
+                leave_conflict = False
+                reasons.pop()
+            elif not adjustment and not missing:
+                status = "LEAVE_CONFLICT"
+
     actual_paid = actual_unpaid = None
     if actual_breaks is not None:
         # Reserved for real, classified break intervals when that source is implemented.
         actual_paid = sum(_minutes(_duration_seconds(b[0], b[1])) for b in actual_breaks if b[2] == "PAID")
         actual_unpaid = sum(_minutes(_duration_seconds(b[0], b[1])) for b in actual_breaks if b[2] == "UNPAID")
-    from apps.leaves.models import LeaveRequest
-    leave = LeaveRequest.objects.filter(employee=employee, start_date__lte=work_date, end_date__gte=work_date).order_by("-applied_at", "-pk").first()
-    approved_leave = leave if leave and leave.status == LeaveRequest.Status.APPROVED else None
-    leave_conflict = False
-    if approved_leave and not adjustment:
-        if sessions and approved_leave.duration == "HALF_DAY" and status == "HD":
-            leave_conflict = False
-        elif sessions:
-            status = "REVIEW"
-            leave_conflict = True
-            reasons.append("APPROVED_LEAVE_WITH_PUNCHES")
-        else:
-            status = "REVIEW"
-            reasons.append("APPROVED_LEAVE_NO_PUNCHES")
-    elif approved_leave and adjustment and sessions:
-        leave_conflict = True
-        reasons.append("APPROVED_LEAVE_WITH_PUNCHES")
-    from .models import Holiday
-    holiday = Holiday.objects.filter(organization_id=employee.branch.organization_id, holiday_date=work_date).filter(
-        __import__("django.db.models", fromlist=["Q"]).Q(branch__isnull=True) | __import__("django.db.models", fromlist=["Q"]).Q(branch_id=branch_id)
-    ).order_by("-branch_id").first()
     return AttendanceCalculation(
         employee.pk, work_date.isoformat(), shift.pk if shift else None,
         resolved["policy"].pk if resolved else None, version.pk if version else None,

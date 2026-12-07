@@ -12,16 +12,33 @@ from apps.branches.models import Branch
 from ..services.reports import REPORT_TITLES
 
 
+def _format_minutes(value):
+    if value is None:
+        return "-"
+    total_minutes = max(0, int(value))
+    hours, minutes = divmod(total_minutes, 60)
+    if hours and minutes:
+        return f"{hours}h {minutes}m"
+    if hours:
+        return f"{hours}h"
+    return f"{minutes}m"
+
+
 def _calculated_cell(value, calculation):
     status = calculation.get("primary_status")
-    flags = [status] if str(value) != str(status) else []
+    display_status = calculation.get("primary_status_display", status)
+    parts = []
+    if value not in (None, ""):
+        parts.append(display_status if str(value) == str(status) else value)
+    if display_status and str(value) != str(status):
+        parts.append(display_status)
     if calculation.get("is_late"):
-        flags.append(f'Late {calculation.get("late_minutes")}m')
+        parts.append(_format_minutes(calculation.get("late_minutes")))
     if calculation.get("is_early_out"):
-        flags.append(f'Early out {calculation.get("early_out_minutes")}m')
-    if calculation.get("is_missing_punch"):
-        flags.append("Missing punch")
-    return " · ".join(str(part) for part in [value, *flags] if part not in (None, ""))
+        parts.append(_format_minutes(calculation.get("early_out_minutes")))
+    if calculation.get("is_missing_punch") and status != "MISSING_PUNCH":
+        parts.append("Missing Punch")
+    return " · ".join(str(part) for part in parts if part not in (None, ""))
 
 
 def _safe(value):
@@ -40,26 +57,26 @@ def table_data(report, data):
                  row["attendance_date"], row["day"], row.get("first_punch_at") or "-",
                  row.get("last_punch_at") or "-", row.get("working_hours_display") or "-",
                  row.get("break_hours_display") or "-", row.get("classification_display") or "-",
-                 "Unavailable" if (row.get("calculation") or {}).get("is_late") is None else "Yes" if row["calculation"]["is_late"] else "No",
-                 (row.get("calculation") or {}).get("late_minutes"),
-                 "Unavailable" if (row.get("calculation") or {}).get("is_early_out") is None else "Yes" if row["calculation"]["is_early_out"] else "No",
-                 (row.get("calculation") or {}).get("early_out_minutes")]
+                 _format_minutes((row.get("calculation") or {}).get("late_minutes")) if (row.get("calculation") or {}).get("is_late") else "-",
+                 _format_minutes((row.get("calculation") or {}).get("late_minutes")) if (row.get("calculation") or {}).get("is_late") else "-",
+                 _format_minutes((row.get("calculation") or {}).get("early_out_minutes")) if (row.get("calculation") or {}).get("is_early_out") else "-",
+                 _format_minutes((row.get("calculation") or {}).get("early_out_minutes")) if (row.get("calculation") or {}).get("is_early_out") else "-"]
                 for row in data["results"]]
     elif report == "shift-wise":
         headers = ["Employee", "Employee ID", "Role", "Department", "Date", "Day", "Shift", "From", "To", "Break From", "Break To", "First Punch", "Last Punch", "Total Working Hours", "Total Break Hours", "Status", "Late", "Late Minutes", "Early Out", "Early Out Minutes"]
         rows = [[row["name"], row["employee_code"], row.get("role") or "", row.get("department") or "",
                  row["date"], row["day"], row["shift"], row["from"], row["to"], row["break_from"], row["break_to"],
                  row["first_punch"], row["last_punch"], row.get("total_working_display") or "-", row.get("total_break_display") or "-",
-                 row["calculation"]["primary_status"], "Unavailable" if row["calculation"]["is_late"] is None else "Yes" if row["calculation"]["is_late"] else "No",
-                 row["calculation"].get("late_minutes"), "Unavailable" if row["calculation"]["is_early_out"] is None else "Yes" if row["calculation"]["is_early_out"] else "No",
-                 row["calculation"].get("early_out_minutes")]
+                 row["calculation"].get("primary_status_display", row["calculation"]["primary_status"]), _format_minutes(row["calculation"].get("late_minutes")) if row["calculation"].get("is_late") else "-",
+                 _format_minutes(row["calculation"].get("late_minutes")) if row["calculation"].get("is_late") else "-", _format_minutes(row["calculation"].get("early_out_minutes")) if row["calculation"].get("is_early_out") else "-",
+                 _format_minutes(row["calculation"].get("early_out_minutes")) if row["calculation"].get("is_early_out") else "-"]
                 for row in data["results"]]
     elif report == "muster":
-        headers = ["Employee", "Employee ID", "Role", "Department", "Full Days", "Half Days", "Absent Days", "Week Off", "Review Days", "Leaves", "Holidays", *date_headers]
+        headers = ["Employee", "Employee ID", "Role", "Department", "Full Days", "Half Days", "Absent Days", "Week Off", "Exception Days", "Leaves", "Holidays", *date_headers]
         rows = [[row["name"], row["employee_code"], row.get("role") or "", row.get("department") or "",
-                 row["full_days"], row["half_days"], row["absent_days"], row["week_off_days"], row["review_days"],
-                 row.get("leave_days") if row.get("leave_days") is not None else "Unavailable",
-                 row.get("holiday_days") if row.get("holiday_days") is not None else "Unavailable",
+                 row["full_days"], row["half_days"], row["absent_days"], row["week_off_days"], row.get("exception_days", row["review_days"]),
+                 row.get("leave_days") if row.get("leave_days") is not None else "-",
+                 row.get("holiday_days") if row.get("holiday_days") is not None else "-",
                  *[_calculated_cell(value, calculation) for value, calculation in zip(row["values"], row["calculations"])]]
                 for row in data["results"]]
     elif report == "leave-taken":

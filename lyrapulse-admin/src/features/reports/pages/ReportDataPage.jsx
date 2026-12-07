@@ -45,7 +45,7 @@ const REPORT_COLUMNS = {
     { key: 'role', label: 'Roles', sort: 'designation' },
     { key: 'full_days', label: 'Full Days' }, { key: 'half_days', label: 'Half Days' },
     { key: 'absent_days', label: 'Absent Days' }, { key: 'week_off_days', label: 'Week Off' },
-    { key: 'review_days', label: 'Review Days' },
+    { key: 'exception_days', label: 'Exception Days' },
     { key: 'leave_days', label: 'Leaves' }, { key: 'holiday_days', label: 'Holidays' },
   ],
   'branch-wise-punch': [
@@ -61,6 +61,16 @@ const REPORT_COLUMNS = {
     { key: 'start_date', label: 'From Date' }, { key: 'end_date', label: 'To Date' },
     { key: 'days', label: 'Days' }, { key: 'status', label: 'Status' },
   ],
+}
+
+const formatMinutes = (value) => {
+  if (value == null || !Number.isFinite(Number(value))) return '-'
+  const totalMinutes = Math.max(0, Math.floor(Number(value)))
+  const hours = Math.floor(totalMinutes / 60)
+  const minutes = totalMinutes % 60
+  if (hours && minutes) return `${hours}h ${minutes}m`
+  if (hours) return `${hours}h`
+  return `${minutes}m`
 }
 
 // Reports laid out like the Employees table: Employee (name + ID) and Roles (role + department) stay pinned on the left.
@@ -206,13 +216,15 @@ export default function ReportDataPage({ report, title }) {
       label: `${showDate(date)} (${new Date(`${date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short' })})`,
       value: (row) => {
         const calculation = row.calculations?.[index]
+        const status = calculation?.primary_status_display ?? calculation?.primary_status ?? row.values?.[index]
+        const musterValue = report === 'muster' ? status : row.values?.[index]
         const flags = calculation ? [
-          calculation.primary_status,
-          calculation.is_late ? `Late ${calculation.late_duration_display}` : null,
-          calculation.is_early_out ? `Early out ${calculation.early_out_minutes}m` : null,
-          calculation.is_missing_punch ? 'Missing punch' : null,
+          report === 'muster' || musterValue === calculation.primary_status ? null : status,
+          calculation.is_late ? formatMinutes(calculation.late_minutes) : null,
+          calculation.is_early_out ? formatMinutes(calculation.early_out_minutes) : null,
+          calculation.is_missing_punch && calculation.primary_status !== 'MISSING_PUNCH' ? 'Missing punch' : null,
         ].filter(Boolean).join(' · ') : ''
-        return [row.values?.[index], flags].filter(Boolean).join(' · ')
+        return [musterValue, flags].filter(Boolean).join(' · ')
       },
     }))
     if (report === 'daily-punch' || report === 'branch-wise-punch') return [...base, ...datesColumn]
@@ -321,16 +333,17 @@ export default function ReportDataPage({ report, title }) {
 
   const renderCell = (row, column) => {
     let value = column.value ? column.value(row) : row[column.key]
-    if (report === 'shift-wise' && column.key === 'primary_status') value = row.calculation?.primary_status ?? value
-    if (report === 'shift-wise' && column.key === 'is_late') value = row.calculation?.is_late === null ? 'Unavailable' : row.calculation?.is_late ? 'Yes' : 'No'
-    if (report === 'shift-wise' && column.key === 'late_minutes') value = row.calculation?.late_duration_display
-    if (report === 'shift-wise' && column.key === 'is_early_out') value = row.calculation?.is_early_out === null ? 'Unavailable' : row.calculation?.is_early_out ? 'Yes' : 'No'
-    if (report === 'shift-wise' && column.key === 'early_out_minutes') value = row.calculation?.early_out_minutes
+    if (report === 'shift-wise' && column.key === 'primary_status') value = row.calculation?.primary_status_display ?? row.primary_status_display ?? value
+    if (report === 'muster' && column.key === 'exception_days') value = row.exception_days ?? row.review_days ?? 0
+    if (report === 'shift-wise' && column.key === 'is_late') value = row.calculation?.is_late ? formatMinutes(row.calculation.late_minutes) : '-'
+    if (report === 'shift-wise' && column.key === 'late_minutes') value = row.calculation?.is_late ? formatMinutes(row.calculation.late_minutes) : '-'
+    if (report === 'shift-wise' && column.key === 'is_early_out') value = row.calculation?.is_early_out ? formatMinutes(row.calculation.early_out_minutes) : '-'
+    if (report === 'shift-wise' && column.key === 'early_out_minutes') value = row.calculation?.is_early_out ? formatMinutes(row.calculation.early_out_minutes) : '-'
     if (report === 'working-hours' && column.key === 'late_days') value = row.calculations?.filter((item) => item.is_late).length ?? 0
     if (report === 'working-hours' && column.key === 'early_out_days') value = row.calculations?.filter((item) => item.is_early_out).length ?? 0
     if (report === 'attendance-master' && column.key === 'date') return showDate(value)
     if (report === 'shift-wise' && column.key === 'date') return showDate(value)
-    if ((column.key === 'leave_days' || column.key === 'holiday_days') && value === null) return 'Unavailable'
+    if ((column.key === 'leave_days' || column.key === 'holiday_days') && value === null) return '-'
     return showValue(value)
   }
 
@@ -367,7 +380,10 @@ export default function ReportDataPage({ report, title }) {
     if (report === 'leave-taken') return value
     const dayMatch = /^day-(\d+)$/.exec(column.key)
     if (dayMatch) return <button type="button" className="rd-log-link" onClick={() => openAttendanceLog(row, dates[Number(dayMatch[1])])}>{value}</button>
-    if (report === 'shift-wise' && ['date', 'first_punch', 'last_punch'].includes(column.key)) return <button type="button" className="rd-log-link" onClick={() => openAttendanceLog(row, row.date)}>{value}</button>
+    if (report === 'shift-wise' && ['date', 'first_punch', 'last_punch'].includes(column.key)) {
+      if (['first_punch', 'last_punch'].includes(column.key) && value === '-') return '-'
+      return <button type="button" className="rd-log-link" onClick={() => openAttendanceLog(row, row.date)}>{value}</button>
+    }
     if (column.key === 'name') return <button type="button" className="rd-log-link" onClick={() => openAttendanceLog(row)}>{value}</button>
     return value
   }

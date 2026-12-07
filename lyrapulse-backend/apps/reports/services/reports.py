@@ -201,6 +201,8 @@ def _master_row(row):
     calculation = getattr(row, "calculation", None)
     recorded_seconds = _total_working_seconds(row.sessions)
     seconds = calculation.actual_work_seconds if calculation and recorded_seconds is not None else recorded_seconds
+    if calculation and calculation.incomplete_session_count and not calculation.completed_session_count:
+        seconds = None
     return {
         "employee": {"id": employee.pk, "employee_code": employee.employee_code,
                      "name": employee_name(employee)},
@@ -210,7 +212,7 @@ def _master_row(row):
         "attendance_date": row.attendance_date.isoformat(), "day": row.attendance_date.strftime("%A"),
         "status": calculation.primary_status if calculation else row.status,
         "classification": calculation.primary_status if calculation else classification,
-        "classification_display": {"FD": "FD", "A": "Absent", "HD": "HD", "WO": "WO", "REVIEW": "Review"}.get(calculation.primary_status if calculation else classification, classification),
+        "classification_display": calculation.as_dict()["primary_status_display"] if calculation else classification,
         "calculation": calculation.as_dict() if calculation else None,
         "state": attendance.state.value if attendance else Attendance.State.NOT_CHECKED_IN.value,
         "has_check_in": attendance is not None, "has_check_out": bool(attendance and attendance.check_out_at),
@@ -220,7 +222,7 @@ def _master_row(row):
         "first_punch_at": timezone.localtime(first).isoformat() if first else None,
         "last_punch_at": timezone.localtime(last).isoformat() if last else None,
         "total_break_seconds": calculation.confirmed_break_seconds if calculation else _break_seconds(row.sessions),
-        "break_hours_display": _format_duration(calculation.confirmed_break_seconds if calculation else _break_seconds(row.sessions)),
+        "break_hours_display": _format_duration(calculation.confirmed_break_seconds if calculation else _break_seconds(row.sessions)) if (calculation.confirmed_break_seconds if calculation else _break_seconds(row.sessions)) else "-",
     }
 
 
@@ -242,7 +244,6 @@ def _attach_master_classifications(rows):
     for row in rows:
         row.sessions = mapped.get((row.employee.pk, row.attendance_date), [])
         row.attendance = row.sessions[-1] if row.sessions else None
-    from apps.attendance.attendance_adjustment_service import apply_attendance_classifications
     employee_ids = {row.employee.pk for row in rows}
     dates = {row.attendance_date for row in rows}
     adjustments = AttendanceAdjustment.objects.filter(
@@ -250,7 +251,6 @@ def _attach_master_classifications(rows):
     ).values_list("employee_id", "attendance_date", "code")
     adjusted = {(employee_id, day): code for employee_id, day, code in adjustments}
     week_offs = _week_off_pairs(employee_ids, dates)
-    apply_attendance_classifications(rows, adjusted, week_offs)
     from apps.attendance.calculation_service import calculate_attendance_day
     for row in rows:
         row.calculation = calculate_attendance_day(
@@ -361,6 +361,7 @@ def _report_rows(report, user, filters, paginate=True):
             day_calculations = []
             total_seconds = 0
             total_break_seconds = 0
+            completed_sessions = 0
             for day in dates:
                 sessions = attendance.get((employee.pk, day), [])
                 calculation = calculations[(employee.pk, day)]
@@ -369,14 +370,15 @@ def _report_rows(report, user, filters, paginate=True):
                 if report == "daily-punch":
                     daily_values.append(_punch_times(sessions)[0])
                 else:
-                    seconds = calculation.actual_work_seconds if any(session.check_out_at for session in sessions) else None
+                    seconds = calculation.actual_work_seconds if calculation.completed_session_count else None
                     total_seconds += seconds or 0
+                    completed_sessions += calculation.completed_session_count
                     daily_values.append(_format_duration(seconds) or "-")
             output.append({**payloads[employee.pk], "values": daily_values,
                            "calculations": day_calculations,
-                           "total_working_seconds": total_seconds if report == "working-hours" else None,
-                           "total_working_display": _format_duration(total_seconds) if report == "working-hours" else None,
-                           "total_break_display": _format_duration(total_break_seconds) if report == "working-hours" and any(attendance.get((employee.pk, day)) for day in dates) else None})
+                           "total_working_seconds": (total_seconds if completed_sessions else None) if report == "working-hours" else None,
+                           "total_working_display": (_format_duration(total_seconds) if completed_sessions else "-") if report == "working-hours" else None,
+                           "total_break_display": _format_duration(total_break_seconds) if report == "working-hours" and total_break_seconds > 0 else "-" if report == "working-hours" else None})
         return {"results": output, **meta, "dates": dates, "source_available": True}
 
     if report == "shift-wise":
@@ -411,7 +413,7 @@ def _report_rows(report, user, filters, paginate=True):
                 sessions = attendance.get((employee.pk, day), [])
                 calculation = calculations[(employee.pk, day)]
                 first, last = _punch_times(sessions)
-                working_seconds = calculation.actual_work_seconds if any(session.check_out_at for session in sessions) else None
+                working_seconds = calculation.actual_work_seconds if calculation.completed_session_count else None
                 break_seconds = calculation.confirmed_break_seconds
                 output.append({**payloads[employee.pk], "date": day.isoformat(), "day": day.strftime("%A"),
                     "employee_id": employee.pk, "role_id": employee.designation_id,
@@ -424,8 +426,9 @@ def _report_rows(report, user, filters, paginate=True):
                     "first_punch": first, "last_punch": last,
                     "total_working_display": _format_duration(working_seconds),
                     "primary_status": calculation.primary_status,
+                    "primary_status_display": calculation.as_dict()["primary_status_display"],
                     "calculation": calculation.as_dict(),
-                    "total_break_display": _format_duration(break_seconds) if sessions else None,
+                    "total_break_display": _format_duration(break_seconds) if break_seconds > 0 else "-",
                     "is_working_day": schedule.is_working if schedule else None})
         filter_options = {
             "employees": sorted({(row["employee_id"], row["name"], row["employee_code"]) for row in output}, key=lambda item: item[1].lower()),
@@ -468,7 +471,7 @@ def _report_rows(report, user, filters, paginate=True):
         week_offs = _week_off_pairs(employee_ids, dates)
         output = []
         for employee in employees:
-            statuses, full, half, absent, week_off, review, leave = [], 0, 0, 0, 0, 0, 0
+            statuses, full, half, absent, week_off, exception_days, leave = [], 0, 0, 0, 0, 0, 0
             for day in dates:
                 key = (employee.pk, day)
                 calculation = calculations[key]
@@ -478,11 +481,16 @@ def _report_rows(report, user, filters, paginate=True):
                 half += code == "HD"
                 absent += code == "A"
                 week_off += code == "WO"
-                review += code == "REVIEW"
+                exception_days += code in {
+                    "MISSING_PUNCH", "BELOW_HALF_DAY", "POLICY_CONFIGURATION_ERROR",
+                    "AUTO_CLASSIFICATION_DISABLED", "MINIMUM_WORK_NOT_MET", "SCHEDULE_UNAVAILABLE",
+                    "ATTENDANCE_CONFLICT", "LEAVE_CONFLICT",
+                }
                 leave += calculation.leave_status == "APPROVED"
             holiday_days = sum(bool(calculations[(employee.pk, day)].holiday_id) for day in dates)
             output.append({**payloads[employee.pk], "full_days": full, "half_days": half,
-                "absent_days": absent, "week_off_days": week_off, "review_days": review, "leave_days": leave,
+                "absent_days": absent, "week_off_days": week_off,
+                "exception_days": exception_days, "review_days": exception_days, "leave_days": leave,
                 "holiday_days": holiday_days, "values": statuses,
                 "calculations": [calculations[(employee.pk, day)].as_dict() for day in dates]})
         return {"results": output, **meta, "dates": dates, "source_available": True,

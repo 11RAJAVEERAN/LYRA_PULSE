@@ -57,7 +57,8 @@ class AttendanceLogApiTests(AdminAttendanceTestCase):
         self.assertEqual(data["employee"]["id"], self.arun.pk)
         self.assertTrue(data["can_edit"])
         day = data["dates"][0]
-        self.assertEqual(day["classification"], "FD")
+        self.assertEqual(day["classification"], "SCHEDULE_UNAVAILABLE")
+        self.assertEqual(day["classification_display"], "Shift Schedule Unavailable")
         self.assertEqual(day["working_seconds"], 8 * 3600 + 56 * 60)
         self.assertEqual(day["break_seconds"], 0)
         self.assertEqual(day["sessions"][0]["id"], self.arun_att.pk)
@@ -131,7 +132,7 @@ class AttendanceLogApiTests(AdminAttendanceTestCase):
             "start_date": self.today.isoformat(), "end_date": self.today.isoformat(),
         })
         muster_arun = next(row for row in muster.json()["data"]["results"] if row["employee_code"] == "EMP001")
-        self.assertEqual(muster_arun["values"], ["FD"])
+        self.assertEqual(muster_arun["values"], ["SCHEDULE_UNAVAILABLE"])
         shift = Shift.objects.create(branch=self.branch_a, name="Test shift")
         ShiftAssignment.objects.create(employee=self.arun, shift=shift, effective_from=self.today)
         shift_report = self.api(self.admin_a).get("/api/v1/reports/shift-wise/", {

@@ -142,6 +142,15 @@ export default function AttendanceMasterPage() {
   };
 
   const formatPunch = (value) => value ? new Date(value).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "-";
+  const formatMinutes = (value) => {
+    if (value == null || !Number.isFinite(Number(value))) return "-";
+    const totalMinutes = Math.max(0, Math.floor(Number(value)));
+    const hours = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
+    if (hours && minutes) return `${hours}h ${minutes}m`;
+    if (hours) return `${hours}h`;
+    return `${minutes}m`;
+  };
   const allDisplayRows = rows.map((item) => ({
     id: item.employee?.employee_code ?? item.employee?.id,
     employeeId: item.employee?.id,
@@ -158,8 +167,8 @@ export default function AttendanceMasterPage() {
     workingHours: item.working_hours_display ?? "-",
     breakHours: item.break_hours_display ?? "-",
     status: item.classification_display ?? item.classification ?? "-",
-    late: item.calculation?.is_late === null || item.calculation?.is_late === undefined ? "Unavailable" : item.calculation.is_late ? `Late · ${item.calculation.late_duration_display}` : "No",
-    earlyOut: item.calculation?.is_early_out === null || item.calculation?.is_early_out === undefined ? "Unavailable" : item.calculation.is_early_out ? `Yes · ${item.calculation.early_out_minutes} min` : "No",
+    late: item.calculation?.is_late ? formatMinutes(item.calculation.late_minutes) : "-",
+    earlyOut: item.calculation?.is_early_out ? formatMinutes(item.calculation.early_out_minutes) : "-",
   }));
   const employeeOptions = [...new Map(allDisplayRows.map((row) => [row.employee, { value: row.employee, label: row.employee, sublabel: row.employeeCode }])).values()];
   const roleOptions = [...new Map(allDisplayRows.map((row) => {
@@ -899,12 +908,12 @@ export default function AttendanceMasterPage() {
                     <td>{row.date.split("-").reverse().join("-")}</td>
 
                     <td>{row.day}</td>
-                    <td><button type="button" className="am-log-link" onClick={() => openAttendanceLog(row)}>{row.firstPunch}</button></td>
-                    <td><button type="button" className="am-log-link" onClick={() => openAttendanceLog(row)}>{row.lastPunch}</button></td>
+                    <td>{row.firstPunch === "-" ? "-" : <button type="button" className="am-log-link" onClick={() => openAttendanceLog(row)}>{row.firstPunch}</button>}</td>
+                    <td>{row.lastPunch === "-" ? "-" : <button type="button" className="am-log-link" onClick={() => openAttendanceLog(row)}>{row.lastPunch}</button>}</td>
                     <td>{row.workingHours}</td>
-                    <td>{row.breakHours}</td>
                     <td>{row.late}</td>
                     <td>{row.earlyOut}</td>
+                    <td>{row.breakHours}</td>
 
                     <td>
                       <button type="button" className="am-status am-log-link" onClick={() => openAttendanceLog(row)}>

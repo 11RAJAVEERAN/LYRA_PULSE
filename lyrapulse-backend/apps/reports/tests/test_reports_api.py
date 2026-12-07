@@ -10,21 +10,34 @@ from apps.attendance.models import AttendanceAdjustment, AttendancePolicy, Atten
 from apps.attendance.models import HistoricalRecalculationAudit, Holiday
 from apps.shifts.models import AssignmentWeekOff, Shift, ShiftAssignment, ShiftDaySchedule, ShiftScheduleRevision
 from apps.leaves.models import LeaveRequest
+from apps.reports.exports.renderers import _calculated_cell, _format_minutes
 
 
 BASE = "/api/v1/reports/"
 
 
 class ReportsApiTests(AdminAttendanceTestCase):
+    def test_report_durations_use_hours_and_minutes_without_late_labels(self):
+        self.assertEqual(_format_minutes(719), "11h 59m")
+        self.assertEqual(_format_minutes(432), "7h 12m")
+        self.assertEqual(_format_minutes(60), "1h")
+        self.assertEqual(_format_minutes(59), "59m")
+        calculated = _calculated_cell("09:00 AM", {
+            "primary_status": "FD", "primary_status_display": "FD",
+            "is_late": True, "late_minutes": 719,
+            "is_early_out": True, "early_out_minutes": 432,
+        })
+        self.assertEqual(calculated, "09:00 AM · FD · 11h 59m · 7h 12m")
+
     def test_muster_without_policy_preserves_legacy_completed_and_incomplete_classification(self):
         response = self.get(f"{BASE}muster/", start_date=self.today, end_date=self.today, branch=self.branch_a.pk)
         self.assertEqual(response.status_code, 200, response.content)
         rows = {row["employee_code"]: row for row in response.json()["data"]["results"]}
 
-        # Legacy Muster marked a completed attendance day Full Day when there was no
-        # effective schedule; an open check-in remained Absent until a day was complete.
-        self.assertEqual(rows[self.arun.employee_code]["values"], ["FD"])
-        self.assertEqual(rows[self.divya.employee_code]["values"], ["A"])
+        # Without an effective schedule, a completed session cannot be safely
+        # classified by hours; an open session is explicitly an incomplete punch.
+        self.assertEqual(rows[self.arun.employee_code]["values"], ["SCHEDULE_UNAVAILABLE"])
+        self.assertEqual(rows[self.divya.employee_code]["values"], ["MISSING_PUNCH"])
 
     def test_muster_without_policy_keeps_manual_adjustments_and_week_offs(self):
         AttendanceAdjustment.objects.create(
@@ -110,7 +123,7 @@ class ReportsApiTests(AdminAttendanceTestCase):
         self.assertEqual(data["results"][0]["days"], 1)
         self.assertEqual(data["results"][0]["attendance_calculations"][0]["employee_id"], self.arun.pk)
 
-    def test_approved_leave_stays_separate_and_routes_attendance_to_review(self):
+    def test_approved_leave_with_punches_is_reported_as_a_leave_conflict(self):
         LeaveRequest.objects.create(employee=self.arun, branch=self.branch_a, leave_type="Annual",
             start_date=self.today, end_date=self.today, duration="FULL_DAY", total_days="1.0",
             reason="Approved while punch records exist", status=LeaveRequest.Status.APPROVED)
@@ -118,20 +131,22 @@ class ReportsApiTests(AdminAttendanceTestCase):
         self.assertEqual(response.status_code, 200, response.content)
         row = next(item for item in response.json()["data"]["results"] if item["employee"]["employee_code"] == self.arun.employee_code)
         calc = row["calculation"]
-        self.assertEqual(calc["primary_status"], "REVIEW")
+        self.assertEqual(calc["primary_status"], "LEAVE_CONFLICT")
+        self.assertEqual(calc["primary_status_display"], "Leave and Attendance Conflict")
         self.assertEqual(calc["leave_status"], "APPROVED")
         self.assertEqual(calc["leave_duration"], "FULL_DAY")
         self.assertTrue(calc["leave_conflict"])
         self.assertIn("APPROVED_LEAVE_WITH_PUNCHES", calc["review_reasons"])
 
-    def test_approved_leave_without_punches_is_review_not_absent_or_present(self):
+    def test_approved_leave_without_punches_is_leave_not_absent(self):
         LeaveRequest.objects.create(employee=self.karthik, branch=self.branch_a, leave_type="Annual",
             start_date=self.today, end_date=self.today, duration="FULL_DAY", total_days="1.0",
             reason="No punches on leave day", status=LeaveRequest.Status.APPROVED)
         response = self.get(f"{BASE}muster/", start_date=self.today, end_date=self.today, branch=self.branch_a.pk)
         self.assertEqual(response.status_code, 200, response.content)
         row = next(item for item in response.json()["data"]["results"] if item["employee_code"] == self.karthik.employee_code)
-        self.assertEqual(row["values"], ["REVIEW"])
+        self.assertEqual(row["values"], ["LEAVE"])
+        self.assertEqual(row["calculations"][0]["primary_status_display"], "Leave")
         self.assertEqual(row["calculations"][0]["leave_status"], "APPROVED")
         self.assertFalse(row["calculations"][0]["leave_conflict"])
 
@@ -169,7 +184,7 @@ class ReportsApiTests(AdminAttendanceTestCase):
             leave.save(update_fields=("status",))
             result = calculate_attendance_day(self.karthik, self.today, [])
             self.assertEqual(result.leave_status, leave_status)
-            self.assertEqual(result.primary_status, "A")
+            self.assertEqual(result.primary_status, "SCHEDULE_UNAVAILABLE")
             self.assertFalse(result.leave_conflict)
 
     def test_optional_holiday_is_in_central_muster_result(self):
@@ -292,7 +307,7 @@ class ReportsApiTests(AdminAttendanceTestCase):
         self.assertEqual(arun["working_seconds"], 8 * 3600 + 56 * 60)
         self.assertEqual(arun["first_punch_at"], self.arun_att.check_in_at.isoformat())
         self.assertEqual(arun["total_break_seconds"], 0)
-        self.assertEqual(arun["break_hours_display"], "0h 0m")
+        self.assertEqual(arun["break_hours_display"], "-")
 
     def test_employee_date_matrix_uses_actual_attendance(self):
         response = self.get(f"{BASE}daily-punch/", start_date=self.today, end_date=self.today)
@@ -309,6 +324,9 @@ class ReportsApiTests(AdminAttendanceTestCase):
         rows = list(workbook.active.values)
         self.assertEqual(rows[0][0:5], ("Employee", "Employee ID", "Role", "Department", "Date"))
         self.assertEqual(len(rows), 4)
+        values = " ".join(str(value) for row in rows for value in row)
+        self.assertIn("Shift Schedule Unavailable", values)
+        self.assertIn("Missing Punch", values)
 
     @unittest.skipUnless(importlib.util.find_spec("reportlab"), "reportlab is installed from backend requirements")
     def test_pdf_export_is_a_real_pdf_attachment(self):

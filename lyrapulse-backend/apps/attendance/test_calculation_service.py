@@ -83,7 +83,7 @@ class CentralAttendanceCalculationTests(TestCase):
         self.assertEqual(result.primary_status, "FD")
         self.assertEqual(result.calculation_status, "CALCULATED")
 
-    def test_short_shift_with_missing_out_remains_review(self):
+    def test_short_shift_with_missing_out_is_explicitly_missing_punch(self):
         self.configure_short_shift()
         sessions = [SimpleNamespace(
             pk=1, branch_id=self.branch.pk,
@@ -93,8 +93,21 @@ class CentralAttendanceCalculationTests(TestCase):
         result = calculate_attendance_day(self.employee, self.day, sessions)
 
         self.assertTrue(result.is_missing_punch)
-        self.assertEqual(result.primary_status, "REVIEW")
+        self.assertEqual(result.primary_status, "MISSING_PUNCH")
+        self.assertEqual(result.as_dict()["primary_status_display"], "Missing Punch")
         self.assertIn("MISSING_PUNCH", result.review_reasons)
+
+    def test_checkout_without_checkin_is_a_missing_punch(self):
+        session = SimpleNamespace(
+            pk=1, branch_id=self.branch.pk, check_in_at=None, check_out_at=self.punch(12, 45),
+        )
+
+        result = calculate_attendance_day(self.employee, self.day, [session])
+
+        self.assertTrue(result.is_missing_punch)
+        self.assertEqual(result.primary_status, "MISSING_PUNCH")
+        self.assertEqual(result.actual_work_seconds, 0)
+        self.assertEqual(result.completed_session_count, 0)
 
     def test_threshold_grace_and_scheduled_breaks_use_one_result_without_double_deduction(self):
         sessions = [
@@ -146,3 +159,52 @@ class CentralAttendanceCalculationTests(TestCase):
         self.assertEqual(result.confirmed_break_seconds, 0)
         self.assertFalse(result.is_missing_punch)
         self.assertEqual(result.incomplete_session_count, 0)
+
+    def test_below_half_day_outcome_uses_the_configured_action_without_review_fallback(self):
+        sessions = [SimpleNamespace(
+            pk=1, branch_id=self.branch.pk, check_in_at=self.punch(9), check_out_at=self.punch(10),
+        )]
+        AttendancePolicyVersion.objects.filter(pk=self.version.pk).update(below_half_day_status="ABSENT")
+        self.version.refresh_from_db()
+        absent = calculate_attendance_day(self.employee, self.day, sessions)
+        self.assertEqual(absent.primary_status, "A")
+
+        AttendancePolicyVersion.objects.filter(pk=self.version.pk).update(below_half_day_status="REVIEW")
+        self.version.refresh_from_db()
+        below_half = calculate_attendance_day(self.employee, self.day, sessions)
+        self.assertEqual(below_half.primary_status, "BELOW_HALF_DAY")
+        self.assertEqual(below_half.as_dict()["primary_status_display"], "Below Half-Day")
+
+    def test_auto_classification_disabled_is_reported_as_a_configuration_state(self):
+        AttendancePolicyVersion.objects.filter(pk=self.version.pk).update(automatic_classification_enabled=False)
+        self.version.refresh_from_db()
+        full_shift = [SimpleNamespace(
+            pk=1, branch_id=self.branch.pk, check_in_at=self.punch(9), check_out_at=self.punch(18),
+        )]
+
+        result = calculate_attendance_day(self.employee, self.day, full_shift)
+
+        self.assertEqual(result.primary_status, "AUTO_CLASSIFICATION_DISABLED")
+
+    def test_missing_thresholds_are_reported_as_policy_configuration_error(self):
+        AttendancePolicyVersion.objects.filter(pk=self.version.pk).update(
+            full_day_threshold_type=None, full_day_threshold_value=None,
+            half_day_threshold_type=None, half_day_threshold_value=None,
+        )
+        session = SimpleNamespace(
+            pk=1, branch_id=self.branch.pk, check_in_at=self.punch(9), check_out_at=self.punch(18),
+        )
+
+        result = calculate_attendance_day(self.employee, self.day, [session])
+
+        self.assertEqual(result.primary_status, "POLICY_CONFIGURATION_ERROR")
+
+    def test_holiday_and_approved_leave_without_punches_get_actual_status(self):
+        from apps.attendance.models import Holiday
+
+        Holiday.objects.create(
+            organization=self.organization, holiday_date=self.day, name="Classification Holiday",
+            created_by=self.user,
+        )
+        result = calculate_attendance_day(self.employee, self.day, [])
+        self.assertEqual(result.primary_status, "HOLIDAY")

@@ -1,7 +1,6 @@
 """Shared, audited attendance edits used by the admin log and day-adjustment API."""
 import datetime as dt
 from collections import defaultdict
-from types import SimpleNamespace
 
 from django.db import transaction
 from django.db.models import Q
@@ -125,10 +124,6 @@ def _effective_first_last(sessions):
     punches.extend(row.check_out_at for row in sessions if row.check_out_at and row.check_out_at >= row.check_in_at)
     return min(punches) if punches else None, max(punches) if punches else None
     return min(punches) if punches else None, max(punches) if len(punches) > 1 else None
-
-
-def _label(code):
-    return {"FD": "Full Day", "HD": "Half Day", "A": "Absent", "WO": "Week Off"}.get(code, code)
 
 
 def _schedule_for_day(employee, attendance_date, assignments=None, revisions=None):
@@ -269,21 +264,20 @@ def get_attendance_log(user, *, employee_id, branch_id, start_date, end_date, se
         by_day.setdefault(session.attendance_date, []).append(session)
     dates = [start_date + dt.timedelta(days=offset) for offset in range((end_date - start_date).days + 1)]
     week_offs = week_off_pairs({employee.pk}, dates)
-    classification_rows = {
-        day: SimpleNamespace(employee=employee, attendance_date=day, sessions=by_day.get(day, []))
-        for day in dates
-    }
-    apply_attendance_classifications(
-        list(classification_rows.values()),
-        {(employee.pk, day): item.code for day, item in adjustments.items()},
-        week_offs,
-    )
+    from .calculation_service import calculate_attendance_day, attendance_status_display
+
     can_edit = user.role == user.Role.SUPERADMIN or user.has_perm("employees.change_employee")
     output = []
     for day in dates:
         day_sessions = by_day.get(day, [])
         adjustment = adjustments.get(day)
-        code = classification_rows[day].classification
+        calculation = calculate_attendance_day(
+            employee, day, day_sessions,
+            branch_id=day_sessions[0].branch_id if day_sessions else employee.branch_id,
+            adjustment=adjustment.code if adjustment else None,
+            week_off=(employee.pk, day) in week_offs,
+        )
+        code = calculation.primary_status
         first, last = _effective_first_last(day_sessions)
         work_seconds = _working_seconds(day_sessions)
         break_seconds = _break_seconds(day_sessions)
@@ -291,7 +285,8 @@ def get_attendance_log(user, *, employee_id, branch_id, start_date, end_date, se
             "date": day.isoformat(),
             "day": day.strftime("%A"),
             "classification": code,
-            "classification_display": _label(code),
+            "classification_display": attendance_status_display(code),
+            "calculation": calculation.as_dict(),
             "adjusted": adjustment is not None,
             "editable": not employee.joining_date or day >= employee.joining_date,
             "first_punch_at": _iso(first),
@@ -299,7 +294,7 @@ def get_attendance_log(user, *, employee_id, branch_id, start_date, end_date, se
             "working_seconds": work_seconds,
             "working_hours_display": _duration(work_seconds),
             "break_seconds": break_seconds,
-            "break_hours_display": _duration(break_seconds),
+            "break_hours_display": _duration(break_seconds) if break_seconds else "-",
             "adjustment_audit": adjustment_audits.get(day, []),
             "sessions": [{
                 "id": session.pk,
