@@ -202,6 +202,7 @@ class ApplyLeaveScreen extends GetView<LeaveController> {
               ),
 
               const SizedBox(height: 28),
+              
 
               // ---------------- Reason ----------------
               _heading('Mention Reason'),
