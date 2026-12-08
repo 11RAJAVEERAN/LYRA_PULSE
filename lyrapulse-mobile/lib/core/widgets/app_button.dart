@@ -37,7 +37,7 @@ class AppButton extends StatelessWidget {
         label: Text(label, style: AppTextStyles.button),
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primary,
-          foregroundColor: Colors.white,
+          foregroundColor: AppColors.surface,
           elevation: 0,
           shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AppDimensions.inputRadius)),
@@ -71,7 +71,7 @@ class AppButton extends StatelessWidget {
             ],
           ),
           child: Material(
-            color: Colors.transparent,
+            color: AppColors.transparent,
             child: InkWell(
               borderRadius: radius,
               onTap: onPressed,
@@ -84,14 +84,14 @@ class AppButton extends StatelessWidget {
                         width: 18,
                         height: 18,
                         child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.white),
+                            strokeWidth: 2, color: AppColors.surface),
                       ),
                       const SizedBox(width: 10),
                     ],
                     Text(label, style: AppTextStyles.button),
                     if (icon != null && !loading) ...[
                       const SizedBox(width: 8),
-                      Icon(icon, size: 18, color: Colors.white),
+                      Icon(icon, size: 18, color: AppColors.surface),
                     ],
                   ],
                 ),

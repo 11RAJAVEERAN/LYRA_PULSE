@@ -164,7 +164,7 @@ class AttendanceDayList extends StatelessWidget {
                               fontSize: 20,
                               fontWeight: FontWeight.w600,
                               color: (isPresent || isAbsent)
-                                  ? Colors.white
+                                  ? AppColors.surface
                                   : color,
                             ),
                           ),
@@ -174,7 +174,7 @@ class AttendanceDayList extends StatelessWidget {
                             style: GoogleFonts.inter(
                               fontSize: 11,
                               color: (isPresent || isAbsent)
-                                  ? Colors.white.withValues(alpha: 0.85)
+                                  ? AppColors.surface.withValues(alpha: 0.85)
                                   : AppColors.textSecondary,
                             ),
                           ),

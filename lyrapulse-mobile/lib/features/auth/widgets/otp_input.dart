@@ -146,7 +146,7 @@ class _OtpInputState extends State<OtpInput>
                 ? AppColors.error
                 : isActive
                     ? AppColors.primaryBlue
-                    : Colors.grey.shade300;
+                    : AppColors.border;
 
             return Expanded(
               child: Padding(

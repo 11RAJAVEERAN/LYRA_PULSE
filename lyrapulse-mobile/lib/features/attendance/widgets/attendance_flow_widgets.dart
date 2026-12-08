@@ -32,7 +32,7 @@ class FlowHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textColor = onDark ? Colors.white : AppColors.textPrimary;
+    final textColor = onDark ? AppColors.surface : AppColors.textPrimary;
     final mutedColor = onDark ? AppColors.sidebarText : AppColors.textSecondary;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [

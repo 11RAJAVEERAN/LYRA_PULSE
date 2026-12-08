@@ -1,7 +1,7 @@
-
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../../app/theme/app_colors.dart';
 import '../controllers/notification_controller.dart';
 import '../models/notification_model.dart';
 
@@ -34,7 +34,7 @@ class NotificationView extends GetView<NotificationController> {
                 Icon(
                   Icons.notifications_none,
                   size: 65,
-                  color: Colors.grey,
+                  color: AppColors.textSecondary,
                 ),
                 SizedBox(height: 12),
                 Text(
@@ -47,7 +47,7 @@ class NotificationView extends GetView<NotificationController> {
                 SizedBox(height: 5),
                 Text(
                   'Your notifications will appear here.',
-                  style: TextStyle(color: Colors.grey),
+                  style: TextStyle(color: AppColors.textSecondary),
                 ),
               ],
             ),
@@ -57,8 +57,7 @@ class NotificationView extends GetView<NotificationController> {
         return ListView.separated(
           padding: const EdgeInsets.all(16),
           itemCount: items.length,
-          separatorBuilder: (_, __) =>
-              const SizedBox(height: 10),
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
           itemBuilder: (context, index) {
             final item = items[index];
 
@@ -88,8 +87,8 @@ class _NotificationCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: item.isRead
-          ? Colors.white
-          : Colors.blue.withValues(alpha: 0.06),
+          ? AppColors.surface
+          : AppColors.primaryBlue.withValues(alpha: 0.06),
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
@@ -100,10 +99,10 @@ class _NotificationCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               CircleAvatar(
-                backgroundColor: Colors.blue.withValues(alpha: 0.1),
+                backgroundColor: AppColors.primaryBlue.withValues(alpha: 0.1),
                 child: const Icon(
                   Icons.notifications_active_outlined,
-                  color: Colors.blue,
+                  color: AppColors.primaryBlue,
                 ),
               ),
               const SizedBox(width: 12),
@@ -129,13 +128,13 @@ class _NotificationCard extends StatelessWidget {
                               vertical: 3,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.blue,
+                              color: AppColors.primaryBlue,
                               borderRadius: BorderRadius.circular(20),
                             ),
                             child: const Text(
                               'NEW',
                               style: TextStyle(
-                                color: Colors.white,
+                                color: AppColors.surface,
                                 fontSize: 9,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -147,7 +146,7 @@ class _NotificationCard extends StatelessWidget {
                     Text(
                       item.body,
                       style: const TextStyle(
-                        color: Colors.black54,
+                        color: AppColors.black54,
                         fontSize: 13,
                       ),
                     ),
@@ -155,7 +154,7 @@ class _NotificationCard extends StatelessWidget {
                     Text(
                       _formatDate(item.receivedAt),
                       style: const TextStyle(
-                        color: Colors.grey,
+                        color: AppColors.textSecondary,
                         fontSize: 11,
                       ),
                     ),
@@ -165,7 +164,7 @@ class _NotificationCard extends StatelessWidget {
               if (!item.isRead)
                 const Icon(
                   Icons.circle,
-                  color: Colors.blue,
+                  color: AppColors.primaryBlue,
                   size: 9,
                 ),
             ],

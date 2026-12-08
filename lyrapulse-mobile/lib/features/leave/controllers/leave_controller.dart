@@ -45,22 +45,35 @@ class LeaveController extends GetxController {
   List<LeaveModel> get approvedLeaves =>
       leaveList.where((leave) => leave.status == 'Approved').toList();
 
-  bool isApprovedDate(DateTime date) {
-    final day = DateTime(date.year, date.month, date.day);
-    return approvedLeaves.any((leave) {
-      final start = DateTime(leave.startDate.year, leave.startDate.month, leave.startDate.day);
-      final end = DateTime(leave.endDate.year, leave.endDate.month, leave.endDate.day);
-      return !day.isBefore(start) && !day.isAfter(end);
+  DateTime _day(DateTime x) => DateTime(x.year, x.month, x.day);
+
+  /// Antha date range-la already Pending / Approved leave irukka?
+  /// Rejected (Not Approved) & Withdrawn leaves block pannaadhu.
+  bool hasLeaveConflict(DateTime start, DateTime end) {
+    final s = _day(start);
+    final e = _day(end);
+
+    return leaveList.any((l) {
+      final st = l.status.toLowerCase();
+      if (st != 'pending' && st != 'approved') return false;
+
+      final ls = _day(l.startDate);
+      final le = _day(l.endDate);
+
+      // date ranges overlap aagudha
+      return !s.isAfter(le) && !e.isBefore(ls);
     });
   }
 
-  bool hasApprovedOverlap(DateTime start, DateTime end) {
-    return approvedLeaves.any((leave) {
-      final approvedStart = DateTime(leave.startDate.year, leave.startDate.month, leave.startDate.day);
-      final approvedEnd = DateTime(leave.endDate.year, leave.endDate.month, leave.endDate.day);
-      return !end.isBefore(approvedStart) && !start.isAfter(approvedEnd);
-    });
-  }
+  /// Oru date block-aa (Pending / Approved leave irukka)
+  bool isBlockedDate(DateTime date) => hasLeaveConflict(date, date);
+
+  // Calendar sheet ithe names-a use panradhaala, rendume ippo
+  // Pending + Approved rendaiyum block pannum.
+  bool isApprovedDate(DateTime date) => isBlockedDate(date);
+
+  bool hasApprovedOverlap(DateTime start, DateTime end) =>
+      hasLeaveConflict(start, end);
 
   double get totalAvailableLeaves {
     return leaveBalances.entries
@@ -90,13 +103,14 @@ class LeaveController extends GetxController {
 
     return (e.difference(s).inDays + 1).toDouble();
   }
+
   // Half Day allow aaga: date select pannala / oru naal mattum select pannirukku
-bool get isSingleDay {
-  final start = startDate.value;
-  final end = endDate.value;
-  if (start == null || end == null) return true;
-  return DateUtils.isSameDay(start, end);
-}
+  bool get isSingleDay {
+    final start = startDate.value;
+    final end = endDate.value;
+    if (start == null || end == null) return true;
+    return DateUtils.isSameDay(start, end);
+  }
 
   bool get isFormValid {
     if (selectedLeaveType.value.isEmpty ||
@@ -109,7 +123,9 @@ bool get isSingleDay {
     if (endDate.value!.isBefore(startDate.value!)) {
       return false;
     }
-    if (hasApprovedOverlap(startDate.value!, endDate.value!)) {
+
+    // Pending / Approved leave already irundha apply panna koodadhu
+    if (hasLeaveConflict(startDate.value!, endDate.value!)) {
       return false;
     }
 
@@ -153,63 +169,76 @@ bool get isSingleDay {
   }
 
   void selectDuration(String value) {
-  if (value == 'Half Day' && !isSingleDay) return; // multiple days-ku half day block
-  selectedDuration.value = value;
-}
-
-
-void selectDate(DateTime date) {
-  final selected = DateTime(date.year, date.month, date.day);
-
-  if (startDate.value == null ||
-      endDate.value != null ||
-      selected.isBefore(startDate.value!)) {
-    startDate.value = selected;
-    endDate.value = null;
-  } else {
-    endDate.value = selected;
+    if (value == 'Half Day' && !isSingleDay) return; // multiple days-ku half day block
+    selectedDuration.value = value;
   }
 
-  // one day-ku mela pona Half Day-a Full Day-ku maathu
-  if (!isSingleDay) {
-    selectedDuration.value = 'Full Day';
-  }
-}
-void _syncDuration() {
-  // one day-ku mela pona Half Day-a Full Day-ku maathu
-  if (!isSingleDay) {
-    selectedDuration.value = 'Full Day';
-  }
-}
+  void selectDate(DateTime date) {
+    final selected = DateTime(date.year, date.month, date.day);
 
-void setStartDate(DateTime date) {
-  final d = DateTime(date.year, date.month, date.day);
-  if (isApprovedDate(d)) {
-    Get.snackbar('Date unavailable', 'This date already has approved leave.');
-    return;
+    if (startDate.value == null ||
+        endDate.value != null ||
+        selected.isBefore(startDate.value!)) {
+      startDate.value = selected;
+      endDate.value = null;
+    } else {
+      endDate.value = selected;
+    }
+
+    // one day-ku mela pona Half Day-a Full Day-ku maathu
+    if (!isSingleDay) {
+      selectedDuration.value = 'Full Day';
+    }
   }
-  startDate.value = d;
 
-  // End date illana, illa start-ku munnadi irundha, end = start (one day leave)
-  if (endDate.value == null || endDate.value!.isBefore(d)) {
-    endDate.value = d;
+  void _syncDuration() {
+    // one day-ku mela pona Half Day-a Full Day-ku maathu
+    if (!isSingleDay) {
+      selectedDuration.value = 'Full Day';
+    }
   }
-  _syncDuration();
-}
 
-void setEndDate(DateTime date) {
-  final end = DateTime(date.year, date.month, date.day);
-  final start = startDate.value;
-  if (start == null) return;
-  if (hasApprovedOverlap(start, end)) {
-    Get.snackbar('Date unavailable', 'The selected range includes an approved leave date.');
-    return;
+  void _showDateUnavailable(String message) {
+    Get.snackbar(
+      'Date unavailable',
+      message,
+      snackPosition: SnackPosition.BOTTOM,
+    );
   }
-  endDate.value = end;
-  _syncDuration();
-}
 
+  void setStartDate(DateTime date) {
+    final d = _day(date);
 
+    if (isBlockedDate(d)) {
+      _showDateUnavailable(
+          'You already have a pending or approved leave on this date.');
+      return;
+    }
+    startDate.value = d;
+
+    // End date illana, illa start-ku munnadi irundha, end = start (one day leave)
+    // Ippo irukkura end date vara range-la blocked date irundhaalum end = start
+    final currentEnd = endDate.value;
+    if (currentEnd == null ||
+        currentEnd.isBefore(d) ||
+        hasLeaveConflict(d, currentEnd)) {
+      endDate.value = d;
+    }
+    _syncDuration();
+  }
+
+  void setEndDate(DateTime date) {
+    final end = _day(date);
+    final start = startDate.value;
+    if (start == null) return;
+    if (hasLeaveConflict(start, end)) {
+      _showDateUnavailable(
+          'The selected range includes a date with pending or approved leave.');
+      return;
+    }
+    endDate.value = end;
+    _syncDuration();
+  }
 
   void changeMonth(int offset) {
     final current = calendarMonth.value;
@@ -236,6 +265,20 @@ void setEndDate(DateTime date) {
   }
 
   Future<void> submitLeave() async {
+    // Latest leave data eduthu conflict check (vera device-la apply pannirundhaalum pidikkum)
+    if (startDate.value != null && endDate.value != null) {
+      await loadLeaves();
+      if (hasLeaveConflict(startDate.value!, endDate.value!)) {
+        Get.snackbar(
+          'Already Applied',
+          'You already have a pending or approved leave on these dates. '
+              'You can apply again only if HR marks it as Not Approved or you withdraw it.',
+          snackPosition: SnackPosition.BOTTOM,
+        );
+        return;
+      }
+    }
+
     if (!isFormValid) {
       Get.snackbar(
         'Invalid Details',
@@ -261,20 +304,20 @@ void setEndDate(DateTime date) {
       await Future<void>.delayed(const Duration(milliseconds: 250));
 
       await Get.dialog<void>(
-          Dialog(
-            backgroundColor: AppColors.surface,
-            surfaceTintColor: Colors.transparent,
-            insetPadding: const EdgeInsets.symmetric(horizontal: 28),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(28),
-            ),
-            child: const Padding(
-              padding: EdgeInsets.fromLTRB(24, 30, 24, 22),
-              child: LeaveSuccessContent(),
-            ),
+        Dialog(
+          backgroundColor: AppColors.surface,
+          surfaceTintColor: AppColors.transparent,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 28),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(28),
           ),
-          barrierDismissible: false,
-        );
+          child: const Padding(
+            padding: EdgeInsets.fromLTRB(24, 30, 24, 22),
+            child: LeaveSuccessContent(),
+          ),
+        ),
+        barrierDismissible: false,
+      );
     } catch (e) {
       Get.snackbar('Unable to apply leave', _apiErrorMessage(e));
     } finally {
@@ -306,7 +349,9 @@ void setEndDate(DateTime date) {
       final data = error.response?.data;
       if (data is Map) {
         final message = data['message'] ?? data['detail'];
-        if (message != null && message.toString().isNotEmpty) return message.toString();
+        if (message != null && message.toString().isNotEmpty) {
+          return message.toString();
+        }
         for (final entry in data.entries) {
           final value = entry.value;
           if (value is List && value.isNotEmpty) return value.first.toString();
@@ -364,7 +409,7 @@ class LeaveSuccessContent extends StatelessWidget {
               ),
               child: const Icon(
                 Icons.check_rounded,
-                color: Colors.white,
+                color: AppColors.surface,
                 size: 44,
               ),
             ),
@@ -429,7 +474,7 @@ class LeaveSuccessContent extends StatelessWidget {
             onPressed: () => Get.back(),
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primaryBlue,
-              foregroundColor: Colors.white,
+              foregroundColor: AppColors.surface,
               elevation: 0,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),

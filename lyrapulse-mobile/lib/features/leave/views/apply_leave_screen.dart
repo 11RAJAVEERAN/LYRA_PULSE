@@ -81,7 +81,7 @@ class ApplyLeaveScreen extends GetView<LeaveController> {
                     backgroundColor:
                         const WidgetStatePropertyAll(AppColors.surface),
                     surfaceTintColor:
-                        const WidgetStatePropertyAll(Colors.transparent),
+                        const WidgetStatePropertyAll(AppColors.transparent),
                     elevation: const WidgetStatePropertyAll(6),
                     shape: WidgetStatePropertyAll(
                       RoundedRectangleBorder(
@@ -202,6 +202,7 @@ class ApplyLeaveScreen extends GetView<LeaveController> {
               ),
 
               const SizedBox(height: 28),
+              
 
               // ---------------- Reason ----------------
               _heading('Mention Reason'),
