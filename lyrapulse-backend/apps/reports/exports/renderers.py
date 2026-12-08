@@ -63,13 +63,11 @@ def table_data(report, data):
                  _format_minutes((row.get("calculation") or {}).get("early_out_minutes")) if (row.get("calculation") or {}).get("is_early_out") else "-"]
                 for row in data["results"]]
     elif report == "shift-wise":
-        headers = ["Employee", "Employee ID", "Role", "Department", "Date", "Day", "Shift", "From", "To", "Break From", "Break To", "First Punch", "Last Punch", "Total Working Hours", "Total Break Hours", "Status", "Late", "Late Minutes", "Early Out", "Early Out Minutes"]
+        headers = ["Employee", "Employee ID", "Role", "Department", "Date", "Day", "Shift", "From", "To", "Break From", "Break To", "First Punch", "Last Punch", "Total Working Hours", "Total Break Hours", "Status"]
         rows = [[row["name"], row["employee_code"], row.get("role") or "", row.get("department") or "",
                  row["date"], row["day"], row["shift"], row["from"], row["to"], row["break_from"], row["break_to"],
                  row["first_punch"], row["last_punch"], row.get("total_working_display") or "-", row.get("total_break_display") or "-",
-                 row["calculation"].get("primary_status_display", row["calculation"]["primary_status"]), _format_minutes(row["calculation"].get("late_minutes")) if row["calculation"].get("is_late") else "-",
-                 _format_minutes(row["calculation"].get("late_minutes")) if row["calculation"].get("is_late") else "-", _format_minutes(row["calculation"].get("early_out_minutes")) if row["calculation"].get("is_early_out") else "-",
-                 _format_minutes(row["calculation"].get("early_out_minutes")) if row["calculation"].get("is_early_out") else "-"]
+                 row["calculation"].get("primary_status_display", row["calculation"]["primary_status"])]
                 for row in data["results"]]
     elif report == "muster":
         headers = ["Employee", "Employee ID", "Role", "Department", "Full Days", "Half Days", "Absent Days", "Week Off", "Exception Days", "Leaves", "Holidays", *date_headers]

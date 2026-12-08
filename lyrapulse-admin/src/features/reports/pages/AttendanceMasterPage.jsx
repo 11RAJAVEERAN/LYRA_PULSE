@@ -167,6 +167,7 @@ export default function AttendanceMasterPage() {
     workingHours: item.working_hours_display ?? "-",
     breakHours: item.break_hours_display ?? "-",
     status: item.classification_display ?? item.classification ?? "-",
+    missingPunch: Boolean(item.calculation?.is_missing_punch || item.classification === "MISSING_PUNCH" || /missing[ _-]*punch/i.test(item.classification_display ?? "")),
     late: item.calculation?.is_late ? formatMinutes(item.calculation.late_minutes) : "-",
     earlyOut: item.calculation?.is_early_out ? formatMinutes(item.calculation.early_out_minutes) : "-",
   }));
@@ -945,6 +946,7 @@ export default function AttendanceMasterPage() {
                     <td>
                       <button type="button" className="am-status am-log-link" onClick={() => openAttendanceLog(row)}>
                         {row.status}
+                        {row.missingPunch && " ⚠️"}
 
                         {row.status === "Absent" && row.hasPunch && (
                           <AlertTriangle size={15} fill="#fbbf24" color="#b45309" aria-label="Incomplete shift" />

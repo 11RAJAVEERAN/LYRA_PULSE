@@ -5,6 +5,7 @@ import { typography } from '../../../theme/typography'
 import { ReportTableStyles } from '../components/ReportTableStyles'
 import { downloadReport, reportsApi } from '../api/reportsApi'
 import { AttendanceLogDrawer } from '../../attendance/components/attendance-log/AttendanceLogDrawer'
+import { attendanceApi } from '../../attendance/api/attendanceApi'
 import { ColumnHeader } from '../../employees/components/ColumnHeader'
 import { NONE, fullName } from '../../employees/employeeColumns'
 import apiClient from '../../../services/apiClient'
@@ -25,9 +26,7 @@ const REPORT_COLUMNS = {
     { key: 'last_punch', label: 'Last Punch' },
     { key: 'total_working_display', label: 'Total Working Hours' },
     { key: 'total_break_display', label: 'Total Break Hours' },
-    { key: 'primary_status', label: 'Status' }, { key: 'is_late', label: 'Late' },
-    { key: 'late_minutes', label: 'Late Duration' }, { key: 'is_early_out', label: 'Early Out' },
-    { key: 'early_out_minutes', label: 'Early Out Minutes' },
+    { key: 'primary_status', label: 'Status' },
   ],
   'working-hours': [
     { key: 'name', label: 'Employee', sort: 'employee_name' },
@@ -80,7 +79,24 @@ const monthStartIso = () => {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
 const showDate = (value) => value ? String(value).split('-').reverse().join('-') : '-'
-const showValue = (value) => value === null || value === undefined || value === '' ? '-' : value
+const formatPunchTime = (value) => value
+  ? new Date(value).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }).replace(/\s(am|pm)$/i, (match) => match.toUpperCase())
+  : ''
+const dailyPunchStatus = (calculation) => {
+  const code = String(calculation?.primary_status ?? '').toUpperCase()
+  if (calculation?.is_missing_punch || code === 'MISSING_PUNCH') return { label: 'Missing Punch ⚠️', tone: 'warning' }
+  if (code === 'FD' || code === 'FULL_DAY') return { label: 'FD', tone: 'full' }
+  if (code === 'HD' || code === 'HALF_DAY') return { label: 'HD', tone: 'half' }
+  if (code === 'A' || code === 'ABSENT') return { label: 'Absent', tone: 'absent' }
+  if (code === 'WO' || code === 'WEEK_OFF' || code === 'WEEKOFF') return { label: 'Weekly Off', tone: 'off' }
+  if (code === 'L' || code === 'LEAVE' || code === 'ON_LEAVE' || code === 'APPROVED_LEAVE') return { label: 'Leave', tone: 'leave' }
+  return calculation?.primary_status_display || code ? { label: calculation?.primary_status_display || code, tone: 'default' } : null
+}
+const showValue = (value) => {
+  if (value === null || value === undefined || value === '') return '-'
+  if (typeof value === 'string' && /missing[ _-]*punch/i.test(value) && !value.includes('⚠️')) return `${value} ⚠️`
+  return value
+}
 const listData = (response) => {
   const data = response.data?.data ?? response.data
   return Array.isArray(data) ? data : []
@@ -123,6 +139,47 @@ export default function ReportDataPage({ report, title }) {
   const [exporting, setExporting] = useState('')
   const [refreshKey, setRefreshKey] = useState(0)
   const [logContext, setLogContext] = useState(null)
+  const [dailyPunchAttendanceRows, setDailyPunchAttendanceRows] = useState({})
+  const [dailyPunchAttendanceError, setDailyPunchAttendanceError] = useState('')
+
+  useEffect(() => {
+    if (report !== 'daily-punch') return undefined
+    const controller = new AbortController()
+    setDailyPunchAttendanceRows({})
+    setDailyPunchAttendanceError('')
+    const loadPunchRows = async () => {
+      const params = { start_date: filters.start_date, end_date: filters.end_date, page: 1, page_size: 100 }
+      if (filters.branch) params.branch = filters.branch
+      if (filters.search) params.search = filters.search
+      const firstPage = await attendanceApi.list(params, controller.signal)
+      const attendancePages = [firstPage.results ?? []]
+      const pageCount = Number(firstPage.total_pages ?? 1)
+      if (pageCount > 1) {
+        const remainingPages = await Promise.all(Array.from({ length: pageCount - 1 }, (_, index) =>
+          attendanceApi.list({ ...params, page: index + 2 }, controller.signal),
+        ))
+        attendancePages.push(...remainingPages.map((pageData) => pageData.results ?? []))
+      }
+      return attendancePages.flat()
+    }
+    loadPunchRows()
+      .then((attendanceRows) => {
+        if (controller.signal.aborted) return
+        const byEmployeeAndDate = {}
+        attendanceRows.forEach((attendanceRow) => {
+          const employeeId = attendanceRow.employee?.id
+          if (employeeId == null || !attendanceRow.attendance_date) return
+          const employeeKey = String(employeeId)
+          byEmployeeAndDate[employeeKey] ??= {}
+          byEmployeeAndDate[employeeKey][attendanceRow.attendance_date] = attendanceRow
+        })
+        setDailyPunchAttendanceRows(byEmployeeAndDate)
+      })
+      .catch((requestError) => {
+        if (!controller.signal.aborted) setDailyPunchAttendanceError(requestError.response?.data?.message || 'Punch details could not be loaded.')
+      })
+    return () => controller.abort()
+  }, [filters, refreshKey, report])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -204,19 +261,39 @@ export default function ReportDataPage({ report, title }) {
   }, [filters, page, pageSize, report, sort, refreshKey, columnFilters])
 
   const columns = useMemo(() => {
-    const base = REPORT_COLUMNS[report] ?? []
+    const base = (REPORT_COLUMNS[report] ?? []).filter((column) => !(report === 'daily-punch' && column.key === 'branch'))
     const datesColumn = dates.map((date, index) => ({
       key: `day-${index}`,
-      label: `${showDate(date)} (${new Date(`${date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short' })})`,
+      label: ['daily-punch', 'working-hours', 'muster'].includes(report)
+        ? showDate(date)
+        : `${showDate(date)} (${new Date(`${date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short' })})`,
       value: (row) => {
         const calculation = row.calculations?.[index]
         const status = calculation?.primary_status_display ?? calculation?.primary_status ?? row.values?.[index]
+        if (report === 'daily-punch') {
+          return row.values?.[index] ?? '-'
+        }
+        if (report === 'muster') {
+          const statusCode = String(calculation?.primary_status ?? row.values?.[index] ?? status ?? '').toUpperCase()
+          if (calculation?.is_missing_punch || statusCode === 'MISSING_PUNCH') return 'A ⚠️'
+          if (statusCode === 'FD' || statusCode === 'FULL_DAY') return 'FD'
+          if (statusCode === 'A' || statusCode === 'ABSENT') return 'A'
+          if (statusCode === 'HD' || statusCode === 'HALF_DAY') return 'HD'
+          if (['L', 'LEAVE', 'ON_LEAVE', 'APPROVED_LEAVE'].includes(statusCode)) return 'L'
+          if (['WO', 'WEEK_OFF', 'WEEKOFF'].includes(statusCode)) return 'WO'
+        }
+        if (report === 'working-hours') {
+          if (calculation?.is_missing_punch || calculation?.primary_status === 'MISSING_PUNCH') return '0h ⚠️'
+          if (/absent/i.test(String(status ?? ''))) return '0h'
+          const duration = row.values?.[index]
+          return duration == null || duration === '' || duration === '-' ? '0h' : duration
+        }
         const musterValue = report === 'muster' ? status : row.values?.[index]
         const flags = calculation ? [
           report === 'muster' || musterValue === calculation.primary_status ? null : status,
           calculation.is_late ? formatMinutes(calculation.late_minutes) : null,
           calculation.is_early_out ? formatMinutes(calculation.early_out_minutes) : null,
-          calculation.is_missing_punch && calculation.primary_status !== 'MISSING_PUNCH' ? 'Missing punch' : null,
+          calculation.is_missing_punch ? '⚠️' : null,
         ].filter(Boolean).join(' · ') : ''
         return [musterValue, flags].filter(Boolean).join(' · ')
       },
@@ -329,10 +406,7 @@ export default function ReportDataPage({ report, title }) {
     let value = column.value ? column.value(row) : row[column.key]
     if (report === 'shift-wise' && column.key === 'primary_status') value = row.calculation?.primary_status_display ?? row.primary_status_display ?? value
     if (report === 'muster' && column.key === 'exception_days') value = row.exception_days ?? row.review_days ?? 0
-    if (report === 'shift-wise' && column.key === 'is_late') value = row.calculation?.is_late ? formatMinutes(row.calculation.late_minutes) : '-'
-    if (report === 'shift-wise' && column.key === 'late_minutes') value = row.calculation?.is_late ? formatMinutes(row.calculation.late_minutes) : '-'
-    if (report === 'shift-wise' && column.key === 'is_early_out') value = row.calculation?.is_early_out ? formatMinutes(row.calculation.early_out_minutes) : '-'
-    if (report === 'shift-wise' && column.key === 'early_out_minutes') value = row.calculation?.is_early_out ? formatMinutes(row.calculation.early_out_minutes) : '-'
+    if (report === 'working-hours' && column.key === 'total_working_display' && (!value || value === '-')) value = '0h'
     if (report === 'working-hours' && column.key === 'late_days') value = row.calculations?.filter((item) => item.is_late).length ?? 0
     if (report === 'working-hours' && column.key === 'early_out_days') value = row.calculations?.filter((item) => item.is_early_out).length ?? 0
     if (report === 'attendance-master' && column.key === 'date') return showDate(value)
@@ -342,7 +416,7 @@ export default function ReportDataPage({ report, title }) {
   }
 
   const openAttendanceLog = (row, date) => {
-    const employeeId = row.employee_id ?? row.employee?.id
+    const employeeId = row.employee_id ?? row.employee?.id ?? row.id
     if (!employeeId || report === 'leave-taken') return
     const selectedDate = date ?? row.date ?? filters.start_date
     setLogContext({
@@ -355,6 +429,14 @@ export default function ReportDataPage({ report, title }) {
 
   const attendanceCell = (row, column) => {
     const value = renderCell(row, column)
+    if (report === 'daily-punch' && column.key === 'name') {
+      return (
+        <div className="wh-stack">
+          <span className="wh-primary">{value}</span>
+          {row.employee_code ? <span className="wh-sub">{row.employee_code}</span> : null}
+        </div>
+      )
+    }
     if (column.key === 'name') {
       return (
         <div className="wh-stack">
@@ -373,6 +455,35 @@ export default function ReportDataPage({ report, title }) {
     }
     if (report === 'leave-taken') return value
     const dayMatch = /^day-(\d+)$/.exec(column.key)
+    if (dayMatch && report === 'daily-punch') {
+      const index = Number(dayMatch[1])
+      const date = dates[index]
+      const calculation = row.calculations?.[index]
+      const employeeId = String(row.employee_id ?? row.employee?.id ?? row.id ?? '')
+      const attendanceDay = dailyPunchAttendanceRows[employeeId]?.[date]
+      const sessions = attendanceDay?.sessions ?? []
+      const punchEvents = sessions.flatMap((session, sessionIndex) => {
+        const incomplete = !session.check_in_at || !session.check_out_at
+        return [
+          session.check_in_at ? { at: session.check_in_at, key: `${session.id ?? sessionIndex}-in`, missing: incomplete } : null,
+          session.check_out_at ? { at: session.check_out_at, key: `${session.id ?? sessionIndex}-out`, missing: incomplete } : null,
+        ].filter(Boolean)
+      }).sort((left, right) => new Date(left.at) - new Date(right.at))
+      const calculationMissing = Boolean(calculation?.is_missing_punch || attendanceDay?.calculation?.is_missing_punch)
+      if (calculationMissing && punchEvents.length && !punchEvents.some((event) => event.missing)) punchEvents[punchEvents.length - 1].missing = true
+      const fallbackTime = row.values?.[index]
+      const status = dailyPunchStatus(calculation ?? {
+        primary_status: attendanceDay?.classification,
+        primary_status_display: attendanceDay?.classification_display,
+      })
+      if (punchEvents.length) {
+        return <div className="daily-punch-times">{punchEvents.map((event) => <button type="button" className="rd-log-link daily-punch-time" key={event.key} onClick={() => openAttendanceLog(row, date)}>{formatPunchTime(event.at)}{event.missing ? <span className="daily-punch-warning" title="Missing Punch" aria-label="Missing Punch">⚠️</span> : null}</button>)}</div>
+      }
+      if (fallbackTime && fallbackTime !== '-') {
+        return <div className="daily-punch-times"><button type="button" className="rd-log-link daily-punch-time" onClick={() => openAttendanceLog(row, date)}>{fallbackTime}{calculationMissing ? <span className="daily-punch-warning" title="Missing Punch" aria-label="Missing Punch">⚠️</span> : null}</button></div>
+      }
+      return status ? <button type="button" className={`rd-log-link daily-punch-empty-status is-${status.tone}`} onClick={() => openAttendanceLog(row, date)}>{status.label}</button> : '-'
+    }
     if (dayMatch) return <button type="button" className="rd-log-link" onClick={() => openAttendanceLog(row, dates[Number(dayMatch[1])])}>{value}</button>
     if (report === 'shift-wise' && ['date', 'first_punch', 'last_punch'].includes(column.key)) {
       if (['first_punch', 'last_punch'].includes(column.key) && value === '-') return '-'
@@ -408,6 +519,12 @@ export default function ReportDataPage({ report, title }) {
         .rd-table td.rd-role { min-width:210px; }
         .rd-log-link { padding:0; border:0; background:transparent; color:inherit; font:inherit; text-align:left; text-decoration:underline; text-underline-offset:2px; cursor:pointer; }
         .rd-log-link:focus-visible { outline:2px solid ${colors.focusRing}; outline-offset:2px; border-radius:2px; }
+        .daily-punch-times { display:flex; flex-direction:column; align-items:flex-start; gap:3px; min-width:105px; }
+        .daily-punch-time { display:block; width:max-content; color:${colors.textPrimary}; font-variant-numeric:tabular-nums; line-height:1.35; white-space:nowrap; }
+        .daily-punch-warning { margin-left:6px; color:#d97706; font-size:0.95em; }
+        .daily-punch-empty-status { font-weight:500; white-space:nowrap; text-decoration:underline; text-underline-offset:2px; }
+        .daily-punch-empty-status.is-warning { color:#b45309; }
+        .daily-punch-empty-status.is-absent,.daily-punch-empty-status.is-off { color:${colors.textPrimary}; }
         .rd-sort { display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; padding:0; border:0; background:transparent; color:inherit; font:inherit; font-weight:inherit; cursor:pointer; }
         .rd-message { margin:0 0 12px; padding:10px 14px; border-radius:8px; background:${colors.infoBackground}; color:${colors.textSecondary}; }
         .rd-error { color:#982020; background:#fff1f0; }
@@ -461,6 +578,7 @@ export default function ReportDataPage({ report, title }) {
       {branchError && <div className="rd-message rd-error" role="alert">{branchError}</div>}
       {notice && <div className="rd-message" role="status">{notice}</div>}
       {error && !loading && <div className="rd-message rd-error" role="alert">{error}</div>}
+      {report === 'daily-punch' && dailyPunchAttendanceError && <div className="rd-message rd-error" role="alert">{dailyPunchAttendanceError} Showing the report’s available punch summary.</div>}
       <section className="rd-table-card">
         <div className={`rd-scroll${STICKY_REPORTS.includes(report) ? ' wh-scroll' : ''}`}>
           <table className={`rd-table${report === 'shift-wise' ? ' shift-wise-table' : ''} wh-table`}>
