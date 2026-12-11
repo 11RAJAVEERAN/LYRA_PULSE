@@ -1,9 +1,11 @@
 
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_dimensions.dart';
+import '../../core/theme/app_text_styles.dart';
 import 'auth_controller.dart';
 import 'auth_scaffold.dart';
 
@@ -19,80 +21,75 @@ class LoginView extends GetView<AuthController> {
         children: [
           // Blue Indicator
           Container(
-            width: 70,
-            height: 6,
+            width: 50,
+            height: 5,
             decoration: BoxDecoration(
-              color: AuthColors.blue,
+              color: AppColors.authBlue,
               borderRadius: BorderRadius.circular(10),
             ),
           ),
 
-          const SizedBox(height: 26),
+          const SizedBox(height: 16),
 
           // Heading
           Text(
             'Sign In',
-            style: GoogleFonts.inter(
-              fontSize: 34,
-              fontWeight: FontWeight.w800,
-              color: AuthColors.title,
+            style: AppTextStyles.headline.copyWith(
+              fontSize: 20,
+              fontWeight: FontWeight.w600,
+              color: AppColors.authTitle,
+            ),
+          ),
+
+          const SizedBox(height: 4),
+
+          Text(
+            'Login to continue',
+            style: AppTextStyles.bodySmall.copyWith(
+              color: AppColors.authTextMuted,
+            ),
+          ),
+
+          const SizedBox(height: 20),
+
+          // Mobile Number Label
+          Text(
+            'Mobile Number',
+            style: AppTextStyles.label.copyWith(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: AppColors.authTitle,
             ),
           ),
 
           const SizedBox(height: 8),
 
-          Text(
-            'Login to continue',
-            style: GoogleFonts.inter(
-              fontSize: 18,
-              color: AuthColors.grey,
-            ),
-          ),
-
-          const SizedBox(height: 34),
-
-          // Mobile Number Label
-          Text(
-            'Mobile Number',
-            style: GoogleFonts.inter(
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-              color: AuthColors.title,
-            ),
-          ),
-
-          const SizedBox(height: 14),
-
           // Mobile Number Field
           Container(
-            height: 66,
+            height: 46,
             decoration: BoxDecoration(
-              color: AuthColors.fieldBg,
-              borderRadius: BorderRadius.circular(17),
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(AppDimensions.inputRadius),
               border: Border.all(
-                color: AuthColors.fieldBorder,
+                color: AppColors.authFieldBorder,
               ),
             ),
             child: Row(
               children: [
-                const SizedBox(width: 16),
-
-                const _IndiaFlag(),
-
                 const SizedBox(width: 12),
 
                 Text(
                   '+91',
-                  style: GoogleFonts.inter(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    color: AuthColors.title,
+                  style: AppTextStyles.body.copyWith(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                    color: AppColors.authTitle,
                   ),
                 ),
 
                 const Icon(
                   Icons.keyboard_arrow_down,
-                  color: AuthColors.grey,
+                  color: AppColors.authTextMuted,
                   size: 21,
                 ),
 
@@ -102,7 +99,7 @@ class LoginView extends GetView<AuthController> {
                   margin: const EdgeInsets.symmetric(
                     horizontal: 14,
                   ),
-                  color: AuthColors.fieldBorder,
+                  color: AppColors.authFieldBorder,
                 ),
 
                 Expanded(
@@ -113,10 +110,10 @@ class LoginView extends GetView<AuthController> {
                     inputFormatters: [
                       FilteringTextInputFormatter.digitsOnly,
                     ],
-                    style: GoogleFonts.inter(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                      color: AuthColors.title,
+                    style: AppTextStyles.body.copyWith(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.authTitle,
                       letterSpacing: 1,
                     ),
                     textInputAction: TextInputAction.done,
@@ -128,9 +125,8 @@ class LoginView extends GetView<AuthController> {
                     decoration: InputDecoration(
                       counterText: '',
                       hintText: 'Enter mobile number',
-                      hintStyle: GoogleFonts.inter(
-                        fontSize: 14,
-                        color: AuthColors.grey,
+                      hintStyle: AppTextStyles.bodySmall.copyWith(
+                        color: AppColors.authTextMuted,
                       ),
                       border: InputBorder.none,
                       enabledBorder: InputBorder.none,
@@ -146,28 +142,54 @@ class LoginView extends GetView<AuthController> {
             ),
           ),
 
-          const SizedBox(height: 30),
+          const SizedBox(height: 16),
 
           // Submit Button
           Obx(
-            () => AuthSubmitButton(
-              label: 'Submit',
-              enabled: controller.canSubmit.value,
-              loading: controller.loading.value,
-              onPressed: controller.sendOtp,
+            () => SizedBox(
+              width: double.infinity,
+              height: AppDimensions.buttonHeight,
+              child: ElevatedButton(
+                onPressed: controller.canSubmit.value && !controller.loading.value
+                    ? controller.sendOtp
+                    : null,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.authBlue,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(
+                      AppDimensions.buttonRadius,
+                    ),
+                  ),
+                ),
+                child: controller.loading.value
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : Text(
+                        'Submit',
+                        style: AppTextStyles.button.copyWith(
+                          color: AppColors.surface,
+                        ),
+                      ),
+              ),
             ),
           ),
 
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
 
           // Terms and Privacy
           Center(
             child: Text.rich(
               TextSpan(
-                style: GoogleFonts.inter(
-                  color: AuthColors.grey,
-                  fontSize: 14,
-                  height: 1.6,
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: AppColors.authTextMuted,
+                  height: 1.4,
                 ),
                 children: [
                   const TextSpan(
@@ -175,17 +197,17 @@ class LoginView extends GetView<AuthController> {
                   ),
                   TextSpan(
                     text: 'Terms & Conditions',
-                    style: GoogleFonts.inter(
-                      color: AuthColors.blue,
-                      fontWeight: FontWeight.w700,
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   const TextSpan(text: '\nand '),
                   TextSpan(
                     text: 'Privacy Policy',
-                    style: GoogleFonts.inter(
-                      color: AuthColors.blue,
-                      fontWeight: FontWeight.w700,
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ],
@@ -194,52 +216,6 @@ class LoginView extends GetView<AuthController> {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _IndiaFlag extends StatelessWidget {
-  const _IndiaFlag();
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(4),
-      child: SizedBox(
-        width: 34,
-        height: 24,
-        child: Column(
-          children: [
-            Expanded(
-              child: Container(
-                color: const Color(0xFFFF9933),
-              ),
-            ),
-            Expanded(
-              child: Container(
-                color: Colors.white,
-                alignment: Alignment.center,
-                child: Container(
-                  width: 7,
-                  height: 7,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: const Color(0xFF1A3D8F),
-                      width: 1,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Expanded(
-              child: Container(
-                color: const Color(0xFF138808),
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

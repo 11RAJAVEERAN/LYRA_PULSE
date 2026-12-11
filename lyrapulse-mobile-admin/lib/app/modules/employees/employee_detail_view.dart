@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:get/get.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_dimensions.dart';
+import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/helpers.dart';
 import '../../core/widgets/app_avatar.dart';
@@ -43,23 +44,32 @@ class EmployeeDetailView extends GetView<EmployeeDetailController> {
           onRefresh: controller.load,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+            padding: const EdgeInsets.fromLTRB(
+              AppDimensions.pagePadding,
+              4,
+              AppDimensions.pagePadding,
+              AppDimensions.pagePadding,
+            ),
             children: [
               Card(
                 child: Padding(
-                  padding: const EdgeInsets.all(20),
+                  padding: const EdgeInsets.all(AppDimensions.pagePadding),
                   child: Column(
                     children: [
-                      AppAvatar(name: name, radius: 36),
-                      const SizedBox(height: 12),
+                      AppAvatar(name: name, radius: 28),
+                      const SizedBox(height: 8),
                       Text(name,
                           textAlign: TextAlign.center,
-                          style: GoogleFonts.inter(
-                              fontSize: 20, fontWeight: FontWeight.w800)),
+                          style: AppTextStyles.title.copyWith(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          )),
                       if (sub.isNotEmpty) ...[
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 3),
                         Text(sub,
-                            style: GoogleFonts.inter(color: AppColors.muted)),
+                            style: AppTextStyles.bodySmall.copyWith(
+                              color: AppColors.muted,
+                            )),
                       ],
                       if (status != null) ...[
                         const SizedBox(height: 10),

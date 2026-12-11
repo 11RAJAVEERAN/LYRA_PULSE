@@ -28,6 +28,15 @@ abstract final class AppColors {
   static const Color textPrimary = Color(0xFF0F172A);
   static const Color textSecondary = Color(0xFF64748B);
 
+  // Authentication
+  static const Color authBlue = Color(0xFF168BC4);
+  static const Color authTitle = Color(0xFF14232D);
+  static const Color authTextMuted = Color(0xFF89949A);
+  static const Color authFieldBackground = Color(0xFFF3F5F7);
+  static const Color authFieldBorder = Color(0xFFE2E6E9);
+  static const Color authButtonDisabled = Color(0xFFD1D5D8);
+  static const Color authInfoBackground = Color(0xFFE7F1FE);
+
   // Borders / UI
   static const Color border = Color(0xFFE2E8F0);
   static const Color borderStrong = Color(0xFF94A3B8);
@@ -51,6 +60,26 @@ abstract final class AppColors {
   static const Color info = Color(0xFF2563EB);
   static const Color infoDark = Color(0xFF1D4ED8);
   static const Color infoBackground = Color(0xFFEFF6FF);
+
+  // Splash screen artwork
+  static const Color splashNavy = Color(0xFF102B63);
+  static const Color splashBrandBlue = Color(0xFF0869D5);
+  static const Color splashPageBackground = Color(0xFFF5F9FF);
+  static const Color splashGradientMid = Color(0xFFF4F8FF);
+  static const Color splashGradientEnd = Color(0xFFE8F3FF);
+  static const Color splashRuleBlue = Color(0xFF3978CF);
+  static const Color splashBadgeBlueDark = Color(0xFF073F9F);
+  static const Color splashBadgeBlue = Color(0xFF1689F5);
+  static const Color splashTagline = Color(0xFF18366E);
+  static const Color splashProgressTrack = Color(0xFFD8E9FF);
+  static const Color splashTopWaveBlue = Color(0xFF55A9F8);
+  static const Color splashTopWavePale = Color(0xFFDDEEFF);
+  static const Color splashWaveGlow = Color(0xFFB9DCFF);
+  static const Color splashBottomWavePale = Color(0xFFB9DDFF);
+  static const Color splashBottomWaveBlue = Color(0xFF62ACF7);
+  static const Color splashBottomWaveBright = Color(0xFF1687F4);
+  static const Color splashBottomWaveDark = Color(0xFF06469F);
+  static const Color splashDotBlue = Color(0xFF73B7F8);
 
   // Sidebar
   static const Color sidebarText = Color(0xFFCBD5E1);

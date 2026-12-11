@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-
 import '../theme/app_colors.dart';
+import '../theme/app_text_styles.dart';
 import '../utils/formatters.dart';
 import '../utils/helpers.dart';
 import 'app_avatar.dart';
@@ -25,11 +24,11 @@ class AttendanceTile extends StatelessWidget {
       child: InkWell(
         onTap: () => showDetailsSheet(name, item),
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(10),
           child: Row(
             children: [
               AppAvatar(name: name),
-              const SizedBox(width: 12),
+              const SizedBox(width: 8),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -37,24 +36,31 @@ class AttendanceTile extends StatelessWidget {
                     Text(name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
-                            fontWeight: FontWeight.w700, fontSize: 15)),
-                    const SizedBox(height: 6),
+                        style: AppTextStyles.label.copyWith(
+                          color: AppColors.textPrimary,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                        )),
+                    const SizedBox(height: 4),
                     Row(
                       children: [
                         const Icon(Icons.login,
                             size: 14, color: AppColors.success),
                         const SizedBox(width: 4),
                         Text(inT,
-                            style: GoogleFonts.inter(
-                                color: AppColors.muted, fontSize: 12.5)),
-                        const SizedBox(width: 14),
+                            style: AppTextStyles.bodySmall.copyWith(
+                              color: AppColors.muted,
+                              fontSize: 11,
+                            )),
+                        const SizedBox(width: 8),
                         const Icon(Icons.logout,
                             size: 14, color: AppColors.danger),
                         const SizedBox(width: 4),
                         Text(outT,
-                            style: GoogleFonts.inter(
-                                color: AppColors.muted, fontSize: 12.5)),
+                            style: AppTextStyles.bodySmall.copyWith(
+                              color: AppColors.muted,
+                              fontSize: 11,
+                            )),
                       ],
                     ),
                   ],

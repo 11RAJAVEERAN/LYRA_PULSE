@@ -1,20 +1,19 @@
 
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:get/get.dart';
 
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_dimensions.dart';
+import '../../core/theme/app_text_styles.dart';
 import 'splash_controller.dart';
 
 class SplashView extends GetView<SplashController> {
   const SplashView({super.key});
 
-  static const Color navy = Color(0xFF102B63);
-  static const Color blue = Color(0xFF0869D5);
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F9FF),
+      backgroundColor: AppColors.splashPageBackground,
       body: Stack(
         children: [
 
@@ -25,9 +24,9 @@ class SplashView extends GetView<SplashController> {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [
-                  Colors.white,
-                  Color(0xFFF4F8FF),
-                  Color(0xFFE8F3FF),
+                  AppColors.surface,
+                  AppColors.splashGradientMid,
+                  AppColors.splashGradientEnd,
                 ],
               ),
             ),
@@ -85,11 +84,11 @@ class SplashView extends GetView<SplashController> {
                       // Fingerprint logo
                       const Icon(
                         Icons.fingerprint_rounded,
-                        size: 100,
-                        color: blue,
+                        size: 80,
+                        color: AppColors.splashBrandBlue,
                       ),
 
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 10),
 
                       // App name
                       RichText(
@@ -97,19 +96,19 @@ class SplashView extends GetView<SplashController> {
                           children: [
                             TextSpan(
                               text: 'Lyra ',
-                              style: GoogleFonts.inter(
-                                fontSize: 38,
-                                fontWeight: FontWeight.w800,
-                                color: navy,
+                              style: AppTextStyles.display.copyWith(
+                                fontSize: 32,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.splashNavy,
                                 letterSpacing: -1.5,
                               ),
                             ),
                             TextSpan(
                               text: 'Pulse',
-                              style: GoogleFonts.inter(
-                                fontSize: 38,
-                                fontWeight: FontWeight.w800,
-                                color: blue,
+                              style: AppTextStyles.display.copyWith(
+                                fontSize: 32,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.splashBrandBlue,
                                 letterSpacing: -1.5,
                               ),
                             ),
@@ -117,40 +116,41 @@ class SplashView extends GetView<SplashController> {
                         ),
                       ),
 
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 12),
 
                       // Admin badge
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Container(
-                            width: 60,
+                            width: 44,
                             height: 1,
-                            color: const Color(0xFF3978CF),
+                            color: AppColors.splashRuleBlue,
                           ),
 
                           const SizedBox(width: 12),
 
                           Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 28,
-                              vertical: 8,
+                              horizontal: 20,
+                              vertical: 6,
                             ),
                             decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(30),
+                              borderRadius: BorderRadius.circular(
+                                AppDimensions.cardRadius,
+                              ),
                               gradient: const LinearGradient(
                                 colors: [
-                                  Color(0xFF073F9F),
-                                  Color(0xFF1689F5),
+                                  AppColors.splashBadgeBlueDark,
+                                  AppColors.splashBadgeBlue,
                                 ],
                               ),
                             ),
                             child: Text(
                               'Admin',
-                              style: GoogleFonts.inter(
-                                color: Colors.white,
-                                fontSize: 17,
-                                fontWeight: FontWeight.w700,
+                              style: AppTextStyles.button.copyWith(
+                                color: AppColors.surface,
+                                fontSize: 14,
                               ),
                             ),
                           ),
@@ -158,23 +158,23 @@ class SplashView extends GetView<SplashController> {
                           const SizedBox(width: 12),
 
                           Container(
-                            width: 60,
+                            width: 44,
                             height: 1,
-                            color: const Color(0xFF3978CF),
+                            color: AppColors.splashRuleBlue,
                           ),
                         ],
                       ),
 
-                      const SizedBox(height: 22),
+                      const SizedBox(height: 16),
 
                       // Tagline
                       Text(
                         'Manage  •  Monitor  •  Grow',
-                        style: GoogleFonts.inter(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 1.1,
-                          color: const Color(0xFF18366E),
+                        style: AppTextStyles.bodySmall.copyWith(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          letterSpacing: 1,
+                          color: AppColors.splashTagline,
                         ),
                       ),
 
@@ -182,14 +182,14 @@ class SplashView extends GetView<SplashController> {
 
                       // Loading indicator
                       const SizedBox(
-                        width: 38,
-                        height: 38,
+                        width: 30,
+                        height: 30,
                         child: CircularProgressIndicator(
-                          strokeWidth: 3.2,
+                          strokeWidth: 2.8,
                           valueColor: AlwaysStoppedAnimation<Color>(
-                            blue,
+                            AppColors.splashBrandBlue,
                           ),
-                          backgroundColor: Color(0xFFD8E9FF),
+                          backgroundColor: AppColors.splashProgressTrack,
                         ),
                       ),
 
@@ -197,14 +197,14 @@ class SplashView extends GetView<SplashController> {
 
                       // Powered by LYRATECH
                       Padding(
-                        padding: const EdgeInsets.only(bottom: 28),
+                        padding: const EdgeInsets.only(bottom: 20),
                         child: Column(
                           children: [
                             Text(
                               'Powered by',
-                              style: GoogleFonts.inter(
-                                color: navy,
-                                fontSize: 10,
+                              style: AppTextStyles.bodySmall.copyWith(
+                                color: AppColors.splashNavy,
+                                fontSize: 9,
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
@@ -213,11 +213,11 @@ class SplashView extends GetView<SplashController> {
 
                             Text(
                               'L Y R A T E C H',
-                              style: GoogleFonts.inter(
-                                color: navy,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 2,
+                              style: AppTextStyles.label.copyWith(
+                                color: AppColors.splashNavy,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 1.5,
                               ),
                             ),
                           ],
@@ -242,8 +242,8 @@ class TopWavePainter extends CustomPainter {
     final paint = Paint()
       ..shader = const LinearGradient(
         colors: [
-          Color(0xFF55A9F8),
-          Color(0xFFDDEEFF),
+          AppColors.splashTopWaveBlue,
+          AppColors.splashTopWavePale,
         ],
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
@@ -267,7 +267,7 @@ class TopWavePainter extends CustomPainter {
     canvas.drawPath(path, paint);
 
     final secondPaint = Paint()
-      ..color = const Color(0xFFB9DCFF).withOpacity(0.45);
+      ..color = AppColors.splashWaveGlow.withOpacity(0.45);
 
     final secondPath = Path()
       ..moveTo(size.width * 0.35, 0)
@@ -312,8 +312,8 @@ class BottomWavePainter extends CustomPainter {
     final firstPaint = Paint()
       ..shader = const LinearGradient(
         colors: [
-          Color(0xFFB9DDFF),
-          Color(0xFF62ACF7),
+          AppColors.splashBottomWavePale,
+          AppColors.splashBottomWaveBlue,
         ],
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
@@ -340,8 +340,8 @@ class BottomWavePainter extends CustomPainter {
     final secondPaint = Paint()
       ..shader = const LinearGradient(
         colors: [
-          Color(0xFF1687F4),
-          Color(0xFF06469F),
+          AppColors.splashBottomWaveBright,
+          AppColors.splashBottomWaveDark,
         ],
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
@@ -376,7 +376,7 @@ class DotPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = const Color(0xFF73B7F8).withOpacity(0.32);
+      ..color = AppColors.splashDotBlue.withOpacity(0.32);
 
     for (double x = 5; x < size.width; x += 14) {
       for (double y = 5; y < size.height; y += 14) {

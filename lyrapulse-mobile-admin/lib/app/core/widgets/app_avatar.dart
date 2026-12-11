@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+
+import '../theme/app_text_styles.dart';
 
 class AppAvatar extends StatelessWidget {
   final String name;
@@ -25,8 +26,11 @@ class AppAvatar extends StatelessWidget {
       radius: radius,
       backgroundColor: c.withValues(alpha: 0.14),
       child: Text(initial,
-          style: GoogleFonts.inter(
-              color: c, fontWeight: FontWeight.w700, fontSize: radius * 0.8)),
+          style: AppTextStyles.label.copyWith(
+            color: c,
+            fontWeight: FontWeight.w600,
+            fontSize: radius * 0.7,
+          )),
     );
   }
 }

@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_dimensions.dart';
+import '../../core/theme/app_text_styles.dart';
 import '../../core/widgets/attendance_tile.dart';
 import '../../core/widgets/list_state_view.dart';
 import 'attendance_controller.dart';
@@ -29,7 +30,12 @@ class AttendanceView extends GetView<AttendanceController> {
         children: [
           // Date bar
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            padding: const EdgeInsets.fromLTRB(
+              AppDimensions.pagePadding,
+              4,
+              AppDimensions.pagePadding,
+              6,
+            ),
             child: Card(
               child: Obx(() => Row(
                     children: [
@@ -39,10 +45,12 @@ class AttendanceView extends GetView<AttendanceController> {
                       ),
                       Expanded(
                         child: InkWell(
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(
+                            AppDimensions.inputRadius,
+                          ),
                           onTap: () => _pickDate(context),
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            padding: const EdgeInsets.symmetric(vertical: 8),
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
@@ -54,8 +62,10 @@ class AttendanceView extends GetView<AttendanceController> {
                                       ? 'Today, ${DateFormat('dd MMM').format(controller.date.value)}'
                                       : DateFormat('EEE, dd MMM yyyy')
                                           .format(controller.date.value),
-                                  style: GoogleFonts.inter(
-                                      fontWeight: FontWeight.w700),
+                                  style: AppTextStyles.bodySmall.copyWith(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ],
                             ),
@@ -73,24 +83,27 @@ class AttendanceView extends GetView<AttendanceController> {
           ),
           // Status filter chips
           SizedBox(
-            height: 40,
+            height: 36,
             child: Obx(() => ListView(
                   scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppDimensions.pagePadding,
+                  ),
                   children: [
                     for (final f in AttendanceController.filters)
                       Padding(
-                        padding: const EdgeInsets.only(right: 8),
+                        padding: const EdgeInsets.only(right: 6),
                         child: ChoiceChip(
                           label: Text(f),
                           selected: controller.statusFilter.value == f,
                           onSelected: (_) => controller.statusFilter.value = f,
                           selectedColor: AppColors.primarySoft,
-                          labelStyle: GoogleFonts.inter(
+                          labelStyle: AppTextStyles.bodySmall.copyWith(
+                            fontSize: 12,
                             color: controller.statusFilter.value == f
                                 ? AppColors.primary
                                 : AppColors.muted,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w500,
                           ),
                           side: const BorderSide(color: AppColors.border),
                           showCheckmark: false,

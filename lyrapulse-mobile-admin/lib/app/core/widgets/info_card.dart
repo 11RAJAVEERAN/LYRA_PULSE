@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-
 import '../theme/app_colors.dart';
+import '../theme/app_dimensions.dart';
+import '../theme/app_text_styles.dart';
 
 class SectionTitle extends StatelessWidget {
   final String text;
@@ -11,13 +11,15 @@ class SectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 20, 4, 10),
+      padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
       child: Row(
         children: [
           Expanded(
             child: Text(text,
-                style: GoogleFonts.inter(
-                    fontSize: 16, fontWeight: FontWeight.w700)),
+                style: AppTextStyles.title.copyWith(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                )),
           ),
           if (trailing != null) trailing!,
         ],
@@ -34,19 +36,25 @@ class InfoRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 11),
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
               flex: 4,
               child: Text(label,
-                  style: GoogleFonts.inter(color: AppColors.muted, fontSize: 13))),
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: AppColors.muted,
+                    fontSize: 12,
+                  ))),
           Expanded(
               flex: 6,
               child: Text(value,
                   textAlign: TextAlign.right,
-                  style: GoogleFonts.inter(fontWeight: FontWeight.w600))),
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.w500,
+                  ))),
         ],
       ),
     );
@@ -61,7 +69,10 @@ class InfoCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppDimensions.pagePadding,
+          vertical: 4,
+        ),
         child: Column(
           children: [
             for (var i = 0; i < rows.length; i++) ...[

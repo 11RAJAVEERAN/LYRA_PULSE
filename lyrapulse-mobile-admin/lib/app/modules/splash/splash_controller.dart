@@ -12,7 +12,7 @@ class SplashController extends GetxController {
   }
 
   Future<void> _check() async {
-    await Future.delayed(const Duration(milliseconds: 900));
+    await Future.delayed(const Duration(seconds: 2));
     if (!Get.find<TokenStorage>().hasToken) {
       return Get.offAllNamed(Routes.login);
     }

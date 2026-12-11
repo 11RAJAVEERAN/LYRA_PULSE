@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../base/base_list_controller.dart';
+import '../theme/app_dimensions.dart';
 import 'state_views.dart';
 
 /// Loading / error / empty / pull-to-refresh ellam handle pannum reusable list.
@@ -18,7 +19,12 @@ class ListStateView extends StatelessWidget {
     required this.itemBuilder,
     required this.emptyTitle,
     this.emptyIcon = Icons.inbox_outlined,
-    this.padding = const EdgeInsets.fromLTRB(16, 8, 16, 24),
+    this.padding = const EdgeInsets.fromLTRB(
+      AppDimensions.pagePadding,
+      8,
+      AppDimensions.pagePadding,
+      AppDimensions.pagePadding,
+    ),
   });
 
   @override
@@ -39,7 +45,7 @@ class ListStateView extends StatelessWidget {
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             children: [
-              const SizedBox(height: 80),
+              const SizedBox(height: 64),
               EmptyState(icon: emptyIcon, title: emptyTitle),
             ],
           ),
@@ -51,7 +57,7 @@ class ListStateView extends StatelessWidget {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: padding,
           itemCount: data.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          separatorBuilder: (_, __) => const SizedBox(height: 8),
           itemBuilder: (_, i) => itemBuilder(data[i]),
         ),
       );

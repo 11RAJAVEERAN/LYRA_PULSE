@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_dimensions.dart';
+import '../theme/app_text_styles.dart';
+
 class AppButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
@@ -18,17 +21,27 @@ class AppButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return FilledButton(
       onPressed: loading ? null : onPressed,
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(0, AppDimensions.buttonHeight),
+        textStyle: AppTextStyles.button,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.buttonRadius),
+        ),
+      ),
       child: loading
           ? const SizedBox(
-              height: 22,
-              width: 22,
+              height: 18,
+              width: 18,
               child: CircularProgressIndicator(
-                  strokeWidth: 2.4, color: Colors.white),
+                  strokeWidth: 2, color: Colors.white),
             )
           : Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (icon != null) ...[Icon(icon, size: 20), const SizedBox(width: 8)],
+                if (icon != null) ...[
+                  Icon(icon, size: 18),
+                  const SizedBox(width: 6),
+                ],
                 Text(label),
               ],
             ),

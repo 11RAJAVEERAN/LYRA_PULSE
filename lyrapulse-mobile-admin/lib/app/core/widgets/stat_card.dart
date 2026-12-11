@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-
 import '../theme/app_colors.dart';
+import '../theme/app_text_styles.dart';
 
 class StatCard extends StatelessWidget {
   final String label;
@@ -19,11 +18,11 @@ class StatCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(12),
         child: Row(
           children: [
             Container(
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
                   color: color.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(12)),
@@ -36,11 +35,14 @@ class StatCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('$value',
-                      style: GoogleFonts.inter(
-                          fontSize: 22, fontWeight: FontWeight.w800)),
+                      style: AppTextStyles.title.copyWith(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                      )),
                   Text(label,
-                      style: GoogleFonts.inter(
-                          color: AppColors.muted, fontSize: 13)),
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: AppColors.muted,
+                      )),
                 ],
               ),
             ),

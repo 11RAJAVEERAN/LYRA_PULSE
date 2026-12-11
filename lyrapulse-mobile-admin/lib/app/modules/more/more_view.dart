@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:get/get.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_dimensions.dart';
+import '../../core/theme/app_text_styles.dart';
 import '../../core/widgets/app_avatar.dart';
 import '../../core/widgets/info_card.dart';
 import '../../routes/app_routes.dart';
@@ -16,26 +17,34 @@ class MoreView extends GetView<MoreController> {
     return Scaffold(
       appBar: AppBar(title: const Text('More')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+        padding: const EdgeInsets.fromLTRB(
+          AppDimensions.pagePadding,
+          4,
+          AppDimensions.pagePadding,
+          AppDimensions.pagePadding,
+        ),
         children: [
           Obx(() => Card(
                 child: Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(12),
                   child: Row(
                     children: [
-                      AppAvatar(name: controller.name, radius: 28),
-                      const SizedBox(width: 14),
+                      AppAvatar(name: controller.name, radius: 24),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(controller.name,
-                                style: GoogleFonts.inter(
-                                    fontSize: 17, fontWeight: FontWeight.w800)),
+                                style: AppTextStyles.title.copyWith(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                )),
                             if (controller.subtitle.isNotEmpty)
                               Text(controller.subtitle,
-                                  style:
-                                      GoogleFonts.inter(color: AppColors.muted)),
+                                  style: AppTextStyles.bodySmall.copyWith(
+                                    color: AppColors.muted,
+                                  )),
                           ],
                         ),
                       ),
@@ -69,10 +78,15 @@ class MoreView extends GetView<MoreController> {
           children: [
             for (var i = 0; i < items.length; i++) ...[
               ListTile(
+                visualDensity: VisualDensity.compact,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12),
                 leading: Icon(items[i].icon, color: items[i].color ?? AppColors.primary),
                 title: Text(items[i].title,
-                    style: GoogleFonts.inter(
-                        fontWeight: FontWeight.w600, color: items[i].color)),
+                    style: AppTextStyles.body.copyWith(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: items[i].color ?? AppColors.textPrimary,
+                    )),
                 trailing: const Icon(Icons.chevron_right, color: AppColors.muted),
                 onTap: items[i].onTap,
               ),

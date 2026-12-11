@@ -1,106 +1,302 @@
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_dimensions.dart';
+import '../../core/theme/app_text_styles.dart';
 import 'auth_controller.dart';
 import 'auth_scaffold.dart';
 
 class OtpView extends GetView<AuthController> {
   const OtpView({super.key});
 
+  String get maskedMobileNumber {
+    final mobile = controller.idCtrl.text.trim();
+
+    if (mobile.length <= 4) {
+      return mobile;
+    }
+
+    return '${mobile.substring(0, 2)}${'*' * (mobile.length - 4)}${mobile.substring(mobile.length - 2)}';
+  }
+
   @override
   Widget build(BuildContext context) {
     return AuthScaffold(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Verify OTP',
-              style: GoogleFonts.inter(
-                  fontSize: 34,
-                  fontWeight: FontWeight.w800,
-                  color: AuthColors.title)),
-          const SizedBox(height: 8),
-          Text('Enter the code sent to +91 ${controller.idCtrl.text}',
-              style: GoogleFonts.inter(fontSize: 17, color: AuthColors.grey)),
-          const SizedBox(height: 24),
+      showBackgroundImage: false,
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 8),
 
-          // Debug build-la mattum: backend OTP anuppina kaattum
-          Obx(() => (kDebugMode && controller.devOtp.value.isNotEmpty)
-              ? Container(
-                  margin: const EdgeInsets.only(bottom: 16),
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE7F1FE),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.bug_report_outlined,
-                          color: AuthColors.blue),
-                      const SizedBox(width: 10),
-                      Expanded(
-                          child: Text('Dev OTP: ${controller.devOtp.value}',
-                              style:
-                                  GoogleFonts.inter(fontWeight: FontWeight.w700))),
-                      TextButton(
-                          onPressed: controller.fillDevOtp,
-                          child: const Text('Fill')),
-                    ],
-                  ),
-                )
-              : const SizedBox()),
+            // OTP Icon
+            // Center(
+            //   child: Container(
+            //     height: 68,
+            //     width: 68,
+            //     decoration: BoxDecoration(
+            //       color: AppColors.authInfoBackground,
+            //       borderRadius: BorderRadius.circular(20),
+            //     ),
+                // child: const Icon(
+                //   Icons.mark_email_read_outlined,
+                //   size: 34,
+                //   color: AppColors.authBlue,
+                // ),
+            //   ),
+            // ),
 
-          Container(
-            height: 66,
-            decoration: BoxDecoration(
-              color: AuthColors.fieldBg,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AuthColors.fieldBorder),
-            ),
-            child: TextField(
-              controller: controller.otpCtrl,
-              keyboardType: TextInputType.number,
-              textAlign: TextAlign.center,
-              maxLength: 6,
-              autofocus: true,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              style: GoogleFonts.inter(
-                  fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: 12),
-              decoration: const InputDecoration(
-                counterText: '',
-                hintText: '------',
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                filled: false,
+            const SizedBox(height: 16),
+
+            // Title
+            Center(
+              child: Text(
+                'Verify OTP',
+                style: AppTextStyles.headline.copyWith(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.black,
+                ),
               ),
-              onSubmitted: (_) {
-                if (controller.canVerify.value) controller.verifyOtp();
-              },
             ),
-          ),
-          const SizedBox(height: 24),
-          Obx(() => AuthSubmitButton(
-                label: 'Verify',
-                enabled: controller.canVerify.value,
-                loading: controller.loading.value,
-                onPressed: controller.verifyOtp,
-              )),
-          const SizedBox(height: 16),
-          Center(
-            child: Obx(() => controller.secondsLeft.value > 0
-                ? Text('Resend OTP in ${controller.secondsLeft.value}s',
-                    style: GoogleFonts.inter(color: AuthColors.grey))
-                : TextButton(
-                    onPressed: () => controller.sendOtp(resend: true),
-                    child: Text('Resend OTP',
-                        style: GoogleFonts.inter(
-                            color: AuthColors.blue,
-                            fontWeight: FontWeight.w700)))),
-          ),
-        ],
+
+            const SizedBox(height: 8),
+
+            // Description
+            Center(
+              child: Text(
+                'We have sent a verification code to',
+                textAlign: TextAlign.center,
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: AppColors.authTextMuted,
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 8),
+
+            // Masked Mobile Number
+            Center(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(
+                    Icons.phone_android_rounded,
+                    size: 18,
+                    color: AppColors.authBlue,
+                  ),
+                  const SizedBox(width: 7),
+                  Text(
+                    '+91 ${maskedMobileNumber}',
+                    style: AppTextStyles.body.copyWith(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.authTitle,
+                      letterSpacing: 1,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 20),
+
+            // Debug OTP
+            Obx(
+              () => (kDebugMode && controller.devOtp.value.isNotEmpty)
+                  ? Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: AppColors.authInfoBackground,
+                        borderRadius: BorderRadius.circular(
+                          AppDimensions.inputRadius,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.bug_report_outlined,
+                            color: AppColors.authBlue,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Dev OTP: ${controller.devOtp.value}',
+                              style: AppTextStyles.bodySmall.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.authTitle,
+                              ),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: controller.fillDevOtp,
+                            child: const Text('Fill'),
+                          ),
+                        ],
+                      ),
+                    )
+                  : const SizedBox(),
+            ),
+
+            // OTP Label
+            Text(
+              'Enter Verification Code',
+              style: AppTextStyles.label.copyWith(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.authTitle,
+              ),
+            ),
+
+            const SizedBox(height: 8),
+
+            // OTP Input
+            Container(
+              height: 52,
+              decoration: BoxDecoration(
+                color: AppColors.authFieldBackground,
+                borderRadius: BorderRadius.circular(AppDimensions.inputRadius),
+                border: Border.all(
+                  color: AppColors.authFieldBorder,
+                ),
+              ),
+              child: TextField(
+                controller: controller.otpCtrl,
+                keyboardType: TextInputType.number,
+                textAlign: TextAlign.center,
+                maxLength: 6,
+                autofocus: true,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                ],
+                style: AppTextStyles.title.copyWith(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 6,
+                  color: AppColors.authTitle,
+                ),
+                decoration: const InputDecoration(
+                  counterText: '',
+                  hintText: '------',
+                  contentPadding: EdgeInsets.symmetric(vertical: 12),
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  filled: false,
+                ),
+                onSubmitted: (_) {
+                  if (controller.canVerify.value) {
+                    controller.verifyOtp();
+                  }
+                },
+              ),
+            ),
+
+            const SizedBox(height: 16),
+
+            // Verify Button
+            Obx(
+              () => SizedBox(
+                width: double.infinity,
+                height: AppDimensions.buttonHeight,
+                child: ElevatedButton(
+                  onPressed:
+                      controller.canVerify.value &&
+                              !controller.loading.value
+                          ? controller.verifyOtp
+                          : null,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.authBlue,
+                    disabledBackgroundColor: AppColors.authTextMuted,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(
+                        AppDimensions.buttonRadius,
+                      ),
+                    ),
+                  ),
+                  child: controller.loading.value
+                      ? const SizedBox(
+                          height: 18,
+                          width: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : Text(
+                          'Verify & Continue',
+                          style: AppTextStyles.button.copyWith(
+                            color: Colors.white,
+                          ),
+                        ),
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 12),
+
+            // Resend OTP
+            Center(
+              child: Obx(
+                () => controller.secondsLeft.value > 0
+                    ? RichText(
+                        text: TextSpan(
+                          style: AppTextStyles.bodySmall.copyWith(
+                            color: AppColors.authTextMuted,
+                          ),
+                          children: [
+                            const TextSpan(
+                              text: 'Resend code in ',
+                            ),
+                            TextSpan(
+                              text: '${controller.secondsLeft.value}s',
+                              style: AppTextStyles.bodySmall.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.authBlue,
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    : TextButton(
+                        onPressed: () {
+                          controller.sendOtp(resend: true);
+                        },
+                        child: Text(
+                          'Resend OTP',
+                          style: AppTextStyles.label.copyWith(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.authBlue,
+                          ),
+                        ),
+                      ),
+              ),
+            ),
+
+            const SizedBox(height: 6),
+
+            // Footer
+            Center(
+              child: Text(
+                'Please do not share your OTP with anyone.',
+                textAlign: TextAlign.center,
+                style: AppTextStyles.bodySmall.copyWith(
+                  fontSize: 10,
+                  color: AppColors.authTextMuted,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:google_fonts/google_fonts.dart';
 
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_dimensions.dart';
+import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/helpers.dart';
 import '../../core/widgets/details_sheet.dart';
@@ -63,7 +65,7 @@ class HomeView extends GetView<HomeController> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: HomeColors.bg,
+      backgroundColor: AppColors.background,
       body: SafeArea(
         child: Obx(() {
           if (controller.loading.value &&
@@ -84,36 +86,50 @@ class HomeView extends GetView<HomeController> {
           final shown = controller.shown;
 
           final counts = [checked, notIn, off];
-          final colors = [HomeColors.blue, HomeColors.coral, HomeColors.purple];
+          final colors = [
+            AppColors.primaryBlue,
+            AppColors.danger,
+            AppColors.secondary,
+          ];
 
           return RefreshIndicator(
             onRefresh: controller.load,
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              padding: const EdgeInsets.fromLTRB(
+                AppDimensions.pagePadding,
+                8,
+                AppDimensions.pagePadding,
+                AppDimensions.pagePadding,
+              ),
               children: [
                 // ---- Search + icons ----
                 Row(
                   children: [
                     Expanded(
                       child: Container(
-                        height: 56,
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        height: 48,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
                         decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(22)),
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(
+                            AppDimensions.inputRadius,
+                          ),
+                        ),
                         child: Row(
                           children: [
-                            const Icon(Icons.search, color: HomeColors.label),
+                            const Icon(Icons.search, color: AppColors.textSecondary),
                             const SizedBox(width: 10),
                             Expanded(
                               child: TextField(
                                 onChanged: (v) => controller.search.value = v,
-                                style: GoogleFonts.inter(fontSize: 16),
+                                style: AppTextStyles.body.copyWith(fontSize: 14),
                                 decoration: InputDecoration(
                                   hintText: 'Search Employees',
-                                  hintStyle: GoogleFonts.inter(
-                                      color: HomeColors.label, fontSize: 17),
+                                  hintStyle: AppTextStyles.bodySmall.copyWith(
+                                    color: AppColors.textSecondary,
+                                    fontSize: 13,
+                                  ),
                                   border: InputBorder.none,
                                   enabledBorder: InputBorder.none,
                                   focusedBorder: InputBorder.none,
@@ -126,11 +142,11 @@ class HomeView extends GetView<HomeController> {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 8),
                     RoundIconButton(
                         icon: Icons.storefront_outlined,
                         onTap: () => Get.toNamed(Routes.branches)),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 8),
                     RoundIconButton(
                         icon: Icons.notifications_none,
                         onTap: () => Get.snackbar(
@@ -139,7 +155,7 @@ class HomeView extends GetView<HomeController> {
                             margin: const EdgeInsets.all(12))),
                   ],
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
 
                 // ---- Attendance summary ----
                 HomeCard(
@@ -151,11 +167,13 @@ class HomeView extends GetView<HomeController> {
                           const SmallLabel('Attendance'),
                           const Spacer(),
                           Text(controller.headerDate,
-                              style: GoogleFonts.inter(
-                                  color: HomeColors.label, fontSize: 14.5)),
+                              style: AppTextStyles.bodySmall.copyWith(
+                                color: AppColors.textSecondary,
+                                fontSize: 12,
+                              )),
                         ],
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 10),
                       IntrinsicHeight(
                         child: Row(
                           children: [
@@ -163,24 +181,24 @@ class HomeView extends GetView<HomeController> {
                                 child: StatBlock(
                                     value: working,
                                     label: 'Working',
-                                    color: HomeColors.blue)),
+                                    color: AppColors.primaryBlue)),
                             _vDivider(),
                             Expanded(
                                 child: Padding(
-                              padding: const EdgeInsets.only(left: 16),
+                              padding: const EdgeInsets.only(left: 8),
                               child: StatBlock(
                                   value: controller.onBreakCount,
                                   label: 'On Break',
-                                  color: HomeColors.orange),
+                                  color: AppColors.warning),
                             )),
                             _vDivider(),
                             Expanded(
                                 child: Padding(
-                              padding: const EdgeInsets.only(left: 16),
+                              padding: const EdgeInsets.only(left: 8),
                               child: StatBlock(
                                   value: off,
                                   label: 'Time Off',
-                                  color: HomeColors.purple),
+                                  color: AppColors.secondary),
                             )),
                           ],
                         ),
@@ -188,7 +206,7 @@ class HomeView extends GetView<HomeController> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
 
                 // ---- Date + Shift filters ----
                 Row(
@@ -196,19 +214,19 @@ class HomeView extends GetView<HomeController> {
                     Expanded(
                       child: FilterCard(
                         icon: Icons.calendar_today_outlined,
-                        iconBg: const Color(0xFFE4F2FD),
-                        iconColor: HomeColors.blue,
+                        iconBg: AppColors.infoSurface,
+                        iconColor: AppColors.primaryBlue,
                         label: 'Date',
                         value: controller.dateLabel,
                         onTap: _dateSheet,
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: FilterCard(
                         icon: Icons.access_time,
-                        iconBg: HomeColors.soft,
-                        iconColor: HomeColors.text,
+                        iconBg: AppColors.hover,
+                        iconColor: AppColors.textPrimary,
                         label: 'Shift',
                         value: controller.shiftLabel,
                         onTap: _shiftSheet,
@@ -216,13 +234,13 @@ class HomeView extends GetView<HomeController> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 22),
+                const SizedBox(height: 16),
 
                 // ---- Employees data (donut) ----
                 const Padding(
                     padding: EdgeInsets.only(left: 4),
                     child: SmallLabel('Employees data')),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 HomeCard(
                   child: Row(
                     children: [
@@ -233,7 +251,7 @@ class HomeView extends GetView<HomeController> {
                         centerLabel: HomeController.tabTitles[tab],
                         centerColor: colors[tab],
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: Column(
                           children: [
@@ -251,25 +269,29 @@ class HomeView extends GetView<HomeController> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 16),
 
                 // ---- List ----
                 Row(
                   children: [
                     Expanded(
                       child: Text(HomeController.tabTitles[tab],
-                          style: GoogleFonts.inter(
-                              fontSize: 22, fontWeight: FontWeight.w800)),
+                          style: AppTextStyles.title.copyWith(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                          )),
                     ),
                     Text('${shown.length} people',
-                        style: GoogleFonts.inter(
-                            color: HomeColors.label, fontSize: 15)),
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: AppColors.textSecondary,
+                          fontSize: 12,
+                        )),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
                 if (shown.isEmpty)
                   const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 24),
+                    padding: EdgeInsets.symmetric(vertical: 16),
                     child: EmptyState(
                         icon: Icons.people_outline, title: 'No employees here'),
                   )
@@ -283,7 +305,7 @@ class HomeView extends GetView<HomeController> {
                       late: tab == 0 && controller.isLate(e),
                       onTap: () => showDetailsSheet(personName(e), e),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 8),
                   ],
               ],
             ),
@@ -294,5 +316,7 @@ class HomeView extends GetView<HomeController> {
   }
 
   Widget _vDivider() => Container(
-      width: 1, margin: const EdgeInsets.symmetric(vertical: 4), color: const Color(0xFFE5E9EF));
+      width: 1,
+      margin: const EdgeInsets.symmetric(vertical: 3),
+      color: AppColors.border);
 }

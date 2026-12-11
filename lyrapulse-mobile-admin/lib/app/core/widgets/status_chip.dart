@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-
 import '../theme/app_colors.dart';
+import '../theme/app_dimensions.dart';
+import '../theme/app_text_styles.dart';
 import '../utils/formatters.dart';
 
 class StatusChip extends StatelessWidget {
@@ -35,13 +35,19 @@ class StatusChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = colorFor(status);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: c.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppDimensions.inputRadius),
       ),
-      child: Text(labelOf(status),
-          style: GoogleFonts.inter(color: c, fontSize: 12, fontWeight: FontWeight.w600)),
+      child: Text(
+        labelOf(status),
+        style: AppTextStyles.bodySmall.copyWith(
+          color: c,
+          fontSize: 11,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
     );
   }
 }

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-
 import '../theme/app_colors.dart';
+import '../theme/app_text_styles.dart';
 import '../utils/helpers.dart';
 import 'details_sheet.dart';
 import 'status_chip.dart';
@@ -29,31 +28,36 @@ class MasterTile extends StatelessWidget {
       child: InkWell(
         onTap: () => showDetailsSheet(title, item),
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(12),
           child: Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(10),
+                padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
                     color: AppColors.primarySoft,
                     borderRadius: BorderRadius.circular(12)),
                 child: Icon(icon, color: AppColors.primary),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 8),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(title,
-                        style: GoogleFonts.inter(
-                            fontWeight: FontWeight.w700, fontSize: 15)),
+                        style: AppTextStyles.label.copyWith(
+                          color: AppColors.textPrimary,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 14,
+                        )),
                     if (subtitle.isNotEmpty) ...[
                       const SizedBox(height: 3),
                       Text(subtitle,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(
-                              color: AppColors.muted, fontSize: 13)),
+                          style: AppTextStyles.bodySmall.copyWith(
+                            color: AppColors.muted,
+                            fontSize: 12,
+                          )),
                     ],
                   ],
                 ),

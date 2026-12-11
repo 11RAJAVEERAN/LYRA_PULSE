@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:get/get.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_dimensions.dart';
+import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/helpers.dart';
 import '../../core/widgets/app_avatar.dart';
 import '../../core/widgets/list_state_view.dart';
@@ -20,7 +21,12 @@ class EmployeesView extends GetView<EmployeesController> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            padding: const EdgeInsets.fromLTRB(
+              AppDimensions.pagePadding,
+              4,
+              AppDimensions.pagePadding,
+              6,
+            ),
             child: TextField(
               onChanged: (v) => controller.query.value = v,
               decoration: const InputDecoration(
@@ -30,12 +36,18 @@ class EmployeesView extends GetView<EmployeesController> {
             ),
           ),
           Obx(() => Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+                padding: const EdgeInsets.fromLTRB(
+                  AppDimensions.pagePadding,
+                  0,
+                  AppDimensions.pagePadding,
+                  4,
+                ),
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: Text('${controller.visible.length} employees',
-                      style: GoogleFonts.inter(
-                          color: AppColors.muted, fontSize: 13)),
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: AppColors.muted,
+                      )),
                 ),
               )),
           Expanded(
@@ -77,11 +89,11 @@ class _EmployeeTile extends StatelessWidget {
       child: InkWell(
         onTap: () => Get.toNamed(Routes.employeeDetail, arguments: item['id']),
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(10),
           child: Row(
             children: [
               AppAvatar(name: name),
-              const SizedBox(width: 12),
+              const SizedBox(width: 8),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -89,15 +101,18 @@ class _EmployeeTile extends StatelessWidget {
                     Text(name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
-                            fontWeight: FontWeight.w700, fontSize: 15)),
+                        style: AppTextStyles.label.copyWith(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 14,
+                        )),
                     if (parts.isNotEmpty) ...[
                       const SizedBox(height: 3),
                       Text(parts.join('  •  '),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(
-                              color: AppColors.muted, fontSize: 13)),
+                          style: AppTextStyles.bodySmall.copyWith(
+                            color: AppColors.muted,
+                          )),
                     ],
                   ],
                 ),
