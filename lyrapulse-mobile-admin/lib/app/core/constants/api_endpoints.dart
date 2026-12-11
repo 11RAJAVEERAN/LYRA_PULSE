@@ -1,7 +1,7 @@
 class ApiEndpoints {
-  // Base URL
+  // Host mattum. '/api/v1' paths-la already irukku.
+  static const String baseUrl = 'https://cz3hhsxq-8001.inc1.devtunnels.ms';
 
- static const String baseUrl = 'https://cz3hhsxq-8001.inc1.devtunnels.ms';
   // Auth (admin)
   static const adminSendOtp = '/api/v1/auth/admin/send-otp/';
   static const adminVerifyOtp = '/api/v1/auth/admin/verify-otp/';
@@ -26,11 +26,13 @@ class ApiEndpoints {
 
   // Attendance permissions
   static const attendancePermissions = '/api/v1/attendance-permissions/';
-  static const attendancePermissionsBulk = '/api/v1/attendance-permissions/bulk/';
+  static const attendancePermissionsBulk =
+      '/api/v1/attendance-permissions/bulk/';
 
   // Masters
   static const branches = '/api/v1/branches/';
-  static String branchRadius(int id) => '/api/v1/branches/$id/attendance-radius/';
+  static String branchRadius(int id) =>
+      '/api/v1/branches/$id/attendance-radius/';
   static const shifts = '/api/v1/shifts/';
   static const shiftAssignments = '/api/v1/shift-assignments/';
   static const shiftAssignmentsBulk = '/api/v1/shift-assignments/bulk/';

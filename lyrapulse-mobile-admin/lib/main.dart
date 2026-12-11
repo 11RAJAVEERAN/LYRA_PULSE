@@ -19,9 +19,10 @@ class AdminApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GetMaterialApp(
-      title: 'Admin',
+      title: 'Lyra Pulse Admin',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
+      defaultTransition: Transition.cupertino,
       initialBinding: InitialBinding(),
       initialRoute: Routes.splash,
       getPages: AppPages.pages,

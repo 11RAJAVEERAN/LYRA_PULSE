@@ -1,68 +1,112 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:get/get.dart';
+import 'package:intl/intl.dart';
 
-import '../../core/utils/helpers.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/widgets/attendance_tile.dart';
+import '../../core/widgets/list_state_view.dart';
 import 'attendance_controller.dart';
 
 class AttendanceView extends GetView<AttendanceController> {
   const AttendanceView({super.key});
 
+  Future<void> _pickDate(BuildContext context) async {
+    final d = await showDatePicker(
+      context: context,
+      initialDate: controller.date.value,
+      firstDate: DateTime(2023),
+      lastDate: DateTime.now(),
+    );
+    if (d != null) controller.setDate(d);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Attendance'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.calendar_month),
-            onPressed: () async {
-              final d = await showDatePicker(
-                context: context,
-                initialDate: controller.date.value,
-                firstDate: DateTime(2023),
-                lastDate: DateTime.now(),
-              );
-              if (d != null) controller.setDate(d);
-            },
-          ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('Attendance')),
       body: Column(
         children: [
-          Obx(() => Padding(
-                padding: const EdgeInsets.all(12),
-                child: Text('Date: ${controller.dateStr}',
-                    style: Theme.of(context).textTheme.titleMedium),
-              )),
-          Expanded(
-            child: Obx(() {
-              if (controller.loading.value) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              if (controller.items.isEmpty) {
-                return const Center(child: Text('Records illa'));
-              }
-              return RefreshIndicator(
-                onRefresh: controller.load,
-                child: ListView.separated(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  itemCount: controller.items.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 8),
-                  itemBuilder: (_, i) {
-                    final a = controller.items[i];
-                    final status = '${pick(a, ['status'], '-')}';
-                    return Card(
-                      child: ListTile(
-                        title: Text('${pick(a, ['employee_name', 'name'], 'Employee')}'),
-                        subtitle: Text(
-                            'In: ${pick(a, ['check_in', 'check_in_time'], '--')}   Out: ${pick(a, ['check_out', 'check_out_time'], '--')}'),
-                        trailing: Chip(label: Text(status)),
+          // Date bar
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: Card(
+              child: Obx(() => Row(
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.chevron_left),
+                        onPressed: () => controller.shiftDay(-1),
                       ),
-                    );
-                  },
-                ),
-              );
-            }),
+                      Expanded(
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: () => _pickDate(context),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(Icons.calendar_month,
+                                    size: 18, color: AppColors.primary),
+                                const SizedBox(width: 8),
+                                Text(
+                                  controller.isToday
+                                      ? 'Today, ${DateFormat('dd MMM').format(controller.date.value)}'
+                                      : DateFormat('EEE, dd MMM yyyy')
+                                          .format(controller.date.value),
+                                  style: GoogleFonts.inter(
+                                      fontWeight: FontWeight.w700),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.chevron_right),
+                        onPressed:
+                            controller.isToday ? null : () => controller.shiftDay(1),
+                      ),
+                    ],
+                  )),
+            ),
+          ),
+          // Status filter chips
+          SizedBox(
+            height: 40,
+            child: Obx(() => ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  children: [
+                    for (final f in AttendanceController.filters)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          label: Text(f),
+                          selected: controller.statusFilter.value == f,
+                          onSelected: (_) => controller.statusFilter.value = f,
+                          selectedColor: AppColors.primarySoft,
+                          labelStyle: GoogleFonts.inter(
+                            color: controller.statusFilter.value == f
+                                ? AppColors.primary
+                                : AppColors.muted,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          side: const BorderSide(color: AppColors.border),
+                          showCheckmark: false,
+                        ),
+                      ),
+                  ],
+                )),
+          ),
+          const SizedBox(height: 4),
+          Expanded(
+            child: ListStateView(
+              controller: controller,
+              emptyTitle: 'No attendance records',
+              emptyIcon: Icons.event_busy,
+              itemBuilder: (e) => AttendanceTile(item: e),
+            ),
           ),
         ],
       ),

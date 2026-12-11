@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:get/get.dart' hide Response;
 
 import '../constants/api_endpoints.dart';
@@ -19,8 +20,10 @@ class ApiClient {
       headers: {'Accept': 'application/json'},
     ));
 
-   dio.interceptors.add(LogInterceptor(requestBody: true, responseBody: true));
-  
+    if (kDebugMode) {
+      dio.interceptors.add(LogInterceptor(requestBody: true, responseBody: true));
+    }
+
     dio.interceptors.add(InterceptorsWrapper(
       onRequest: (o, h) {
         final t = tokens.access;
@@ -28,14 +31,21 @@ class ApiClient {
         h.next(o);
       },
       onError: (e, h) async {
-        final is401 = e.response?.statusCode == 401;
-        final isAuthCall = e.requestOptions.path.contains('/auth/');
-        if (is401 && !isAuthCall && !_refreshing && tokens.refresh != null) {
+        final p = e.requestOptions.path;
+        final isLoginCall = p.contains('send-otp') ||
+            p.contains('verify-otp') ||
+            p.contains('token/refresh');
+        if (e.response?.statusCode == 401 &&
+            !isLoginCall &&
+            !_refreshing &&
+            tokens.refresh != null) {
           _refreshing = true;
           try {
             final r = await _plain.post(ApiEndpoints.tokenRefresh,
                 data: {'refresh': tokens.refresh});
-            await tokens.save(r.data['access'], r.data['refresh']);
+            final raw = r.data;
+            final m = (raw is Map && raw['data'] is Map) ? raw['data'] : raw;
+            await tokens.save(m['access'], m['refresh']);
             final req = e.requestOptions;
             req.headers['Authorization'] = 'Bearer ${tokens.access}';
             _refreshing = false;

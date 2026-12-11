@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:get/get.dart';
 
+import '../../core/theme/app_colors.dart';
 import '../../core/utils/helpers.dart';
+import '../../core/widgets/app_avatar.dart';
+import '../../core/widgets/list_state_view.dart';
+import '../../core/widgets/status_chip.dart';
 import '../../routes/app_routes.dart';
 import 'employees_controller.dart';
 
@@ -15,45 +20,94 @@ class EmployeesView extends GetView<EmployeesController> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
             child: TextField(
-              onSubmitted: controller.search,
+              onChanged: (v) => controller.query.value = v,
               decoration: const InputDecoration(
-                  hintText: 'Search name / phone', prefixIcon: Icon(Icons.search)),
+                hintText: 'Search by name, code or phone',
+                prefixIcon: Icon(Icons.search),
+              ),
             ),
           ),
-          Expanded(
-            child: Obx(() {
-              if (controller.loading.value) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              if (controller.items.isEmpty) {
-                return const Center(child: Text('Employees illa'));
-              }
-              return RefreshIndicator(
-                onRefresh: controller.load,
-                child: ListView.separated(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  itemCount: controller.items.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 8),
-                  itemBuilder: (_, i) {
-                    final e = controller.items[i];
-                    final name = '${pick(e, ['name', 'full_name', 'first_name'], '-')}';
-                    return Card(
-                      child: ListTile(
-                        leading: CircleAvatar(child: Text(name.isEmpty ? '?' : name[0].toUpperCase())),
-                        title: Text(name),
-                        subtitle: Text('${pick(e, ['employee_code', 'emp_code', 'phone'], '')}'),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => Get.toNamed(Routes.employeeDetail, arguments: e['id']),
-                      ),
-                    );
-                  },
+          Obx(() => Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text('${controller.visible.length} employees',
+                      style: GoogleFonts.inter(
+                          color: AppColors.muted, fontSize: 13)),
                 ),
-              );
-            }),
+              )),
+          Expanded(
+            child: ListStateView(
+              controller: controller,
+              emptyTitle: 'No employees found',
+              emptyIcon: Icons.people_outline,
+              itemBuilder: (e) => _EmployeeTile(item: e),
+            ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _EmployeeTile extends StatelessWidget {
+  final Map<String, dynamic> item;
+  const _EmployeeTile({required this.item});
+
+  @override
+  Widget build(BuildContext context) {
+    final name = personName(item);
+    final parts = <String>[
+      textOf(pick(item, ['employee_code', 'emp_code', 'code', 'employee_id'], '')),
+      textOf(pick(item, ['designation_name', 'designation'], '')),
+      textOf(pick(item, ['department_name', 'department'], '')),
+    ].where((s) => s.isNotEmpty).toList();
+
+    String? status;
+    if (item['status'] != null) {
+      status = '${item['status']}';
+    } else if (item['is_active'] is bool) {
+      status = item['is_active'] ? 'Active' : 'Inactive';
+    }
+
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => Get.toNamed(Routes.employeeDetail, arguments: item['id']),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              AppAvatar(name: name),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                            fontWeight: FontWeight.w700, fontSize: 15)),
+                    if (parts.isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      Text(parts.join('  •  '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.inter(
+                              color: AppColors.muted, fontSize: 13)),
+                    ],
+                  ],
+                ),
+              ),
+              if (status != null) StatusChip(status),
+              const SizedBox(width: 4),
+              const Icon(Icons.chevron_right, color: AppColors.muted),
+            ],
+          ),
+        ),
       ),
     );
   }

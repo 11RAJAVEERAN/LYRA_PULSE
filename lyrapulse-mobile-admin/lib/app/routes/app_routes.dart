@@ -2,7 +2,10 @@ abstract class Routes {
   static const splash = '/splash';
   static const login = '/login';
   static const otp = '/otp';
-  static const dashboard = '/dashboard';
+  static const main = '/main';
   static const employeeDetail = '/employee-detail';
-  static const simpleList = '/simple-list';
+  static const branches = '/branches';
+  static const shifts = '/shifts';
+  static const departments = '/departments';
+  static const designations = '/designations';
 }

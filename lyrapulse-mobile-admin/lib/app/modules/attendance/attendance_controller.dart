@@ -1,36 +1,42 @@
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/base/base_list_controller.dart';
 import '../../core/utils/helpers.dart';
-import '../../data/repositories/admin_repository.dart';
 
-class AttendanceController extends GetxController {
-  final _repo = Get.find<AdminRepository>();
-  final loading = true.obs;
-  final items = <Map<String, dynamic>>[].obs;
+class AttendanceController extends BaseListController {
   final date = DateTime.now().obs;
+  final statusFilter = 'All'.obs;
+  static const filters = ['All', 'Present', 'Absent', 'Late'];
 
   String get dateStr => DateFormat('yyyy-MM-dd').format(date.value);
 
-  @override
-  void onInit() {
-    super.onInit();
-    load();
+  bool get isToday {
+    final n = DateTime.now();
+    final d = date.value;
+    return d.year == n.year && d.month == n.month && d.day == n.day;
   }
 
-  Future<void> load() async {
-    loading.value = true;
-    try {
-      items.value = await _repo.attendanceList(date: dateStr);
-    } catch (e) {
-      showError(e);
-    } finally {
-      loading.value = false;
-    }
+  @override
+  Future<List<Map<String, dynamic>>> fetch() =>
+      repo.attendanceList(date: dateStr);
+
+  @override
+  bool filter(Map<String, dynamic> e) {
+    final f = statusFilter.value;
+    if (f == 'All') return true;
+    final s = '${pick(e, ['status', 'attendance_status'], '')}'.toLowerCase();
+    return s.contains(f.toLowerCase());
   }
 
   void setDate(DateTime d) {
     date.value = d;
     load();
+  }
+
+  void shiftDay(int days) {
+    final n = date.value.add(Duration(days: days));
+    if (n.isAfter(DateTime.now())) return;
+    setDate(n);
   }
 }

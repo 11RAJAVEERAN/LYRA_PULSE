@@ -1,12 +1,6 @@
-# Lyra Admin (Flutter + GetX)
-
-## Run panna
-1. `flutter create .`   (android/ios folders generate aagum; lib/ & pubspec.yaml overwrite aagadhu)
-2. `flutter pub get`
-3. lib/app/core/constants/api_endpoints.dart -> baseUrl maathunga
-4. `flutter run`
-
-## Backend-oda match panna maathanum idangal
-- admin_repository.dart -> sendOtp / verifyOtp body keys (phone/otp), token keys (access/refresh)
-- helpers.dart `pick([...])` keys -> response field names
-- home_tab.dart -> summary response keys
+1) assets/ folder-a project root-la (pubspec.yaml irukkura idathula) copy pannunga
+2) lib/app/modules/auth/ ulla 4 files-a replace pannunga (auth_scaffold.dart puthu file)
+3) pubspec.yaml la 'flutter:' keezha idhai add pannunga:
+     assets:
+       - assets/images/
+4) flutter pub get  ->  flutter run

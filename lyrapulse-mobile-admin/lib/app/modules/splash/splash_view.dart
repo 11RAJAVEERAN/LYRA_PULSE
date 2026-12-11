@@ -1,37 +1,48 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:get/get.dart';
 
-import '../../core/storage/token_storage.dart';
-import '../../data/repositories/admin_repository.dart';
-import '../../routes/app_routes.dart';
+import '../../core/theme/app_colors.dart';
+import 'splash_controller.dart';
 
-class SplashView extends StatefulWidget {
+class SplashView extends GetView<SplashController> {
   const SplashView({super.key});
-  @override
-  State<SplashView> createState() => _SplashViewState();
-}
 
-class _SplashViewState extends State<SplashView> {
   @override
-  void initState() {
-    super.initState();
-    _check();
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Container(
+        width: double.infinity,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [AppColors.primary, AppColors.primaryDark],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.fingerprint, size: 84, color: Colors.white),
+            const SizedBox(height: 16),
+            Text('Lyra Pulse',
+                style: GoogleFonts.inter(
+                    color: Colors.white,
+                    fontSize: 28,
+                    fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            Text('Admin',
+                style: GoogleFonts.inter(color: Colors.white70, fontSize: 16)),
+            const SizedBox(height: 40),
+            const SizedBox(
+              height: 26,
+              width: 26,
+              child: CircularProgressIndicator(
+                  strokeWidth: 2.5, color: Colors.white),
+            ),
+          ],
+        ),
+      ),
+    );
   }
-
-  Future<void> _check() async {
-    await Future.delayed(const Duration(milliseconds: 600));
-    final tokens = Get.find<TokenStorage>();
-    if (!tokens.hasToken) return Get.offAllNamed(Routes.login);
-    try {
-      await Get.find<AdminRepository>().me();
-      Get.offAllNamed(Routes.dashboard);
-    } catch (_) {
-      Get.offAllNamed(Routes.login);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
 }
