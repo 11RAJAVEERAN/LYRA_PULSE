@@ -56,6 +56,7 @@ class HomeController extends GetxController {
   final selectedShift = Rxn<Map<String, dynamic>>();
   final tab = 0.obs; // 0 Checked In, 1 Not in Yet, 2 Time Off
   final search = ''.obs;
+  final showAllEmployees = false.obs;
   final Map<String, Set<String>> _shiftByEmp = {};
 
   static const tabTitles = ['Checked In', 'Not in Yet', 'Time Off'];
@@ -74,8 +75,9 @@ class HomeController extends GetxController {
     }
   }
 
-  Future<void> load() async {
-    loading.value = true;
+  /// silent = true na full screen spinner kaattaama background la refresh aagum.
+  Future<void> load({bool silent = false}) async {
+    if (!silent) loading.value = true;
     error.value = null;
     final day = DateFormat('yyyy-MM-dd').format(date.value);
 
@@ -88,15 +90,18 @@ class HomeController extends GetxController {
     final sh = await shiftF;
     final asg = await asgF;
 
-    if (att == null && emp == null) {
-      error.value = 'Data load aagala. Internet / server check pannunga.';
-    }
+   if (att == null && emp == null) {
+  error.value = 'Failed to load data. Please check your internet connection or server.';
+}
     if (att != null) attendance.assignAll(att);
     if (emp != null) employees.assignAll(emp);
     if (sh != null) shifts.assignAll(sh);
     if (asg != null) _buildShiftMap(asg);
     loading.value = false;
   }
+
+  /// Attendance mark panna apram (or back vandha apram) idhai call pannunga.
+  Future<void> refreshAttendance() => load(silent: true);
 
   void _buildShiftMap(List<Map<String, dynamic>> rows) {
     _shiftByEmp.clear();
@@ -128,6 +133,7 @@ class HomeController extends GetxController {
 
   void setDate(DateTime d) {
     date.value = d;
+    showAllEmployees.value = false;
     load();
   }
 
@@ -135,7 +141,22 @@ class HomeController extends GetxController {
   String get shiftLabel =>
       selectedShift.value == null ? 'All Shifts' : textOf(selectedShift.value);
 
-  void setShift(Map<String, dynamic>? s) => selectedShift.value = s;
+  void setShift(Map<String, dynamic>? s) {
+    selectedShift.value = s;
+    showAllEmployees.value = false;
+  }
+
+  void setTab(int index) {
+    tab.value = index;
+    showAllEmployees.value = false;
+  }
+
+  void setSearch(String value) {
+    search.value = value;
+    showAllEmployees.value = false;
+  }
+
+  void toggleEmployeeList() => showAllEmployees.toggle();
 
   Set<String> _shiftTokens(Map<String, dynamic> e, bool isAttendanceRow) {
     final out = <String>{};
@@ -157,8 +178,15 @@ class HomeController extends GetxController {
   }
 
   // ---------- derived lists ----------
-  bool _hasIn(Map<String, dynamic> e) => pick(e, _inKeys) != null;
+bool _hasIn(Map<String, dynamic> e) {
+  final status = statusOf(e);
 
+  return pick(e, _inKeys) != null ||
+      status == 'present' ||
+      status == 'late' ||
+      status == 'checked in' ||
+      status == 'checked_in';
+}
   bool _isOff(Map<String, dynamic> e) {
     final s = statusOf(e);
     return s.contains('leave') || s.contains('time off') || s.contains('holiday');
@@ -207,6 +235,11 @@ class HomeController extends GetxController {
             personName(e).toLowerCase().contains(q) ||
             empCode(e).toLowerCase().contains(q))
         .toList();
+  }
+
+  List<Map<String, dynamic>> get visibleEmployees {
+    final list = shown;
+    return showAllEmployees.value ? list : list.take(5).toList();
   }
 
   // ---------- per-row helpers ----------

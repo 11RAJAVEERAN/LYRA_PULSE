@@ -84,6 +84,7 @@ class HomeView extends GetView<HomeController> {
           final off = controller.timeOff.length;
           final working = controller.working.length;
           final shown = controller.shown;
+          final visibleEmployees = controller.visibleEmployees;
 
           final counts = [checked, notIn, off];
           final colors = [
@@ -122,7 +123,7 @@ class HomeView extends GetView<HomeController> {
                             const SizedBox(width: 10),
                             Expanded(
                               child: TextField(
-                                onChanged: (v) => controller.search.value = v,
+                                onChanged: controller.setSearch,
                                 style: AppTextStyles.body.copyWith(fontSize: 14),
                                 decoration: InputDecoration(
                                   hintText: 'Search Employees',
@@ -261,7 +262,7 @@ class HomeView extends GetView<HomeController> {
                                 label: HomeController.tabTitles[i],
                                 count: counts[i],
                                 selected: tab == i,
-                                onTap: () => controller.tab.value = i,
+                                onTap: () => controller.setTab(i),
                               ),
                           ],
                         ),
@@ -296,7 +297,7 @@ class HomeView extends GetView<HomeController> {
                         icon: Icons.people_outline, title: 'No employees here'),
                   )
                 else
-                  for (final e in shown) ...[
+                  for (final e in visibleEmployees) ...[
                     PersonTile(
                       name: personName(e),
                       code: empCode(e),
@@ -307,6 +308,21 @@ class HomeView extends GetView<HomeController> {
                     ),
                     const SizedBox(height: 8),
                   ],
+                if (shown.length > 5)
+                  Center(
+                    child: TextButton(
+                      onPressed: controller.toggleEmployeeList,
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.primaryBlue,
+                        textStyle: AppTextStyles.body.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      child: Text(controller.showAllEmployees.value
+                          ? 'Show Less'
+                          : 'Select All'),
+                    ),
+                  ),
               ],
             ),
           );
