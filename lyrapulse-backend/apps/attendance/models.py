@@ -153,6 +153,7 @@ class AttendanceAdjustment(models.Model):
     class Code(models.TextChoices):
         FULL_DAY = "FD", "Full Day"
         ABSENT = "A", "Absent"
+        LEAVE = "L", "Leave"
         HALF_DAY = "HD", "Half Day"
         WEEK_OFF = "WO", "Week Off"
 

@@ -134,6 +134,7 @@ class AttendanceAdjustmentCodesView(APIView):
         data = [
             {"code": AttendanceAdjustment.Code.FULL_DAY, "label": "Full Day", "description": "Full-day attendance classification.", "editable": editable},
             {"code": AttendanceAdjustment.Code.ABSENT, "label": "Absent", "description": "No attendance recorded or marked absent by an administrator.", "editable": editable},
+            {"code": AttendanceAdjustment.Code.LEAVE, "label": "Leave", "description": "Day classified as leave by an administrator.", "editable": editable},
             {"code": AttendanceAdjustment.Code.HALF_DAY, "label": "Half Day", "description": "Half-day attendance classification.", "editable": editable},
             {"code": AttendanceAdjustment.Code.WEEK_OFF, "label": "Week Off", "description": "Weekly off from the employee's effective shift assignment, or manually marked by an administrator.", "editable": editable},
         ]

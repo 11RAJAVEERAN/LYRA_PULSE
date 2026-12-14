@@ -11,7 +11,7 @@ import { PageHeader } from '../../../components/common/PageHeader'
 import { colors } from '../../../theme/colors'
 import { bulkAttendanceApi, downloadExcel } from '../api/bulkAttendanceApi'
 
-const PAGE_SIZE = 50
+const PAGE_SIZE_OPTIONS = [10, 25, 50, 100]
 const MAX_DAYS = 31
 const pad = (value) => String(value).padStart(2, '0')
 const dateString = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
@@ -28,10 +28,11 @@ const friendlyError = (error) => {
 }
 
 const CODE_STYLE = {
-  FD: { label: 'Full Day', color: colors.successDark, background: colors.successBackground },
-  A: { label: 'Absent', color: colors.textSecondary, background: colors.surfaceMuted },
-  HD: { label: 'Half Day', color: colors.warningDark, background: colors.warningBackground },
-  WO: { label: 'Week Off', color: colors.secondary, background: colors.secondarySoft },
+  FD: { label: 'Full Day', color: colors.textPrimary, background: colors.surface },
+  A: { label: 'Absent', color: colors.textPrimary, background: colors.surface },
+  WO: { label: 'Week Off', color: colors.textPrimary, background: colors.surface },
+  L: { label: 'Leave', color: colors.textPrimary, background: colors.surface },
+  HD: { label: 'Half Day', color: colors.textPrimary, background: colors.surface },
 }
 
 function StickyCell({ children, left, width, header = false, sx = {}, ...props }) {
@@ -41,7 +42,7 @@ function StickyCell({ children, left, width, header = false, sx = {}, ...props }
       sx={{
         ...(left !== undefined ? { position: 'sticky', left, minWidth: width, width, maxWidth: width, zIndex: header ? 5 : 2, bgcolor: header ? '#EFF6FF' : 'background.paper' } : null),
         ...(header ? { top: 0, zIndex: left !== undefined ? 7 : 4, bgcolor: colors.infoBackground, fontWeight: 700 } : null),
-        borderColor: 'divider', py: 0.75, px: 1.25, whiteSpace: 'nowrap', ...sx,
+        borderColor: 'divider', py: 1.25, px: 1.5, whiteSpace: 'nowrap', ...sx,
       }}
     >{children}</TableCell>
   )
@@ -54,6 +55,7 @@ export function BulkAttendanceAdjustmentsPage() {
   const [draftBranch, setDraftBranch] = useState('')
   const [filterState, setFilterState] = useState({ ...initialRange, branch: '' })
   const [page, setPage] = useState(0)
+  const [pageSize, setPageSize] = useState(10)
   const [changes, setChanges] = useState({})
   const [message, setMessage] = useState(null)
   const [error, setError] = useState('')
@@ -65,8 +67,8 @@ export function BulkAttendanceAdjustmentsPage() {
 
   const gridParams = useMemo(() => {
     const { branch, ...rangeParams } = filterState
-    return { ...rangeParams, ...(branch ? { branch } : {}), page: page + 1, page_size: PAGE_SIZE }
-  }, [filterState, page])
+    return { ...rangeParams, ...(branch ? { branch } : {}), page: page + 1, page_size: pageSize }
+  }, [filterState, page, pageSize])
   const gridQuery = useQuery({
     queryKey: ['bulk-attendance-grid', gridParams],
     queryFn: ({ signal }) => bulkAttendanceApi.grid(gridParams, signal),
@@ -155,10 +157,8 @@ export function BulkAttendanceAdjustmentsPage() {
   const toggleColumn = (key) => setColumns((current) => ({ ...current, [key]: !current[key] }))
   const noResults = !gridQuery.isLoading && !gridQuery.isError && rows.length === 0
   const visibleFixedCols = [
-    { key: 'employee_code', label: 'Employee ID', width: 112 },
-    { key: 'employee_name', label: 'Employee Name', width: 205 },
-    ...(columns.department ? [{ key: 'department', label: 'Department', width: 150 }] : []),
-    ...(columns.designation ? [{ key: 'designation', label: 'Designation', width: 180 }] : []),
+    { key: 'employee', label: 'Employee', width: 220 },
+    { key: 'hierarchy', label: 'Roles', width: 210 },
   ]
 
   return (
@@ -209,16 +209,16 @@ export function BulkAttendanceAdjustmentsPage() {
         {gridQuery.isError && !gridQuery.data ? <Alert severity="error" sx={{ m: 2 }}>{friendlyError(gridQuery.error)}</Alert> : null}
         {noResults ? <Box sx={{ p: 6, textAlign: 'center' }}><Typography fontWeight={600}>No employees found</Typography><Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>Try a different date range or branch.</Typography></Box> : null}
         {!gridQuery.isError && !noResults ? (
-          <TableContainer sx={{ maxHeight: 'calc(100vh - 330px)', minHeight: 320, overflow: 'auto', borderTop: 1, borderColor: 'divider' }}>
-            <Table stickyHeader size="small" sx={{ width: 'max-content', minWidth: '100%', tableLayout: 'fixed' }}>
+          <TableContainer sx={{ height: 'min(424px, calc(100vh - 220px))', overflow: 'auto', borderTop: 1, borderColor: 'divider' }}>
+            <Table stickyHeader size="small" sx={{ width: 'max-content', minWidth: '100%', tableLayout: 'fixed', fontFamily: 'inherit' }}>
               <TableHead>
                 <TableRow>
                   {visibleFixedCols.map((column, index) => {
                     const left = visibleFixedCols.slice(0, index).reduce((sum, item) => sum + item.width, 0)
-                    return <StickyCell key={column.key} header left={left} width={column.width} sx={{ height: 42 }}>{column.label}</StickyCell>
+                    return <StickyCell key={column.key} header left={left} width={column.width} sx={{ height: 40, fontSize: 13, color: 'primary.main' }}>{column.label}</StickyCell>
                   })}
                   {dates.map((item) => (
-                    <StickyCell key={item.date} header align="center" sx={{ minWidth: 76, width: 76, height: 42 }}>
+                    <StickyCell key={item.date} header align="center" sx={{ minWidth: 80, width: 80, height: 40, fontSize: 13, color: 'primary.main' }}>
                       <Typography variant="caption" fontWeight={700} display="block">{new Date(`${item.date}T00:00:00`).toLocaleDateString(undefined, { day: '2-digit', month: 'short' })}</Typography>
                       <Typography variant="caption" color="text.secondary">{item.weekday}</Typography>
                     </StickyCell>
@@ -227,10 +227,17 @@ export function BulkAttendanceAdjustmentsPage() {
               </TableHead>
               <TableBody>
                 {gridQuery.isLoading ? Array.from({ length: 8 }, (_, index) => <TableRow key={index}><TableCell colSpan={visibleFixedCols.length + Math.max(dates.length, 1)}><LinearProgress /></TableCell></TableRow>) : rows.map((row) => (
-                  <TableRow key={row.employee_id} hover>
+                  <TableRow key={row.employee_id} hover sx={{ height: 64, '&:hover td': { bgcolor: 'action.hover' } }}>
                     {visibleFixedCols.map((column, index) => {
                       const left = visibleFixedCols.slice(0, index).reduce((sum, item) => sum + item.width, 0)
-                      return <StickyCell key={column.key} left={left} width={column.width} sx={{ fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', boxShadow: index === visibleFixedCols.length - 1 ? 1 : undefined }}>{row[column.key]}</StickyCell>
+                      const primary = column.key === 'employee' ? row.employee_name : (columns.department ? row.department : row.designation)
+                      const secondary = column.key === 'employee' ? row.employee_code : (columns.department && columns.designation ? row.designation : '')
+                      return <StickyCell key={column.key} left={left} width={column.width} sx={{ height: 64, fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', borderRight: index === visibleFixedCols.length - 1 ? `1px solid ${colors.border}` : undefined }}>
+                        <Box sx={{ display: 'flex', flexDirection: 'column', minWidth: 0, lineHeight: 1.35 }}>
+                          <Typography noWrap sx={{ fontSize: 14, fontWeight: 600, color: 'text.primary' }}>{primary || '—'}</Typography>
+                          {secondary ? <Typography noWrap sx={{ mt: 0.25, fontSize: 13, color: 'text.secondary' }}>{secondary}</Typography> : null}
+                        </Box>
+                      </StickyCell>
                     })}
                     {row.cells.map((cell) => {
                       const key = cellKey(row.employee_id, cell.date)
@@ -239,7 +246,7 @@ export function BulkAttendanceAdjustmentsPage() {
                       const code = pending?.code ?? cell.code
                       const style = CODE_STYLE[code] ?? CODE_STYLE.A
                       return (
-                        <TableCell key={cell.date} align="center" sx={{ p: 0.5, minWidth: 76, width: 76, borderColor: 'divider', bgcolor: pending ? colors.surfaceMuted : undefined }}>
+                        <TableCell key={cell.date} align="center" sx={{ p: 0, minWidth: 80, width: 80, height: 64, borderColor: 'divider', bgcolor: pending ? colors.surfaceMuted : undefined }}>
                           <Tooltip title={pending ? 'Unsaved change' : cell.adjusted ? 'Saved manual override' : style.label}>
                           <FormControl fullWidth size="small">
                             <Select
@@ -249,12 +256,13 @@ export function BulkAttendanceAdjustmentsPage() {
                               onChange={(event) => changeCell(row, cell.date, event.target.value)}
                               disabled={!canEdit}
                               sx={{
-                                height: 34, fontSize: 13, fontWeight: 700, color: pending ? 'text.primary' : cell.adjusted ? colors.primaryBlue : style.color,
-                                bgcolor: pending ? colors.surfaceMuted : style.background,
-                                '& .MuiSelect-select': { py: 0.5, pl: 1, pr: '24px !important', textAlign: 'left' },
-                                '& fieldset': { borderColor: pending ? colors.borderStrong : 'transparent' },
-                                '&:hover fieldset': { borderColor: colors.primaryBlue },
+                                height: 48, fontSize: 14, fontWeight: 500, color: pending ? 'text.primary' : cell.adjusted ? colors.primaryBlue : style.color,
+                                bgcolor: pending ? colors.surfaceMuted : 'transparent',
+                                '& .MuiSelect-select': { py: 1, pl: 1.5, pr: '28px !important', textAlign: 'left' },
+                                '& fieldset': { borderColor: 'transparent' },
+                                '&:hover fieldset': { borderColor: colors.border },
                               }}
+                              renderValue={(selected) => <Typography sx={{ fontSize: 14, fontWeight: 500, color: pending ? 'text.primary' : cell.adjusted ? colors.primaryBlue : style.color }}>{selected}</Typography>}
                             >
                               {(codesQuery.data ?? []).map((option) => <MenuItem key={option.code} value={option.code}><Box><Typography variant="body2" fontWeight={700}>{option.code}</Typography><Typography variant="caption" color="text.secondary">{option.label}</Typography></Box></MenuItem>)}
                             </Select>
@@ -270,9 +278,10 @@ export function BulkAttendanceAdjustmentsPage() {
           </TableContainer>
         ) : null}
         <TablePagination
-          component="div" count={count} page={page} rowsPerPage={PAGE_SIZE} rowsPerPageOptions={[PAGE_SIZE]}
+          component="div" count={count} page={page} rowsPerPage={pageSize} rowsPerPageOptions={PAGE_SIZE_OPTIONS}
           onPageChange={(_event, nextPage) => setPage(nextPage)}
-          labelRowsPerPage="Employees per page"
+          onRowsPerPageChange={(event) => { setPageSize(Number(event.target.value)); setPage(0) }}
+          labelRowsPerPage="Rows per page:"
           labelDisplayedRows={({ from, to, count: total }) => `${from}–${to} of ${total}`}
           sx={{ borderTop: 1, borderColor: 'divider' }}
         />
@@ -284,7 +293,7 @@ export function BulkAttendanceAdjustmentsPage() {
           <Stack spacing={1.5}>
             {(codesQuery.data ?? []).map((code) => <Stack key={code.code} direction="row" spacing={1.5} alignItems="flex-start"><Box sx={{ minWidth: 42, px: 1, py: 0.5, borderRadius: 1, bgcolor: CODE_STYLE[code.code]?.background, color: CODE_STYLE[code.code]?.color, fontWeight: 700, textAlign: 'center' }}>{code.code}</Box><Box><Typography fontWeight={600}>{code.label}</Typography><Typography variant="body2" color="text.secondary">{code.description}</Typography><Typography variant="caption" color="text.secondary">{code.editable ? 'Editable by users with employee change permission.' : 'Read only.'}</Typography></Box></Stack>)}
           </Stack>
-          <Alert severity="info" sx={{ mt: 2 }}>An existing punch is preserved as source evidence. This grid changes the payroll-facing day classification only. LYRA does not currently expose a separate punch-error flag, so Absent does not imply a punch error.</Alert>
+          <Alert severity="info" sx={{ mt: 2 }}>FD = Full Day · A = Absent · WO = Week Off · L = Leave. An existing punch is preserved as source evidence; this grid changes the payroll-facing day classification only.</Alert>
         </DialogContent>
         <DialogActions><Button onClick={() => setInfoOpen(false)}>Close</Button></DialogActions>
       </Dialog>
