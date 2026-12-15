@@ -17,6 +17,8 @@ import '../modules/shifts/shifts_binding.dart';
 import '../modules/shifts/shifts_view.dart';
 import '../modules/splash/splash_binding.dart';
 import '../modules/splash/splash_view.dart';
+import '../modules/approvals/approvals_binding.dart';
+import '../modules/approvals/approvals_view.dart';
 import 'app_routes.dart';
 
 class AppPages {
@@ -30,5 +32,7 @@ class AppPages {
     GetPage(name: Routes.shifts, page: () => const ShiftsView(), binding: ShiftsBinding()),
     GetPage(name: Routes.departments, page: () => const DepartmentsView(), binding: DepartmentsBinding()),
     GetPage(name: Routes.designations, page: () => const DesignationsView(), binding: DesignationsBinding()),
+    GetPage(name: Routes.approvals, page: () => const ApprovalsView(), binding: ApprovalsBinding())
+
   ];
 }

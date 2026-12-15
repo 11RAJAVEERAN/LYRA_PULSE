@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import '../attendance/attendance_view.dart';
+import '../approvals/approvals_view.dart';
 import '../employees/employees_view.dart';
 import '../home/home_view.dart';
-import '../more/more_view.dart';
+import '../menu/menu_view.dart';
 import 'main_controller.dart';
 
 class MainView extends GetView<MainController> {
@@ -23,7 +23,7 @@ class MainView extends GetView<MainController> {
               children: const [
                 HomeView(),
                 EmployeesView(),
-                AttendanceView(),
+                ApprovalsView(),
                 MoreView(),
               ],
             ),
@@ -42,11 +42,11 @@ class MainView extends GetView<MainController> {
                 NavigationDestination(
                     icon: Icon(Icons.fact_check_outlined),
                     selectedIcon: Icon(Icons.fact_check),
-                    label: 'Attendance'),
+                    label: 'Approvals'),
                 NavigationDestination(
                     icon: Icon(Icons.grid_view_outlined),
                     selectedIcon: Icon(Icons.grid_view),
-                    label: 'More'),
+                    label: 'Menu'),
               ],
             ),
           ),

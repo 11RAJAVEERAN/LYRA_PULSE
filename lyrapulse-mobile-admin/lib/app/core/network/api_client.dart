@@ -21,7 +21,12 @@ class ApiClient {
     ));
 
     if (kDebugMode) {
-      dio.interceptors.add(LogInterceptor(requestBody: true, responseBody: true));
+      dio.interceptors.add(LogInterceptor(
+        requestHeader: false,
+        requestBody: false,
+        responseHeader: false,
+        responseBody: false,
+      ));
     }
 
     dio.interceptors.add(InterceptorsWrapper(

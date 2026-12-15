@@ -38,4 +38,9 @@ class ApiEndpoints {
   static const shiftAssignmentsBulk = '/api/v1/shift-assignments/bulk/';
   static const departments = '/api/v1/departments/';
   static const designations = '/api/v1/designations/';
+
+  // Leave approvals
+  static const leaveApprovals = '/api/v1/leaves/approvals/';
+  static String approveLeave(int id) => '$leaveApprovals$id/approve/';
+  static String rejectLeave(int id) => '$leaveApprovals$id/reject/';
 }

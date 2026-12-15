@@ -265,61 +265,101 @@ class _DonutPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const stroke = 12.0;
+    const stroke = 17.0;
 
-    final rect = Rect.fromLTWH(
-      stroke / 2,
-      stroke / 2,
-      size.width - stroke,
-      size.height - stroke,
+    final center = Offset(
+      size.width / 2,
+      size.height / 2,
     );
 
-    final total = values.fold<int>(0, (a, b) => a + b);
+    final radius = (math.min(size.width, size.height) - stroke) / 2;
 
-    final base = Paint()
+    final rect = Rect.fromCircle(
+      center: center,
+      radius: radius,
+    );
+
+    final total = values.fold<int>(
+      0,
+      (sum, value) => sum + value,
+    );
+
+    // Background track
+    final trackPaint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke
-      ..color = AppColors.border;
+      ..strokeCap = StrokeCap.round
+      ..color = AppColors.border.withOpacity(0.55)
+      ..isAntiAlias = true;
 
-    if (total == 0) {
-      canvas.drawArc(rect, 0, 2 * math.pi, false, base);
-      return;
-    }
+    canvas.drawCircle(center, radius, trackPaint);
+
+    if (total <= 0) return;
 
     final nonZero = values.where((v) => v > 0).length;
-    final gap = nonZero > 1 ? 0.22 : 0.0;
 
-    var start = -math.pi / 2;
+    const gap = 0.10;
+
+    var startAngle = -math.pi / 2;
 
     for (var i = 0; i < values.length; i++) {
-      if (values[i] == 0) continue;
+      final value = values[i];
 
-      final sweep = values[i] / total * 2 * math.pi;
+      if (value <= 0) continue;
 
-      final p = Paint()
+      final sweepAngle = (value / total) * 2 * math.pi;
+
+      final actualSweep = math.max(
+        0.001,
+        sweepAngle - (nonZero > 1 ? gap : 0),
+      );
+
+      final segmentPaint = Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = stroke
-        ..strokeCap =
-            nonZero > 1 ? StrokeCap.round : StrokeCap.butt
-        ..color = colors[i];
+        ..strokeCap = StrokeCap.round
+        ..color = colors[i]
+        ..isAntiAlias = true;
+
+      // Soft shadow behind segment
+      final shadowPaint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = stroke + 2
+        ..strokeCap = StrokeCap.round
+        ..color = colors[i].withOpacity(0.10)
+        ..maskFilter = const MaskFilter.blur(
+          BlurStyle.normal,
+          4,
+        );
 
       canvas.drawArc(
         rect,
-        start + gap / 2,
-        math.max(0.001, sweep - gap),
+        startAngle,
+        actualSweep,
         false,
-        p,
+        shadowPaint,
       );
 
-      start += sweep;
+      // Main segment
+      canvas.drawArc(
+        rect,
+        startAngle + (nonZero > 1 ? gap / 2 : 0),
+        actualSweep,
+        false,
+        segmentPaint,
+      );
+
+      startAngle += sweepAngle;
     }
   }
 
   @override
-  bool shouldRepaint(covariant _DonutPainter old) =>
-      old.values.toString() != values.toString() ||
-      old.colors.toString() != colors.toString();
+  bool shouldRepaint(covariant _DonutPainter oldDelegate) {
+    return oldDelegate.values.toString() != values.toString() ||
+        oldDelegate.colors.toString() != colors.toString();
+  }
 }
+
 
 // ---------------- Legend Row ----------------
 

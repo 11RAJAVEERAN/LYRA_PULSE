@@ -8,4 +8,5 @@ abstract class Routes {
   static const shifts = '/shifts';
   static const departments = '/departments';
   static const designations = '/designations';
+  static const approvals = '/approvals';
 }

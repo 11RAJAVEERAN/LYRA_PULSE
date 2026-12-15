@@ -318,9 +318,44 @@ class HomeView extends GetView<HomeController> {
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                      child: Text(controller.showAllEmployees.value
-                          ? 'Show Less'
-                          : 'Select All'),
+                      child:
+Center(
+  child: TextButton.icon(
+    onPressed: controller.toggleEmployeeList,
+    style: TextButton.styleFrom(
+      backgroundColor: AppColors.primaryBlue,
+      foregroundColor: Colors.white,
+      padding: const EdgeInsets.symmetric(
+        horizontal: 24,
+        vertical: 12,
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+      ),
+      elevation: 2,
+      shadowColor: AppColors.primaryBlue.withOpacity(0.25),
+    ),
+    icon: Icon(
+      controller.showAllEmployees.value
+          ? Icons.keyboard_arrow_up_rounded
+          : Icons.groups_rounded,
+      size: 20,
+      color: Colors.white,
+    ),
+    label: Text(
+      controller.showAllEmployees.value
+          ? 'Show Less'
+          : 'View All Employees',
+      style: const TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w700,
+        color: Colors.white,
+        letterSpacing: 0.3,
+      ),
+    ),
+  ),
+),
+
                     ),
                   ),
               ],
