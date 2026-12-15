@@ -23,6 +23,8 @@ import MusterReportPage from '../../features/reports/pages/MusterReportPage'
 import BranchWisePunchReportPage from '../../features/reports/pages/BranchWisePunchReportPage'
 import LeaveTakenReportPage from '../../features/reports/pages/LeaveTakenReportPage'
 import { BulkAttendanceAdjustmentsPage } from '../../features/payroll/pages/BulkAttendanceAdjustmentsPage'
+import { PayrollManagementSettingsPage } from '../../features/payroll/pages/PayrollManagementSettingsPage'
+import { PayrollGroupsPage } from '../../features/payroll/pages/PayrollGroupsPage'
 import { CompaniesPage } from '../../features/companies/pages/CompaniesPage'
 import { BranchesPage } from '../../features/branches/pages/BranchesPage'
 import { PermissionRoute } from './PermissionRoute'
@@ -59,6 +61,8 @@ export const routes = [
           },
           { path: ROUTES.attendanceRules, element: <PermissionRoute permission="attendance.view_attendancepolicy"><AttendanceRulesPage /></PermissionRoute> },
           { path: ROUTES.bulkAttendanceAdjustments, element: <BulkAttendanceAdjustmentsPage /> },
+          { path: ROUTES.payrollManagement, element: <PayrollManagementSettingsPage /> },
+          { path: ROUTES.payrollGroups, element: <PermissionRoute permission="payroll.view_payrollgroup"><PayrollGroupsPage /></PermissionRoute> },
           { path: ROUTES.approvalRequests, element: <PermissionRoute permission="employees.view_employee"><ApprovalRequestsPage /></PermissionRoute> },
           { path: ROUTES.shifts, element: <ShiftsPage /> },
           { path: ROUTES.shiftAssignments, element: <ShiftAssignmentsPage /> },
@@ -104,7 +108,6 @@ export const routes = [
           { path: '/reports/leave-taken', element: <LeaveTakenReportPage /> },
           ...[
             ROUTES.leaves,
-            ROUTES.settings,
           ].map((path) => ({
             path,
             element: <Navigate to={ROUTES.dashboard} replace />,

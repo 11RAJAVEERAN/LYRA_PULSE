@@ -13,7 +13,9 @@ from apps.branches.models import Branch
 from apps.departments.models import Department
 from apps.designations.models import Designation
 from apps.fingerprints.models import EmployeeFingerprint, FingerprintEnrollment
-from .models import Employee, EmployeeDocument, EmployeeType, PayrollGroup
+from apps.payroll.models import PayrollGroup
+from apps.payroll.services import assign_employee_to_group, unassign_employee_from_group
+from .models import Employee, EmployeeDocument, EmployeeType
 
 User = get_user_model()
 
@@ -166,6 +168,10 @@ class EmployeeManagementSerializer(serializers.ModelSerializer):
                 raise PermissionDenied("Only Super Admin and Admin users can change attendance permissions.")
         if any(field in attrs for field in SENSITIVE_WRITE_FIELDS) and not can_change_sensitive_employee_data(getattr(request, "user", None)):
             raise PermissionDenied("You do not have permission to change salary or bank details.")
+        if "payroll_group" in attrs:
+            actor = getattr(request, "user", None)
+            if not actor or not (actor.role == User.Role.SUPERADMIN or actor.has_perm("payroll.assign_payrollgroup")):
+                raise PermissionDenied("You do not have permission to assign payroll groups.")
         # Never trust client-supplied branch/department/designation ids: for scoped admins they must all
         # resolve to a branch the admin is allowed to manage (SUPERADMIN is unrestricted).
         request = self.context.get("request")
@@ -203,6 +209,10 @@ class EmployeeManagementSerializer(serializers.ModelSerializer):
                 errors["designation"] = "The designation must belong to the selected department."
             if designation is not None and branch is not None and designation.department.branch_id != branch.pk:
                 errors["designation"] = "The designation must belong to the employee's branch."
+        requested_group = attrs.get("payroll_group", getattr(self.instance, "payroll_group", None))
+        if self.instance and "branch" in attrs and requested_group is not None:
+            if requested_group.organization_id != branch.organization_id or (requested_group.branch_id and requested_group.branch_id != branch.pk):
+                errors["payroll_group"] = "Reassign this employee to a group compatible with the new branch in the same change."
         if errors:
             raise serializers.ValidationError(errors)
         return attrs
@@ -235,7 +245,22 @@ class EmployeeManagementSerializer(serializers.ModelSerializer):
         return self._active_or_current(value, getattr(self.instance, "employee_type", None))
 
     def validate_payroll_group(self, value):
-        return self._active_or_current(value, getattr(self.instance, "payroll_group", None))
+        if value is None:
+            return None
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        if not user or not (user.role == User.Role.SUPERADMIN or user.has_perm("payroll.assign_payrollgroup")):
+            raise PermissionDenied("You do not have permission to assign payroll groups.")
+        if not value.is_active:
+            raise serializers.ValidationError("This payroll group is inactive.")
+        if value.organization_id is None:
+            raise serializers.ValidationError("Legacy unscoped groups cannot receive new assignments.")
+        if not user.has_global_scope:
+            if value.organization_id != user.organization_id:
+                raise serializers.ValidationError("This payroll group is outside your organization.")
+            if value.branch_id and value.branch_id not in user.scoped_branch_ids():
+                raise serializers.ValidationError("This payroll group is outside your branch scope.")
+        return value
 
     def validate_phone_number(self, value):
         phone = normalize_phone_number(value)
@@ -257,7 +282,11 @@ class EmployeeManagementSerializer(serializers.ModelSerializer):
             phone_number=phone_number, email=email, first_name=first_name,
             last_name=last_name, role=User.Role.EMPLOYEE, is_active=is_active,
         )
+        payroll_group = validated_data.pop("payroll_group", None)
         employee = Employee.objects.create(user=user, **validated_data)
+        if payroll_group:
+            assign_employee_to_group(employee_id=employee.pk, payroll_group=payroll_group, actor=self.context["request"].user)
+            employee.refresh_from_db(fields=("payroll_group",))
         changed = {field: getattr(employee, field) for field in ("biometric_attendance_enabled", "mobile_gps_attendance_enabled", "photo_attendance_enabled") if getattr(employee, field)}
         if changed:
             from .models import AttendancePermissionAudit
@@ -267,6 +296,8 @@ class EmployeeManagementSerializer(serializers.ModelSerializer):
 
     @transaction.atomic
     def update(self, instance, validated_data):
+        payroll_group_supplied = "payroll_group" in validated_data
+        payroll_group = validated_data.pop("payroll_group", None)
         permission_fields = ("biometric_attendance_enabled", "mobile_gps_attendance_enabled", "photo_attendance_enabled")
         changed_permissions = {field: bool(validated_data[field]) for field in permission_fields if field in validated_data and getattr(instance, field) != validated_data[field]}
         previous_permissions = {field: getattr(instance, field) for field in changed_permissions}
@@ -282,6 +313,12 @@ class EmployeeManagementSerializer(serializers.ModelSerializer):
         elif any(field in self.initial_data for field in user_fields):
             instance.user.save(update_fields=["first_name", "last_name", "phone_number", "email", "updated_at"])
         instance = super().update(instance, validated_data)
+        if payroll_group_supplied:
+            if payroll_group is None:
+                unassign_employee_from_group(employee_id=instance.pk, actor=self.context["request"].user)
+            else:
+                assign_employee_to_group(employee_id=instance.pk, payroll_group=payroll_group, actor=self.context["request"].user)
+            instance.refresh_from_db(fields=("payroll_group",))
         if changed_permissions:
             from .models import AttendancePermissionAudit
             AttendancePermissionAudit.objects.create(

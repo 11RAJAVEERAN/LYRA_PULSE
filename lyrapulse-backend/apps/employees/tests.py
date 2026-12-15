@@ -43,7 +43,7 @@ class EmployeeDetailsFormTests(TestCase):
         self.department = Department.objects.create(name="Maintenance", branch=self.branch)
         self.designation = Designation.objects.create(name="Technician", department=self.department)
         self.employee_type = EmployeeType.objects.create(name="Permanent")
-        self.payroll_group = PayrollGroup.objects.create(name="Group A")
+        self.payroll_group = PayrollGroup.objects.create(organization=self.org, name="Group A", code="GROUP-A")
         self.superadmin = User.objects.create_user("9000000000", role=User.Role.SUPERADMIN, is_superuser=True)
         # HR with employee view/add/change but NOT the sensitive permissions
         self.hr = User.objects.create_user("9111111111", role=User.Role.HR, organization=self.org)
@@ -53,6 +53,7 @@ class EmployeeDetailsFormTests(TestCase):
         self.payroll_hr = User.objects.create_user("9222222222", role=User.Role.HR, organization=self.org)
         self.payroll_hr.allowed_branches.add(self.branch)
         grant(self.payroll_hr, "view_employee", "add_employee", "change_employee", "view_employee_sensitive", "change_employee_sensitive")
+        self.payroll_hr.user_permissions.add(Permission.objects.get(codename="assign_payrollgroup", content_type__app_label="payroll"))
 
     def payload(self, **extra):
         data = {

@@ -11,8 +11,9 @@ import {
   Banknote,
   UserCog,
   Users,
+  Settings2,
 } from 'lucide-react'
-import { Box, Collapse, List, ListItemButton, ListItemIcon, ListItemText, Tooltip, useMediaQuery } from '@mui/material'
+import { Box, Collapse, List, ListItemButton, ListItemIcon, ListItemText, Tooltip, Typography, useMediaQuery } from '@mui/material'
 import { useState } from 'react'
 import { NavLink, matchPath, useLocation } from 'react-router-dom'
 
@@ -41,6 +42,7 @@ const navItems = [
   {
     label: 'Payroll', icon: Banknote,
     children: [
+      { label: 'Payroll Groups', path: '/payroll/groups', permission: 'payroll.view_payrollgroup' },
       { label: 'Bulk Attendance Adjustments', path: '/payroll/bulk-attendance-adjustments', permission: 'employees.view_employee' },
     ],
   },
@@ -70,6 +72,11 @@ const navItems = [
     ],
   },
   { label: 'Admin Users', path: '/admin-users', icon: UserCog, superadminOnly: true },
+  { label: 'Settings', icon: Settings2, children: [
+    { label: 'Payroll & Payslips', children: [
+      { label: 'Payroll Management', path: '/payroll/management' },
+    ] },
+  ] },
 ]
 
 const isPathActive = (path, pathname) => Boolean(matchPath({ path, end: false }, pathname))
@@ -134,6 +141,7 @@ export function Sidebar({ collapsed, onToggle, onNavigate, belowHeader = false }
     if (path === '/employees') return user?.role === 'SUPERADMIN' || user?.permissions?.includes('employees.view_employee')
     if (path === '/attendance') return user?.role === 'SUPERADMIN' || user?.permissions?.includes('employees.view_employee')
     if (path === '/approval-requests') return user?.role === 'SUPERADMIN' || user?.permissions?.includes('employees.view_employee')
+    if (path === '/payroll/groups') return user?.role === 'SUPERADMIN' || user?.permissions?.includes('*') || user?.permissions?.includes('payroll.view_payrollgroup')
     if (path === '/payroll/bulk-attendance-adjustments') return user?.role === 'SUPERADMIN' || user?.permissions?.includes('employees.view_employee')
     if (path === '/permissions') return user?.role === 'SUPERADMIN' || user?.role === 'ADMIN'
     if (path === '/shifts' || path === '/shift-assignments') return user?.role === 'SUPERADMIN' || user?.permissions?.includes('shifts.view_shift')
@@ -141,13 +149,18 @@ export function Sidebar({ collapsed, onToggle, onNavigate, belowHeader = false }
     return user?.role === 'SUPERADMIN'
   }
 
+  const filterChildren = (children) => children.map((child) => child.children
+    ? { ...child, children: filterChildren(child.children) }
+    : child).filter((child) => child.children ? child.children.length > 0 : canSee(child))
   const visibleItems = navItems
-    .map((item) => (item.children ? { ...item, children: item.children.filter(canSee) } : item))
+    .map((item) => (item.children ? { ...item, children: filterChildren(item.children) } : item))
     .filter((item) => (item.children ? item.children.length > 0 : canSee(item)))
 
   // Open groups are tracked by label. A group is always open when one of its children is the current route
   // (direct URL, refresh, or navigating between its children).
-  const activeGroups = visibleItems.filter((item) => item.children?.some((child) => isPathActive(child.path, pathname))).map((item) => item.label)
+  const activeGroups = visibleItems.filter((item) => item.children?.some((child) => child.children
+    ? child.children.some((leaf) => isPathActive(leaf.path, pathname))
+    : isPathActive(child.path, pathname))).map((item) => item.label)
   const activeGroupsKey = activeGroups.join('|')
   const openActiveGroups = (current) => {
     const next = { ...current }
@@ -241,26 +254,23 @@ export function Sidebar({ collapsed, onToggle, onNavigate, belowHeader = false }
                   <Collapse in={expanded} timeout={motionMs} unmountOnExit id={groupId}>
                     <Box sx={{ ml: '29px', mt: 0.25, mb: 1 }}>
                       {item.children.map((child, index) => (
-                        <Box key={child.path} sx={treeRowSx(index === item.children.length - 1)}>
-                          <ListItemButton
-                            component={NavLink}
-                            to={child.path}
-                            onClick={onNavigate}
-                            sx={{
-                              ...navButtonSx(false),
-                              minHeight: 36,
-                              mb: 0,
-                              px: 1.5,
-                              '& .MuiListItemText-root': { ml: 0 },
-                              // Child rows read one step lighter than their parent; the selected child regains weight.
-                              '& .MuiListItemText-primary': { fontSize: '0.8125rem', fontWeight: 500 },
-                              '&.active .MuiListItemText-primary': { fontWeight: 600 },
-                              // The connector branch carries the selection marker for sub-items, so the edge indicator is dropped.
-                              '&.active:before': { display: 'none' },
-                            }}
-                          >
-                            <ListItemText primary={child.label} primaryTypographyProps={{ variant: 'body2', noWrap: true }} />
-                          </ListItemButton>
+                        <Box key={child.path || child.label} sx={treeRowSx(index === item.children.length - 1)}>
+                          {child.children ? (
+                            <>
+                              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', pl: 1.5, pt: 1, pb: 0.5, fontWeight: 700 }}>{child.label}</Typography>
+                              {child.children.map((leaf, leafIndex) => (
+                                <Box key={leaf.path} sx={{ ...treeRowSx(leafIndex === child.children.length - 1), ml: 1.5 }}>
+                                  <ListItemButton component={NavLink} to={leaf.path} onClick={onNavigate} sx={{ ...navButtonSx(false), minHeight: 36, mb: 0, px: 1.5, '& .MuiListItemText-root': { ml: 0 }, '& .MuiListItemText-primary': { fontSize: '0.8125rem', fontWeight: 500 }, '&.active .MuiListItemText-primary': { fontWeight: 600 }, '&.active:before': { display: 'none' } }}>
+                                    <ListItemText primary={leaf.label} primaryTypographyProps={{ variant: 'body2', noWrap: true }} />
+                                  </ListItemButton>
+                                </Box>
+                              ))}
+                            </>
+                          ) : (
+                            <ListItemButton component={NavLink} to={child.path} onClick={onNavigate} sx={{ ...navButtonSx(false), minHeight: 36, mb: 0, px: 1.5, '& .MuiListItemText-root': { ml: 0 }, '& .MuiListItemText-primary': { fontSize: '0.8125rem', fontWeight: 500 }, '&.active .MuiListItemText-primary': { fontWeight: 600 }, '&.active:before': { display: 'none' } }}>
+                              <ListItemText primary={child.label} primaryTypographyProps={{ variant: 'body2', noWrap: true }} />
+                            </ListItemButton>
+                          )}
                         </Box>
                       ))}
                     </Box>

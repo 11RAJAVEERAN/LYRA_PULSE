@@ -7,6 +7,8 @@ export const ROUTES = {
   attendance: '/attendance',
   attendanceRules: '/attendance-rules',
   bulkAttendanceAdjustments: '/payroll/bulk-attendance-adjustments',
+  payrollManagement: '/payroll/management',
+  payrollGroups: '/payroll/groups',
   shifts: '/shifts',
   shiftAssignments: '/shift-assignments',
   attendanceDetails: '/attendance/:id',

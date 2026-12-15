@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Employee, EmployeeDocument, EmployeeType, PayrollGroup
+from .models import Employee, EmployeeDocument, EmployeeType
 
 
 @admin.register(Employee)
@@ -13,13 +13,6 @@ class EmployeeAdmin(admin.ModelAdmin):
 
 @admin.register(EmployeeType)
 class EmployeeTypeAdmin(admin.ModelAdmin):
-    list_display = ("name", "is_active")
-    list_filter = ("is_active",)
-    search_fields = ("name",)
-
-
-@admin.register(PayrollGroup)
-class PayrollGroupAdmin(admin.ModelAdmin):
     list_display = ("name", "is_active")
     list_filter = ("is_active",)
     search_fields = ("name",)

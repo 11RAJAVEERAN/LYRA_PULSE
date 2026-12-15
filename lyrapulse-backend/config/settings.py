@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     "apps.designations",
     "apps.accounts",
     "apps.employees",
+    "apps.payroll",
     "apps.devices",
     "apps.fingerprints",
     "apps.attendance",

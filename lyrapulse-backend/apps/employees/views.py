@@ -20,9 +20,10 @@ from apps.common.responses import success_response
 
 from apps.branches.models import Branch
 from apps.fingerprints.models import EmployeeFingerprint, FingerprintEnrollment
+from apps.payroll.models import PayrollGroup
 
 from .document_validation import validate_document_file
-from .models import Employee, EmployeeDocument, EmployeeType, PayrollGroup
+from .models import Employee, EmployeeDocument, EmployeeType
 from .serializers import (
     BranchOptionSerializer,
     EmployeeDocumentSerializer, EmployeeManagementSerializer, EmployeeSerializer,
@@ -241,7 +242,14 @@ class PayrollGroupListView(ReadOnlyOptionListView):
     serializer_class = PayrollGroupOptionSerializer
 
     def get_queryset(self):
-        queryset = PayrollGroup.objects.all()
+        user = self.request.user
+        queryset = PayrollGroup.objects.select_related("organization", "branch")
+        if not user.has_global_scope:
+            if not user.organization_id or not user.has_active_company_access:
+                return queryset.none()
+            queryset = queryset.filter(organization_id=user.organization_id).filter(
+                Q(branch__isnull=True) | Q(branch_id__in=user.scoped_branch_ids())
+            )
         if self.request.query_params.get("include_inactive", "").lower() != "true":
             queryset = queryset.filter(is_active=True)
         return queryset

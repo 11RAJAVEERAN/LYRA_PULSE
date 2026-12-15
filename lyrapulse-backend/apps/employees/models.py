@@ -9,22 +9,11 @@ from apps.branches.models import Branch
 from apps.departments.models import Department
 from apps.designations.models import Designation
 from apps.employees.storage import private_document_storage
+from apps.payroll.models import PayrollGroup  # legacy import path; model now belongs to the payroll app
 
 
 class EmployeeType(models.Model):
     """Dropdown master for "Employee Type". Options are managed in Django Admin (none are assumed)."""
-    name = models.CharField(max_length=100, unique=True)
-    is_active = models.BooleanField(default=True)
-
-    class Meta:
-        ordering = ["name"]
-
-    def __str__(self):
-        return self.name
-
-
-class PayrollGroup(models.Model):
-    """Dropdown master for "Payroll Group". Options are managed in Django Admin (none are assumed)."""
     name = models.CharField(max_length=100, unique=True)
     is_active = models.BooleanField(default=True)
 
@@ -78,7 +67,7 @@ class Employee(models.Model):
     # --- Salary Details (sensitive) ---
     salary_type = models.CharField(max_length=12, choices=SalaryType.choices, default=SalaryType.MONTHLY)
     monthly_salary = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True, validators=[MinValueValidator(Decimal("0"))])
-    payroll_group = models.ForeignKey(PayrollGroup, on_delete=models.PROTECT, related_name="employees", null=True, blank=True)
+    payroll_group = models.ForeignKey("payroll.PayrollGroup", on_delete=models.PROTECT, related_name="employees", null=True, blank=True)
 
     # --- Bank Details (sensitive) ---
     bank_name = models.CharField(max_length=150, blank=True)

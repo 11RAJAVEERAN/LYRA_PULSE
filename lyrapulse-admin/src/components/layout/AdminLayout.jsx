@@ -9,6 +9,8 @@ const pageTitles = {
   '/employees': 'Employees',
   '/attendance': 'Attendance',
   '/payroll/bulk-attendance-adjustments': 'Bulk Attendance Adjustments',
+  '/payroll/management': 'Payroll Management',
+  '/payroll/groups': 'Payroll Groups',
   '/shifts': 'Shifts',
   '/shift-assignments': 'Shift Assignments',
   '/admin-users': 'Admin users',
