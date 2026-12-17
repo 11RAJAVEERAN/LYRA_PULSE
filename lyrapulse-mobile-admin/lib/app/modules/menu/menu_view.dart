@@ -6,6 +6,7 @@ import '../../core/theme/app_dimensions.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../routes/app_routes.dart';
 import 'menu_controller.dart';
+import '../employee_management/employee_management_routes.dart';
 
 class MoreView extends GetView<MoreController> {
   const MoreView({super.key});
@@ -36,6 +37,12 @@ class MoreView extends GetView<MoreController> {
             _sectionLabel('ORGANIZATION'),
             const SizedBox(height: 10),
             _group([
+              _Item(
+                Icons.people_alt_rounded,
+                'Employee List',
+                'View and manage employees',
+                () => Get.toNamed(EmployeeManagementRoutes.employees),
+              ),
               _Item(Icons.business_rounded, 'Branches', 'Manage your branches',
                   () => Get.toNamed(Routes.branches)),
               _Item(
@@ -68,7 +75,7 @@ class MoreView extends GetView<MoreController> {
         Expanded(
           child: Text('Menu',
               style: AppTextStyles.headline.copyWith(
-                fontSize: 20,
+                fontSize: AppTextStyles.size25,
                 color: AppColors.textPrimary,
               )),
         ),
@@ -77,7 +84,7 @@ class MoreView extends GetView<MoreController> {
           icon: const Icon(Icons.logout_rounded, size: 20),
           label: Text(
             'Logout',
-            style: AppTextStyles.label.copyWith(fontSize: 12),
+            style: AppTextStyles.label.copyWith(fontSize: AppTextStyles.size12),
           ),
           style: OutlinedButton.styleFrom(
             foregroundColor: AppColors.danger,
@@ -92,7 +99,7 @@ class MoreView extends GetView<MoreController> {
   }
 
   BoxDecoration get _cardDeco => BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: _border),
       );
@@ -107,8 +114,8 @@ class MoreView extends GetView<MoreController> {
         child: Row(
           children: [
             Container(
-              width: 62,
-              height: 62,
+              width: 55,
+              height: 55,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: AppColors.primary,
@@ -117,7 +124,7 @@ class MoreView extends GetView<MoreController> {
               child: Obx(() => Text(
                     controller.initials,
                     style: AppTextStyles.title
-                        .copyWith(fontSize: 14, color: Colors.white),
+                        .copyWith(fontSize: AppTextStyles.size14, color: AppColors.surface),
                   )),
             ),
             const SizedBox(width: 14),
@@ -128,21 +135,21 @@ class MoreView extends GetView<MoreController> {
                   Obx(() => Text(controller.name.toUpperCase(),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.title.copyWith(fontSize: 14))),
+                      style: AppTextStyles.title.copyWith(fontSize: AppTextStyles.size14))),
                   const SizedBox(height: 4),
                   Obx(() => Row(
                         children: [
                           if (controller.idText.isNotEmpty) ...[
                             Text('ID: ${controller.idText}',
                                 style: AppTextStyles.bodySmall
-                                    .copyWith(fontSize: 11)),
+                                    .copyWith(fontSize: AppTextStyles.size11)),
                             Text('  ·  ',
                                 style: AppTextStyles.bodySmall
-                                    .copyWith(fontSize: 11)),
+                                    .copyWith(fontSize: AppTextStyles.size11)),
                           ],
                           Text('View profile',
                               style: AppTextStyles.label.copyWith(
-                                fontSize: 12,
+                                fontSize: AppTextStyles.size12,
                                 color: AppColors.primary,
                               )),
                         ],
@@ -186,14 +193,14 @@ class MoreView extends GetView<MoreController> {
                     children: [
                       Text('ORGANIZATION',
                           style: AppTextStyles.label.copyWith(
-                            fontSize: 12,
+                            fontSize: AppTextStyles.size12,
                             letterSpacing: 1.2,
                             color: AppColors.textSecondary,
                           )),
                       const SizedBox(height: 2),
                       Text(
                           controller.orgName.isEmpty ? '-' : controller.orgName,
-                          style: AppTextStyles.title.copyWith(fontSize: 14)),
+                          style: AppTextStyles.title.copyWith(fontSize: AppTextStyles.size14)),
                     ],
                   ),
                 ),
@@ -236,11 +243,11 @@ class MoreView extends GetView<MoreController> {
   //             width: 52,
   //             height: 52,
   //             decoration: BoxDecoration(
-  //               color: Colors.white.withOpacity(0.2),
+  //               color: AppColors.surface.withOpacity(0.2),
   //               borderRadius: BorderRadius.circular(14),
   //             ),
   //             child:
-  //                 const Icon(Icons.card_giftcard_rounded, color: Colors.white),
+  //                 const Icon(Icons.card_giftcard_rounded, color: AppColors.surface),
   //           ),
   //           const SizedBox(width: 14),
   //           Expanded(
@@ -249,17 +256,17 @@ class MoreView extends GetView<MoreController> {
   //               children: [
   //                 Text('Refer & Earn',
   //                     style: AppTextStyles.title
-  //                         .copyWith(fontSize: 14, color: Colors.white)),
+  //                         .copyWith(fontSize: AppTextStyles.size14, color: AppColors.surface)),
   //                 const SizedBox(height: 2),
   //                 Text('Invite businesses & earn cashback',
   //                     style: AppTextStyles.bodySmall.copyWith(
-  //                       fontSize: 11,
-  //                       color: Colors.white.withOpacity(0.9),
+  //                       fontSize: AppTextStyles.size11,
+  //                       color: AppColors.surface.withOpacity(0.9),
   //                     )),
   //               ],
   //             ),
   //           ),
-  //           const Icon(Icons.chevron_right_rounded, color: Colors.white),
+  //           const Icon(Icons.chevron_right_rounded, color: AppColors.surface),
   //         ],
   //       ),
   //     ),
@@ -270,7 +277,7 @@ class MoreView extends GetView<MoreController> {
         padding: const EdgeInsets.only(left: 6),
         child: Text(text,
             style: AppTextStyles.label.copyWith(
-              fontSize: 12,
+              fontSize: AppTextStyles.size12,
               letterSpacing: 1.4,
               color: AppColors.textSecondary,
             )),
@@ -298,11 +305,11 @@ class MoreView extends GetView<MoreController> {
                         children: [
                           Text(items[i].title,
                               style:
-                                  AppTextStyles.title.copyWith(fontSize: 14)),
+                                  AppTextStyles.title.copyWith(fontSize: AppTextStyles.size14)),
                           const SizedBox(height: 2),
                           Text(items[i].subtitle,
                               style: AppTextStyles.bodySmall
-                                  .copyWith(fontSize: 11)),
+                                  .copyWith(fontSize: AppTextStyles.size11)),
                         ],
                       ),
                     ),

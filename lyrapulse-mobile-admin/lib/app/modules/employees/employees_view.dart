@@ -103,7 +103,7 @@ class _EmployeeTile extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: AppTextStyles.label.copyWith(
                           fontWeight: FontWeight.w600,
-                          fontSize: 14,
+                          fontSize: AppTextStyles.size14,
                         )),
                     if (parts.isNotEmpty) ...[
                       const SizedBox(height: 3),

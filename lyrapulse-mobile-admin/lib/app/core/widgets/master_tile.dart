@@ -47,7 +47,7 @@ class MasterTile extends StatelessWidget {
                         style: AppTextStyles.label.copyWith(
                           color: AppColors.textPrimary,
                           fontWeight: FontWeight.w600,
-                          fontSize: 14,
+                          fontSize: AppTextStyles.size14,
                         )),
                     if (subtitle.isNotEmpty) ...[
                       const SizedBox(height: 3),
@@ -56,7 +56,7 @@ class MasterTile extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: AppTextStyles.bodySmall.copyWith(
                             color: AppColors.muted,
-                            fontSize: 12,
+                            fontSize: AppTextStyles.size12,
                           )),
                     ],
                   ],

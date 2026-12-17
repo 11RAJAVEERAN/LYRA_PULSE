@@ -97,7 +97,7 @@ class SplashView extends GetView<SplashController> {
                             TextSpan(
                               text: 'Lyra ',
                               style: AppTextStyles.display.copyWith(
-                                fontSize: 32,
+                                fontSize: AppTextStyles.size32,
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.splashNavy,
                                 letterSpacing: -1.5,
@@ -106,7 +106,7 @@ class SplashView extends GetView<SplashController> {
                             TextSpan(
                               text: 'Pulse',
                               style: AppTextStyles.display.copyWith(
-                                fontSize: 32,
+                                fontSize: AppTextStyles.size32,
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.splashBrandBlue,
                                 letterSpacing: -1.5,
@@ -150,7 +150,7 @@ class SplashView extends GetView<SplashController> {
                               'Admin',
                               style: AppTextStyles.button.copyWith(
                                 color: AppColors.surface,
-                                fontSize: 14,
+                                fontSize: AppTextStyles.size14,
                               ),
                             ),
                           ),
@@ -171,7 +171,7 @@ class SplashView extends GetView<SplashController> {
                       Text(
                         'Manage  •  Monitor  •  Grow',
                         style: AppTextStyles.bodySmall.copyWith(
-                          fontSize: 11,
+                          fontSize: AppTextStyles.size11,
                           fontWeight: FontWeight.w500,
                           letterSpacing: 1,
                           color: AppColors.splashTagline,
@@ -204,7 +204,7 @@ class SplashView extends GetView<SplashController> {
                               'Powered by',
                               style: AppTextStyles.bodySmall.copyWith(
                                 color: AppColors.splashNavy,
-                                fontSize: 9,
+                                fontSize: AppTextStyles.size9,
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
@@ -215,7 +215,7 @@ class SplashView extends GetView<SplashController> {
                               'L Y R A T E C H',
                               style: AppTextStyles.label.copyWith(
                                 color: AppColors.splashNavy,
-                                fontSize: 11,
+                                fontSize: AppTextStyles.size11,
                                 fontWeight: FontWeight.w600,
                                 letterSpacing: 1.5,
                               ),

@@ -34,7 +34,7 @@ class EmptyState extends StatelessWidget {
             Text(title,
                 textAlign: TextAlign.center,
                 style: AppTextStyles.title.copyWith(
-                  fontSize: 14,
+                  fontSize: AppTextStyles.size14,
                   fontWeight: FontWeight.w600,
                 )),
             if (subtitle != null) ...[

@@ -44,7 +44,7 @@ class StatusChip extends StatelessWidget {
         labelOf(status),
         style: AppTextStyles.bodySmall.copyWith(
           color: c,
-          fontSize: 11,
+          fontSize: AppTextStyles.size11,
           fontWeight: FontWeight.w500,
         ),
       ),

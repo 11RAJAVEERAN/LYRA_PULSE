@@ -24,8 +24,8 @@ class AdminRepository {
   }
 
   // ---- Auth ----
-  Future<Map<String, dynamic>> sendOtp(String identifier) async => _flat(
-      await api.post('/api/v1/auth/admin/send-otp/',
+  Future<Map<String, dynamic>> sendOtp(String identifier) async =>
+      _flat(await api.post('/api/v1/auth/admin/send-otp/',
           data: {'identifier': identifier}));
 
   Future<void> verifyOtp(String identifier, String otp) async {
@@ -56,9 +56,89 @@ class AdminRepository {
       _map(await api.get(ApiEndpoints.attendanceSummary,
           query: date == null ? null : {'date': date}));
 
-  Future<List<Map<String, dynamic>>> attendanceList({String? date}) async =>
-      extractList(await api.get(ApiEndpoints.attendanceAdmin,
-          query: date == null ? null : {'date': date}));
+  Future<List<Map<String, dynamic>>> attendanceList({String? date}) async {
+    final rows = <Map<String, dynamic>>[];
+    var page = 1;
+
+    while (true) {
+      final response = await api.get(ApiEndpoints.attendanceAdmin, query: {
+        if (date != null) 'date': date,
+        'page': page,
+        'page_size': 100,
+      });
+      final data = _map(response);
+      final results = data['results'];
+      if (results is! List) {
+        if (page == 1) return extractList(response);
+        throw const FormatException(
+            'Attendance pagination ended before all rows were returned.');
+      }
+
+      final pageRows = _pageRows(results, 'attendance');
+      final count = _requiredPageInt(data['count'], 'attendance count');
+      final responsePage = _requiredPageInt(data['page'], 'attendance page');
+      if (responsePage != page || count < 0) {
+        throw const FormatException(
+            'The attendance pagination response is invalid.');
+      }
+      rows.addAll(pageRows);
+      if (rows.length >= count) return rows;
+      if (pageRows.isEmpty) {
+        throw const FormatException(
+            'Attendance pagination ended before all rows were returned.');
+      }
+      page++;
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> approvedLeaves() async {
+    final rows = <Map<String, dynamic>>[];
+    var page = 1;
+
+    while (true) {
+      final data = _map(await api.get(ApiEndpoints.leaveApprovals, query: {
+        'status': 'APPROVED',
+        'page': page,
+        'page_size': 100,
+      }));
+      final results = data['results'];
+      if (results is! List) {
+        throw const FormatException(
+            'The approved leave response has no results list.');
+      }
+
+      final pageRows = _pageRows(results, 'approved leave');
+      final count = _requiredPageInt(data['count'], 'approved leave count');
+      final responsePage =
+          _requiredPageInt(data['page'], 'approved leave page');
+      if (responsePage != page || count < 0) {
+        throw const FormatException(
+            'The approved leave pagination response is invalid.');
+      }
+      rows.addAll(pageRows);
+      if (rows.length >= count) return rows;
+      if (pageRows.isEmpty) {
+        throw const FormatException(
+            'Approved leave pagination ended before all rows were returned.');
+      }
+      page++;
+    }
+  }
+
+  List<Map<String, dynamic>> _pageRows(List<dynamic> values, String name) {
+    if (values.any((value) => value is! Map)) {
+      throw FormatException('An $name result was not an object.');
+    }
+    return values
+        .map((value) => Map<String, dynamic>.from(value as Map))
+        .toList();
+  }
+
+  int _requiredPageInt(dynamic value, String field) {
+    final result = value is int ? value : int.tryParse('$value');
+    if (result == null) throw FormatException('Invalid $field value.');
+    return result;
+  }
 
   Future<List<Map<String, dynamic>>> employeeAttendance(int id) async =>
       extractList(await api.get(ApiEndpoints.attendanceOfEmployee(id)));

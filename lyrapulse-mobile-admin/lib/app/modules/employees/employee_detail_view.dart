@@ -61,7 +61,7 @@ class EmployeeDetailView extends GetView<EmployeeDetailController> {
                       Text(name,
                           textAlign: TextAlign.center,
                           style: AppTextStyles.title.copyWith(
-                            fontSize: 16,
+                            fontSize: AppTextStyles.size16,
                             fontWeight: FontWeight.w600,
                           )),
                       if (sub.isNotEmpty) ...[

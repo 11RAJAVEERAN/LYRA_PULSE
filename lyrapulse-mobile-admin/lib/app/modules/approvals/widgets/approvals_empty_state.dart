@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_text_styles.dart';
 
 class ApprovalsEmptyState extends StatelessWidget {
   const ApprovalsEmptyState({
@@ -40,18 +40,13 @@ class ApprovalsEmptyState extends StatelessWidget {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-              ),
+              style: AppTextStyles.sectionHeading,
             ),
             const SizedBox(height: 8),
             Text(
               subtitle,
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
-                fontSize: 15,
+              style: AppTextStyles.body.copyWith(
                 height: 1.4,
                 color: AppColors.textSecondary,
               ),
@@ -63,13 +58,16 @@ class ApprovalsEmptyState extends StatelessWidget {
                 icon: const Icon(Icons.calendar_month_outlined, size: 20),
                 label: Text(
                   actionLabel!,
-                  style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 15),
+                  style:
+                      AppTextStyles.button.copyWith(color: AppColors.primary),
                 ),
                 style: TextButton.styleFrom(
                   foregroundColor: AppColors.primary,
                   backgroundColor: AppColors.primary.withOpacity(0.10),
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(24)),
                 ),
               ),
             ],

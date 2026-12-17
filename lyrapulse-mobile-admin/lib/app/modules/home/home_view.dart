@@ -52,8 +52,24 @@ class HomeView extends GetView<HomeController> {
 
   String _subtitle(int tab, Map<String, dynamic> e) {
     if (tab == 0) {
-      final t = pick(e, ['check_in', 'check_in_time', 'in_time']);
-      return t == null ? '' : 'In since ${fmtTime(t)}';
+      final sessions = e['sessions'];
+      final latest =
+          sessions is List && sessions.isNotEmpty ? sessions.last : null;
+      final inTime = latest is Map
+          ? pick(Map<String, dynamic>.from(latest), ['check_in_at', 'check_in'])
+          : pick(e, ['check_in_at', 'check_in', 'check_in_time', 'in_time']);
+      final outTime = latest is Map
+          ? pick(
+              Map<String, dynamic>.from(latest), ['check_out_at', 'check_out'])
+          : pick(
+              e, ['check_out_at', 'check_out', 'check_out_time', 'out_time']);
+      final status = controller.attendanceStatus(e);
+      if (status == 'On Break') {
+        return outTime == null
+            ? status
+            : '$status · Checked out at ${fmtTime(outTime)}';
+      }
+      return inTime == null ? status : '$status · In since ${fmtTime(inTime)}';
     }
     if (tab == 2) {
       final s = pick(e, ['status', 'attendance_status']);
@@ -124,12 +140,12 @@ class HomeView extends GetView<HomeController> {
                             Expanded(
                               child: TextField(
                                 onChanged: controller.setSearch,
-                                style: AppTextStyles.body.copyWith(fontSize: 14),
+                                style: AppTextStyles.body.copyWith(fontSize: AppTextStyles.size14),
                                 decoration: InputDecoration(
                                   hintText: 'Search Employees',
                                   hintStyle: AppTextStyles.bodySmall.copyWith(
                                     color: AppColors.textSecondary,
-                                    fontSize: 13,
+                                    fontSize: AppTextStyles.size13,
                                   ),
                                   border: InputBorder.none,
                                   enabledBorder: InputBorder.none,
@@ -170,7 +186,7 @@ class HomeView extends GetView<HomeController> {
                           Text(controller.headerDate,
                               style: AppTextStyles.bodySmall.copyWith(
                                 color: AppColors.textSecondary,
-                                fontSize: 12,
+                                fontSize: AppTextStyles.size12,
                               )),
                         ],
                       ),
@@ -278,14 +294,14 @@ class HomeView extends GetView<HomeController> {
                     Expanded(
                       child: Text(HomeController.tabTitles[tab],
                           style: AppTextStyles.title.copyWith(
-                            fontSize: 18,
+                            fontSize: AppTextStyles.size18,
                             fontWeight: FontWeight.w600,
                           )),
                     ),
                     Text('${shown.length} people',
                         style: AppTextStyles.bodySmall.copyWith(
                           color: AppColors.textSecondary,
-                          fontSize: 12,
+                          fontSize: AppTextStyles.size12,
                         )),
                   ],
                 ),
@@ -324,7 +340,7 @@ Center(
     onPressed: controller.toggleEmployeeList,
     style: TextButton.styleFrom(
       backgroundColor: AppColors.primaryBlue,
-      foregroundColor: Colors.white,
+      foregroundColor: AppColors.surface,
       padding: const EdgeInsets.symmetric(
         horizontal: 24,
         vertical: 12,
@@ -333,23 +349,23 @@ Center(
         borderRadius: BorderRadius.circular(12),
       ),
       elevation: 2,
-      shadowColor: AppColors.primaryBlue.withOpacity(0.25),
+      shadowColor: AppColors.primaryBlue.withValues(alpha: 0.25),
     ),
     icon: Icon(
       controller.showAllEmployees.value
           ? Icons.keyboard_arrow_up_rounded
           : Icons.groups_rounded,
       size: 20,
-      color: Colors.white,
+      color: AppColors.surface,
     ),
     label: Text(
       controller.showAllEmployees.value
           ? 'Show Less'
           : 'View All Employees',
       style: const TextStyle(
-        fontSize: 13,
+        fontSize: AppTextStyles.size13,
         fontWeight: FontWeight.w700,
-        color: Colors.white,
+        color: AppColors.surface,
         letterSpacing: 0.3,
       ),
     ),

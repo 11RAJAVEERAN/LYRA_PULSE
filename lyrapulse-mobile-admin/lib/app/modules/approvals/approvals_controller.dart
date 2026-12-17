@@ -172,7 +172,7 @@ class ApprovalsController extends GetxController
     final reason = await Get.bottomSheet<String>(
       const RejectReasonSheet(),
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
+      backgroundColor: AppColors.transparent,
     );
     if (reason == null || reason.trim().isEmpty) return;
     await _act(item, () => _service.rejectLeave(item.id, reason.trim()),

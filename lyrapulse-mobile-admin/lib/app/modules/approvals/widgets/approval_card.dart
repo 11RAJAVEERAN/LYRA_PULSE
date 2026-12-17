@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../../core/theme/app_colors.dart';
 
 import '../models/approval_item_model.dart';
+import '../../../core/theme/app_text_styles.dart';
 
 class ApprovalCard extends StatelessWidget {
   const ApprovalCard({
@@ -48,7 +48,7 @@ class ApprovalCard extends StatelessWidget {
                 backgroundColor: AppColors.primary.withOpacity(0.12),
                 child: Text(
                   item.initials,
-                  style: GoogleFonts.inter(
+                  style: AppTextStyles.label.copyWith(
                     fontWeight: FontWeight.w700,
                     color: AppColors.primary,
                   ),
@@ -63,17 +63,14 @@ class ApprovalCard extends StatelessWidget {
                       item.employeeName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
-                      ),
+                      style: AppTextStyles.title,
                     ),
                     if (item.employeeCode.isNotEmpty)
                       Text(
                         item.employeeCode,
-                        style: GoogleFonts.inter(
-                            fontSize: 12, color: AppColors.textSecondary),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.bodySmall,
                       ),
                   ],
                 ),
@@ -87,11 +84,9 @@ class ApprovalCard extends StatelessWidget {
                 ),
                 child: Text(
                   item.status.label,
-                  style: GoogleFonts.inter(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: _statusColor,
-                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.status.copyWith(color: _statusColor),
                 ),
               ),
             ],
@@ -105,11 +100,9 @@ class ApprovalCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   item.title,
-                  style: GoogleFonts.inter(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
-                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.cardTitle,
                 ),
               ),
             ],
@@ -120,26 +113,41 @@ class ApprovalCard extends StatelessWidget {
               Icon(Icons.calendar_today_outlined,
                   size: 16, color: AppColors.textSecondary),
               const SizedBox(width: 8),
-              Text(
-                item.dateLabel,
-                style: GoogleFonts.inter(
-                    fontSize: 13, color: AppColors.textSecondary),
-              ),
-              if (item.daysLabel.isNotEmpty) ...[
-                Text('  •  ', style: TextStyle(color: AppColors.textSecondary)),
-                Text(
-                  item.daysLabel,
-                  style: GoogleFonts.inter(
-                      fontSize: 13, color: AppColors.textSecondary),
+              Expanded(
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        item.dateLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.bodySmall,
+                      ),
+                    ),
+                    if (item.daysLabel.isNotEmpty) ...[
+                      Text(
+                        '  •  ',
+                        style: AppTextStyles.bodySmall
+                            .copyWith(color: AppColors.textSecondary),
+                      ),
+                      Flexible(
+                        child: Text(
+                          item.daysLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.bodySmall,
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
-              ],
+              ),
             ],
           ),
           const SizedBox(height: 8),
           Text(
             'Submitted ${item.submittedOnLabel}',
-            style:
-                GoogleFonts.inter(fontSize: 12, color: AppColors.textSecondary),
+            style: AppTextStyles.bodySmall,
           ),
           if (item.reason.isNotEmpty) ...[
             const SizedBox(height: 10),
@@ -147,8 +155,10 @@ class ApprovalCard extends StatelessWidget {
               item.reason,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.inter(
-                  fontSize: 13, height: 1.4, color: AppColors.textSecondary),
+              style: AppTextStyles.body.copyWith(
+                height: 1.4,
+                color: AppColors.textSecondary,
+              ),
             ),
           ],
           if (item.status == ApprovalStatus.pending) ...[
@@ -174,9 +184,11 @@ class ApprovalCard extends StatelessWidget {
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12)),
                           ),
-                          child: Text('Reject',
-                              style: GoogleFonts.inter(
-                                  fontWeight: FontWeight.w600)),
+                          child: Text(
+                            'Reject',
+                            style: AppTextStyles.button
+                                .copyWith(color: AppColors.error),
+                          ),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -185,15 +197,13 @@ class ApprovalCard extends StatelessWidget {
                           onPressed: onApprove,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.primary,
-                            foregroundColor: Colors.white,
+                            foregroundColor: AppColors.surface,
                             elevation: 0,
                             minimumSize: const Size.fromHeight(44),
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12)),
                           ),
-                          child: Text('Approve',
-                              style: GoogleFonts.inter(
-                                  fontWeight: FontWeight.w600)),
+                          child: Text('Approve', style: AppTextStyles.button),
                         ),
                       ),
                     ],

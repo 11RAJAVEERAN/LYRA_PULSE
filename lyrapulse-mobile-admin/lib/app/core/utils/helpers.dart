@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../theme/app_colors.dart';
 
 /// Paginated ({results:[]}) / wrapped ({data:[]}) / plain list - ellathaiyum handle pannum.
 List<Map<String, dynamic>> extractList(dynamic d) {
@@ -70,14 +71,14 @@ String errorMessage(Object e) {
 
 void showError(Object e) => Get.snackbar('Error', errorMessage(e),
     snackPosition: SnackPosition.BOTTOM,
-    backgroundColor: const Color(0xFFDC2626),
-    colorText: Colors.white,
+    backgroundColor: AppColors.error,
+    colorText: AppColors.surface,
     margin: const EdgeInsets.all(12),
     borderRadius: 12);
 
 void showSuccess(String m) => Get.snackbar('Success', m,
     snackPosition: SnackPosition.BOTTOM,
-    backgroundColor: const Color(0xFF16A34A),
-    colorText: Colors.white,
+    backgroundColor: AppColors.success,
+    colorText: AppColors.surface,
     margin: const EdgeInsets.all(12),
     borderRadius: 12);

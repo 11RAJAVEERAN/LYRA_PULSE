@@ -19,6 +19,12 @@ import '../modules/splash/splash_binding.dart';
 import '../modules/splash/splash_view.dart';
 import '../modules/approvals/approvals_binding.dart';
 import '../modules/approvals/approvals_view.dart';
+import '../modules/employee_management/employee_management_routes.dart';
+import '../modules/employee_management/bindings/employee_management_binding.dart';
+import '../modules/employee_management/views/employee_insights_view.dart';
+import '../modules/employee_management/views/employee_list_view.dart';
+import '../modules/employee_management/views/employee_menu_view.dart';
+import '../modules/employee_management/views/add_employee_view.dart';
 import 'app_routes.dart';
 
 class AppPages {
@@ -32,7 +38,27 @@ class AppPages {
     GetPage(name: Routes.shifts, page: () => const ShiftsView(), binding: ShiftsBinding()),
     GetPage(name: Routes.departments, page: () => const DepartmentsView(), binding: DepartmentsBinding()),
     GetPage(name: Routes.designations, page: () => const DesignationsView(), binding: DesignationsBinding()),
-    GetPage(name: Routes.approvals, page: () => const ApprovalsView(), binding: ApprovalsBinding())
-
+    GetPage(name: Routes.approvals, page: () => const ApprovalsView(), binding: ApprovalsBinding()),
+    GetPage(
+      name: EmployeeManagementRoutes.menu,
+      page: () => const EmployeeMenuView(),
+      binding: EmployeeManagementBinding(),
+    ),
+    GetPage(
+      name: EmployeeManagementRoutes.employees,
+      page: () => const EmployeeListView(),
+      binding: EmployeeManagementBinding(),
+    ),
+    GetPage(
+      name: EmployeeManagementRoutes.insights,
+      page: () => const EmployeeInsightsView(),
+      binding: EmployeeManagementBinding(),
+      
+    ),
+    GetPage(
+  name: EmployeeManagementRoutes.addEmployee,
+  page: () => const AddEmployeeView(),
+  binding: EmployeeManagementBinding(),
+),
   ];
 }

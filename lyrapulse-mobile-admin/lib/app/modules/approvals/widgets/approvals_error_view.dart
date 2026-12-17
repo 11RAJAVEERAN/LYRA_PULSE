@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_text_styles.dart';
 
 class ApprovalsErrorView extends StatelessWidget {
-  const ApprovalsErrorView({super.key, required this.message, required this.onRetry});
+  const ApprovalsErrorView(
+      {super.key, required this.message, required this.onRetry});
   final String message;
   final VoidCallback onRetry;
 
@@ -20,17 +21,21 @@ class ApprovalsErrorView extends StatelessWidget {
             Text(
               message,
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(fontSize: 15, color: AppColors.textSecondary),
+              style: AppTextStyles.body.copyWith(
+                height: 1.4,
+                color: AppColors.textSecondary,
+              ),
             ),
             const SizedBox(height: 16),
             ElevatedButton(
               onPressed: onRetry,
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                foregroundColor: AppColors.surface,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12)),
               ),
-              child: Text('Retry', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
+              child: Text('Retry', style: AppTextStyles.button),
             ),
           ],
         ),

@@ -58,7 +58,7 @@ class OtpView extends GetView<AuthController> {
               child: Text(
                 'Verify OTP',
                 style: AppTextStyles.headline.copyWith(
-                  fontSize: 18,
+                  fontSize: AppTextStyles.size18,
                   fontWeight: FontWeight.w600,
                   color: AppColors.black,
                 ),
@@ -94,7 +94,7 @@ class OtpView extends GetView<AuthController> {
                   Text(
                     '+91 ${maskedMobileNumber}',
                     style: AppTextStyles.body.copyWith(
-                      fontSize: 14,
+                      fontSize: AppTextStyles.size14,
                       fontWeight: FontWeight.w600,
                       color: AppColors.authTitle,
                       letterSpacing: 1,
@@ -149,7 +149,7 @@ class OtpView extends GetView<AuthController> {
             Text(
               'Enter Verification Code',
               style: AppTextStyles.label.copyWith(
-                fontSize: 12,
+                fontSize: AppTextStyles.size12,
                 fontWeight: FontWeight.w600,
                 color: AppColors.authTitle,
               ),
@@ -177,7 +177,7 @@ class OtpView extends GetView<AuthController> {
                   FilteringTextInputFormatter.digitsOnly,
                 ],
                 style: AppTextStyles.title.copyWith(
-                  fontSize: 18,
+                  fontSize: AppTextStyles.size18,
                   fontWeight: FontWeight.w600,
                   letterSpacing: 6,
                   color: AppColors.authTitle,
@@ -228,13 +228,13 @@ class OtpView extends GetView<AuthController> {
                           width: 18,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: Colors.white,
+                            color: AppColors.surface,
                           ),
                         )
                       : Text(
                           'Verify & Continue',
                           style: AppTextStyles.button.copyWith(
-                            color: Colors.white,
+                            color: AppColors.surface,
                           ),
                         ),
                 ),
@@ -273,7 +273,7 @@ class OtpView extends GetView<AuthController> {
                         child: Text(
                           'Resend OTP',
                           style: AppTextStyles.label.copyWith(
-                            fontSize: 12,
+                            fontSize: AppTextStyles.size12,
                             fontWeight: FontWeight.w600,
                             color: AppColors.authBlue,
                           ),
@@ -290,7 +290,7 @@ class OtpView extends GetView<AuthController> {
                 'Please do not share your OTP with anyone.',
                 textAlign: TextAlign.center,
                 style: AppTextStyles.bodySmall.copyWith(
-                  fontSize: 10,
+                  fontSize: AppTextStyles.size10,
                   color: AppColors.authTextMuted,
                 ),
               ),

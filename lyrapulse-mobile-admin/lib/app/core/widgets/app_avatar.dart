@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_text_styles.dart';
+import '../theme/app_colors.dart';
 
 class AppAvatar extends StatelessWidget {
   final String name;
@@ -8,12 +9,12 @@ class AppAvatar extends StatelessWidget {
   const AppAvatar({super.key, required this.name, this.radius = 22});
 
   static const _colors = [
-    Color(0xFF4F46E5),
-    Color(0xFF0EA5E9),
-    Color(0xFF10B981),
-    Color(0xFFF59E0B),
-    Color(0xFFEF4444),
-    Color(0xFF8B5CF6),
+    AppColors.secondary,
+    AppColors.avatarSky,
+    AppColors.avatarGreen,
+    AppColors.warning,
+    AppColors.danger,
+    AppColors.avatarPurple,
   ];
 
   @override

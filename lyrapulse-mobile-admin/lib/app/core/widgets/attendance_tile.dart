@@ -39,7 +39,7 @@ class AttendanceTile extends StatelessWidget {
                         style: AppTextStyles.label.copyWith(
                           color: AppColors.textPrimary,
                           fontWeight: FontWeight.w600,
-                          fontSize: 13,
+                          fontSize: AppTextStyles.size13,
                         )),
                     const SizedBox(height: 4),
                     Row(
@@ -50,7 +50,7 @@ class AttendanceTile extends StatelessWidget {
                         Text(inT,
                             style: AppTextStyles.bodySmall.copyWith(
                               color: AppColors.muted,
-                              fontSize: 11,
+                              fontSize: AppTextStyles.size11,
                             )),
                         const SizedBox(width: 8),
                         const Icon(Icons.logout,
@@ -59,7 +59,7 @@ class AttendanceTile extends StatelessWidget {
                         Text(outT,
                             style: AppTextStyles.bodySmall.copyWith(
                               color: AppColors.muted,
-                              fontSize: 11,
+                              fontSize: AppTextStyles.size11,
                             )),
                       ],
                     ),

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../../core/theme/app_colors.dart';
 
@@ -11,6 +10,7 @@ import 'widgets/approval_filter_chips.dart';
 import 'widgets/approvals_empty_state.dart';
 import 'widgets/approvals_error_view.dart';
 import 'widgets/approvals_loading.dart';
+import '../../core/theme/app_text_styles.dart';
 
 class ApprovalsView extends GetView<ApprovalsController> {
   const ApprovalsView({super.key});
@@ -29,11 +29,7 @@ class ApprovalsView extends GetView<ApprovalsController> {
                 alignment: Alignment.centerLeft,
                 child: Text(
                   'Approval Requests',
-                  style: GoogleFonts.inter(
-                    fontSize: 26,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
-                  ),
+                  style: AppTextStyles.screenTitle,
                 ),
               ),
             ),
@@ -45,9 +41,8 @@ class ApprovalsView extends GetView<ApprovalsController> {
               indicatorWeight: 3,
               dividerColor: AppColors.border,
               labelStyle:
-                  GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w700),
-              unselectedLabelStyle:
-                  GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w500),
+                  AppTextStyles.tab.copyWith(fontWeight: FontWeight.w600),
+              unselectedLabelStyle: AppTextStyles.tab,
               tabs:
                   ApprovalStatus.values.map((s) => Tab(text: s.label)).toList(),
             ),
@@ -167,11 +162,10 @@ class _SearchRow extends StatelessWidget {
               ),
               child: TextField(
                 onChanged: controller.onSearchChanged,
-                style: GoogleFonts.inter(fontSize: 15),
+                style: AppTextStyles.body,
                 decoration: InputDecoration(
                   hintText: 'Search Employee',
-                  hintStyle: GoogleFonts.inter(
-                      fontSize: 16, color: AppColors.textSecondary),
+                  hintStyle: AppTextStyles.bodySmall,
                   prefixIcon:
                       Icon(Icons.search, color: AppColors.textSecondary),
                   border: InputBorder.none,

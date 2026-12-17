@@ -14,7 +14,7 @@ void showDetailsSheet(String title, Map<String, dynamic> data) {
     Container(
       constraints: BoxConstraints(maxHeight: Get.height * 0.7),
       decoration: const BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(AppDimensions.cardRadius),
         ),
@@ -42,7 +42,7 @@ void showDetailsSheet(String title, Map<String, dynamic> data) {
                 alignment: Alignment.centerLeft,
                 child: Text(title,
                     style: AppTextStyles.title.copyWith(
-                      fontSize: 16,
+                      fontSize: AppTextStyles.size16,
                       fontWeight: FontWeight.w600,
                     )),
               ),

@@ -44,7 +44,7 @@ class SmallLabel extends StatelessWidget {
         text.toUpperCase(),
         style: AppTextStyles.label.copyWith(
           color: AppColors.textSecondary,
-          fontSize: 12,
+          fontSize: AppTextStyles.size12,
           letterSpacing: 1,
           fontWeight: FontWeight.w500,
         ),
@@ -73,7 +73,7 @@ class StatBlock extends StatelessWidget {
             '$value',
             style: AppTextStyles.title.copyWith(
               color: color,
-              fontSize: 24,
+              fontSize: AppTextStyles.size24,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -82,7 +82,7 @@ class StatBlock extends StatelessWidget {
             label,
             style: AppTextStyles.bodySmall.copyWith(
               color: AppColors.textSecondary,
-              fontSize: 12,
+              fontSize: AppTextStyles.size12,
             ),
           ),
         ],
@@ -174,7 +174,7 @@ class FilterCard extends StatelessWidget {
                         label.toUpperCase(),
                         style: AppTextStyles.label.copyWith(
                           color: AppColors.textSecondary,
-                          fontSize: 10,
+                          fontSize: AppTextStyles.size10,
                           letterSpacing: 0.8,
                           fontWeight: FontWeight.w500,
                         ),
@@ -184,7 +184,7 @@ class FilterCard extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTextStyles.label.copyWith(
-                          fontSize: 14,
+                          fontSize: AppTextStyles.size14,
                           fontWeight: FontWeight.w600,
                           color: AppColors.textPrimary,
                         ),
@@ -239,7 +239,7 @@ class DonutChart extends StatelessWidget {
                   '$centerValue',
                   style: AppTextStyles.title.copyWith(
                     color: centerColor,
-                    fontSize: 22,
+                    fontSize: AppTextStyles.size22,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -247,7 +247,7 @@ class DonutChart extends StatelessWidget {
                   centerLabel,
                   style: AppTextStyles.bodySmall.copyWith(
                     color: AppColors.textSecondary,
-                    fontSize: 11,
+                    fontSize: AppTextStyles.size11,
                   ),
                 ),
               ],
@@ -391,7 +391,7 @@ class LegendRow extends StatelessWidget {
           decoration: BoxDecoration(
             color: selected
                 ? AppColors.surface
-                : Colors.transparent,
+                : AppColors.transparent,
             borderRadius: BorderRadius.circular(AppDimensions.inputRadius),
           ),
           child: Row(
@@ -410,7 +410,7 @@ class LegendRow extends StatelessWidget {
                   label,
                   style: AppTextStyles.bodySmall.copyWith(
                     color: AppColors.textPrimary,
-                    fontSize: 13,
+                    fontSize: AppTextStyles.size13,
                     fontWeight: selected
                         ? FontWeight.w600
                         : FontWeight.w400,
@@ -421,7 +421,7 @@ class LegendRow extends StatelessWidget {
                 '$count',
                 style: AppTextStyles.bodySmall.copyWith(
                   color: AppColors.textPrimary,
-                  fontSize: 13,
+                  fontSize: AppTextStyles.size13,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -500,7 +500,7 @@ class PersonTile extends StatelessWidget {
                   style: AppTextStyles.label.copyWith(
                     color: AppColors.surface,
                     fontWeight: FontWeight.w600,
-                    fontSize: 16,
+                    fontSize: AppTextStyles.size16,
                   ),
                 ),
               ),
@@ -515,7 +515,7 @@ class PersonTile extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: AppTextStyles.label.copyWith(
                         color: AppColors.textPrimary,
-                        fontSize: 14,
+                        fontSize: AppTextStyles.size14,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -524,7 +524,7 @@ class PersonTile extends StatelessWidget {
                         'ID: $code',
                         style: AppTextStyles.bodySmall.copyWith(
                           color: AppColors.textSecondary,
-                          fontSize: 12,
+                          fontSize: AppTextStyles.size12,
                         ),
                       ),
                     if (subtitle.isNotEmpty)
@@ -532,7 +532,7 @@ class PersonTile extends StatelessWidget {
                         subtitle,
                         style: AppTextStyles.bodySmall.copyWith(
                           color: AppColors.textSecondary,
-                          fontSize: 12,
+                          fontSize: AppTextStyles.size12,
                         ),
                       ),
                   ],
@@ -550,7 +550,7 @@ class PersonTile extends StatelessWidget {
                   worked,
                   style: AppTextStyles.bodySmall.copyWith(
                     color: AppColors.textPrimary,
-                    fontSize: 12,
+                    fontSize: AppTextStyles.size12,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -600,7 +600,7 @@ void showOptionSheet(String title, List<SheetOption> options) {
               title,
               style: AppTextStyles.title.copyWith(
                 color: AppColors.textPrimary,
-                fontSize: 16,
+                fontSize: AppTextStyles.size16,
                 fontWeight: FontWeight.w600,
               ),
             ),

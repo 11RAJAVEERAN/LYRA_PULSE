@@ -4,46 +4,103 @@ import 'package:google_fonts/google_fonts.dart';
 import 'app_colors.dart';
 
 abstract final class AppTextStyles {
+  static const double size9 = 9;
+  static const double size10 = 10;
+  static const double size11 = 11;
+  static const double size12 = 12;
+  static const double size13 = 13;
+  static const double size14 = 14;
+  static const double size15 = 15;
+  static const double size16 = 16;
+  static const double size17 = 17;
+  static const double size18 = 18;
+  static const double size19 = 19;
+  static const double size20 = 20;
+  static const double size21 = 21;
+  static const double size22 = 22;
+  static const double size23 = 23;
+  static const double size24 = 24;
+  static const double size25 = 25;
+  static const double size26 = 26;
+  static const double size28 = 28;
+  static const double size32 = 32;
+
   static final TextStyle display = GoogleFonts.inter(
-    fontSize: 28,
+    fontSize: size28,
     fontWeight: FontWeight.w600,
     color: AppColors.textPrimary,
   );
 
   static final TextStyle headline = GoogleFonts.inter(
-    fontSize: 22,
+    fontSize: size22,
     fontWeight: FontWeight.w600,
     color: AppColors.textPrimary,
   );
 
   static final TextStyle title = GoogleFonts.inter(
-    fontSize: 16,
+    fontSize: size16,
     fontWeight: FontWeight.w600,
     color: AppColors.textPrimary,
   );
 
   static final TextStyle body = GoogleFonts.inter(
-    fontSize: 14,
+    fontSize: size14,
     fontWeight: FontWeight.w400,
     color: AppColors.textPrimary,
   );
 
   static final TextStyle bodySmall = GoogleFonts.inter(
-    fontSize: 12,
+    fontSize: size12,
     fontWeight: FontWeight.w400,
     color: AppColors.textSecondary,
   );
 
   static final TextStyle label = GoogleFonts.inter(
-    fontSize: 13,
+    fontSize: size13,
     fontWeight: FontWeight.w500,
     color: AppColors.textPrimary,
   );
 
   static final TextStyle button = GoogleFonts.inter(
-    fontSize: 14,
+    fontSize: size14,
     fontWeight: FontWeight.w600,
     color: AppColors.surface,
+  );
+
+  static final TextStyle textButton = label.copyWith(
+    fontSize: size14,
+    fontWeight: FontWeight.w600,
+  );
+
+  static final TextStyle screenTitle = headline.copyWith(
+    fontSize: size22,
+    fontWeight: FontWeight.w700,
+    height: 1.2,
+  );
+
+  static final TextStyle sectionHeading = title.copyWith(
+    fontSize: size18,
+    fontWeight: FontWeight.w600,
+    height: 1.25,
+  );
+
+  static final TextStyle employeeSectionHeading = title.copyWith(
+    fontSize: size17,
+    fontWeight: FontWeight.w600,
+    height: 1.25,
+  );
+
+  static final TextStyle cardTitle = body.copyWith(
+    fontSize: size15,
+    fontWeight: FontWeight.w500,
+    height: 1.3,
+  );
+
+  static final TextStyle tab = body.copyWith(fontSize: size14);
+
+  static final TextStyle status = bodySmall.copyWith(
+    fontWeight: FontWeight.w500,
+    height: 1.2,
   );
 
   static final TextTheme textTheme = ThemeData()
@@ -51,19 +108,20 @@ abstract final class AppTextStyles {
       .apply(fontFamily: GoogleFonts.inter().fontFamily)
       .copyWith(
         displayLarge: display,
-        displayMedium: display.copyWith(fontSize: 26),
-        displaySmall: display.copyWith(fontSize: 24),
+        displayMedium: display.copyWith(fontSize: size26),
+        displaySmall: display.copyWith(fontSize: size24),
         headlineLarge: headline,
-        headlineMedium: headline.copyWith(fontSize: 20),
-        headlineSmall: headline.copyWith(fontSize: 18),
+        headlineMedium: headline.copyWith(fontSize: size20),
+        headlineSmall: headline.copyWith(fontSize: size18),
         titleLarge: title,
-        titleMedium: title.copyWith(fontSize: 14),
+        titleMedium: title.copyWith(fontSize: size14),
         titleSmall: label,
         bodyLarge: body,
         bodyMedium: body,
         bodySmall: bodySmall,
         labelLarge: label,
-        labelMedium: label.copyWith(fontSize: 12),
-        labelSmall: label.copyWith(fontSize: 11, fontWeight: FontWeight.w500),
+        labelMedium: label.copyWith(fontSize: size12),
+        labelSmall:
+            label.copyWith(fontSize: size11, fontWeight: FontWeight.w500),
       );
 }

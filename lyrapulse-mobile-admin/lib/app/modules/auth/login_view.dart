@@ -35,7 +35,7 @@ class LoginView extends GetView<AuthController> {
           Text(
             'Sign In',
             style: AppTextStyles.headline.copyWith(
-              fontSize: 20,
+              fontSize: AppTextStyles.size20,
               fontWeight: FontWeight.w600,
               color: AppColors.authTitle,
             ),
@@ -56,7 +56,7 @@ class LoginView extends GetView<AuthController> {
           Text(
             'Mobile Number',
             style: AppTextStyles.label.copyWith(
-              fontSize: 13,
+              fontSize: AppTextStyles.size13,
               fontWeight: FontWeight.w600,
               color: AppColors.authTitle,
             ),
@@ -81,7 +81,7 @@ class LoginView extends GetView<AuthController> {
                 Text(
                   '+91',
                   style: AppTextStyles.body.copyWith(
-                  fontSize: 14,
+                  fontSize: AppTextStyles.size14,
                   fontWeight: FontWeight.w500,
                     color: AppColors.authTitle,
                   ),
@@ -111,7 +111,7 @@ class LoginView extends GetView<AuthController> {
                       FilteringTextInputFormatter.digitsOnly,
                     ],
                     style: AppTextStyles.body.copyWith(
-                      fontSize: 14,
+                      fontSize: AppTextStyles.size14,
                       fontWeight: FontWeight.w500,
                       color: AppColors.authTitle,
                       letterSpacing: 1,
@@ -155,7 +155,7 @@ class LoginView extends GetView<AuthController> {
                     : null,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.authBlue,
-                  foregroundColor: Colors.white,
+                  foregroundColor: AppColors.surface,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(
                       AppDimensions.buttonRadius,
@@ -168,7 +168,7 @@ class LoginView extends GetView<AuthController> {
                         height: 22,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: AppColors.surface,
                         ),
                       )
                     : Text(

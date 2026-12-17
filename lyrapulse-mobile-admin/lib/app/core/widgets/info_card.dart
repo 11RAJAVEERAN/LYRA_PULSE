@@ -17,7 +17,7 @@ class SectionTitle extends StatelessWidget {
           Expanded(
             child: Text(text,
                 style: AppTextStyles.title.copyWith(
-                  fontSize: 15,
+                  fontSize: AppTextStyles.size15,
                   fontWeight: FontWeight.w600,
                 )),
           ),
@@ -45,7 +45,7 @@ class InfoRow extends StatelessWidget {
               child: Text(label,
                   style: AppTextStyles.bodySmall.copyWith(
                     color: AppColors.muted,
-                    fontSize: 12,
+                    fontSize: AppTextStyles.size12,
                   ))),
           Expanded(
               flex: 6,

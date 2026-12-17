@@ -1,16 +1,18 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 
 import '../home/home_controller.dart';
 
-class MainController extends GetxController {
+class MainController extends GetxController with WidgetsBindingObserver {
   final tabIndex = 0.obs;
   Timer? _homeRefreshTimer;
 
   @override
   void onReady() {
     super.onReady();
+    WidgetsBinding.instance.addObserver(this);
     _syncHomeRefresh();
   }
 
@@ -26,9 +28,16 @@ class MainController extends GetxController {
     if (tabIndex.value != 0) return;
 
     _homeRefreshTimer = Timer.periodic(
-      const Duration(seconds: 30),
+      const Duration(seconds: 10),
       (_) => _refreshHome(),
     );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && tabIndex.value == 0) {
+      _refreshHome();
+    }
   }
 
   void _refreshHome() {
@@ -39,6 +48,7 @@ class MainController extends GetxController {
 
   @override
   void onClose() {
+    WidgetsBinding.instance.removeObserver(this);
     _homeRefreshTimer?.cancel();
     super.onClose();
   }

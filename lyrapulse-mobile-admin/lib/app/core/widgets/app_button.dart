@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_dimensions.dart';
 import '../theme/app_text_styles.dart';
+import '../theme/app_colors.dart';
 
 class AppButton extends StatelessWidget {
   final String label;
@@ -33,7 +34,7 @@ class AppButton extends StatelessWidget {
               height: 18,
               width: 18,
               child: CircularProgressIndicator(
-                  strokeWidth: 2, color: Colors.white),
+                  strokeWidth: 2, color: AppColors.surface),
             )
           : Row(
               mainAxisSize: MainAxisSize.min,
