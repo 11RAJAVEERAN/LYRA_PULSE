@@ -9,6 +9,7 @@ export const ROUTES = {
   bulkAttendanceAdjustments: '/payroll/bulk-attendance-adjustments',
   payrollManagement: '/payroll/management',
   payrollGroups: '/payroll/groups',
+  payrollProcessing: '/payroll/processing',
   shifts: '/shifts',
   shiftAssignments: '/shift-assignments',
   attendanceDetails: '/attendance/:id',

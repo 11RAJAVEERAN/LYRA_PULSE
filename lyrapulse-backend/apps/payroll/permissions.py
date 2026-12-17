@@ -27,3 +27,19 @@ class CanChangePayrollGroups(PayrollPermission):
 
 class CanAssignPayrollGroups(PayrollPermission):
     permission_code = "payroll.assign_payrollgroup"
+
+
+class CanProcessPayroll(PayrollPermission):
+    permission_code = "payroll.add_payrollrun"
+
+
+class CanReviewPayroll(PayrollPermission):
+    permission_code = "payroll.change_payrollrun"
+
+
+class CanFinalizePayroll(PayrollPermission):
+    permission_code = "payroll.finalize_payroll"
+
+
+class CanViewPayrollRuns(PayrollPermission):
+    permission_code = "payroll.view_payrollrun"

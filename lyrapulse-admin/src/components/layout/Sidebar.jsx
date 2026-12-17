@@ -42,6 +42,7 @@ const navItems = [
   {
     label: 'Payroll', icon: Banknote,
     children: [
+      { label: 'Payroll Processing', path: '/payroll/processing', permission: 'payroll.view_payrollrun' },
       { label: 'Payroll Groups', path: '/payroll/groups', permission: 'payroll.view_payrollgroup' },
       { label: 'Bulk Attendance Adjustments', path: '/payroll/bulk-attendance-adjustments', permission: 'employees.view_employee' },
     ],

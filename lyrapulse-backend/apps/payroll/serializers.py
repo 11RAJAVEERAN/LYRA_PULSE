@@ -4,7 +4,7 @@ from apps.accounts.models import User
 from apps.branches.models import Branch
 from apps.employees.models import Employee
 from apps.organizations.models import Organization
-from .models import PayrollGroup, PayrollGroupAssignment
+from .models import PayrollAdjustment, PayrollGroup, PayrollGroupAssignment, PayrollRecord, PayrollRun, PayrollSettings
 
 
 class PayrollGroupSerializer(serializers.ModelSerializer):
@@ -22,7 +22,7 @@ class PayrollGroupSerializer(serializers.ModelSerializer):
             "id", "organization", "organization_name", "branch", "branch_name", "name", "code",
             "payroll_type", "payroll_type_label", "description", "salary_frequency",
             "attendance_based_salary", "pf_applicable", "esic_applicable", "pf_employee_rate",
-            "pf_employer_rate", "esic_employee_rate", "esic_employer_rate", "hourly_rate",
+            "pf_employer_rate", "esic_employee_rate", "esic_employer_rate", "pf_wage_basis", "esic_wage_basis", "hourly_rate",
             "overtime_enabled", "overtime_multiplier", "is_active", "assigned_employee_count",
             "created_at", "updated_at", "created_by", "created_by_name",
         )
@@ -163,3 +163,52 @@ class PayrollGroupAssignmentSerializer(serializers.ModelSerializer):
         model = PayrollGroupAssignment
         fields = ("id", "organization", "branch", "employee", "employee_name", "employee_code", "payroll_group", "payroll_group_name", "payroll_group_code", "assigned_at", "ended_at", "assigned_by", "assigned_by_name", "ended_by", "ended_by_name")
         read_only_fields = fields
+
+
+class PayrollSettingsSerializer(serializers.ModelSerializer):
+    rounding_precision = serializers.IntegerField(min_value=0, max_value=2)
+    class Meta:
+        model = PayrollSettings
+        fields = ("payable_days_basis", "rounding_precision", "leave_type_mappings", "updated_at")
+        read_only_fields = ("updated_at",)
+
+    def validate_leave_type_mappings(self, value):
+        if not isinstance(value, dict):
+            raise serializers.ValidationError("Enter a mapping of leave type labels to PAID or UNPAID.")
+        cleaned = {}
+        for name, kind in value.items():
+            if not isinstance(name, str) or not name.strip() or str(kind).upper() not in {"PAID", "UNPAID"}:
+                raise serializers.ValidationError("Each leave type must map to PAID or UNPAID.")
+            cleaned[name.strip()] = str(kind).upper()
+        return cleaned
+
+
+class PayrollRunCreateSerializer(serializers.Serializer):
+    payroll_group_id = serializers.IntegerField(min_value=1)
+    branch_id = serializers.IntegerField(min_value=1, required=False, allow_null=True)
+    month = serializers.IntegerField(min_value=1, max_value=12)
+    year = serializers.IntegerField(min_value=2000, max_value=9999)
+
+
+class PayrollRecordSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PayrollRecord
+        fields = ("id", "employee", "employee_code", "employee_name", "department", "designation", "attendance_breakdown", "earnings_breakdown", "deductions_breakdown", "warnings", "full_days", "half_days", "off_days", "paid_leave", "unpaid_leave", "paid_days", "unpaid_days", "eligible_hours", "daily_wage", "gross_wages", "earned_wages", "other_earnings", "overtime", "extras", "gross_earnings", "employee_pf", "employee_esic", "employer_pf", "employer_esic", "total_employee_compliance", "total_employer_compliance", "total_deductions", "loan_advance", "arrears", "round_off", "to_pay", "reviewed")
+        read_only_fields = fields
+
+
+class PayrollRunSerializer(serializers.ModelSerializer):
+    payroll_group_name = serializers.CharField(source="payroll_group.name", read_only=True)
+    branch_name = serializers.CharField(source="branch.name", read_only=True, default="All branches")
+
+    class Meta:
+        model = PayrollRun
+        fields = ("id", "organization", "branch", "branch_name", "payroll_group", "payroll_group_name", "month", "year", "start_date", "end_date", "status", "config_snapshot", "total_employees", "total_gross_earnings", "total_deductions", "total_to_pay", "revision", "created_at", "calculated_at", "finalized_at")
+        read_only_fields = fields
+
+
+class PayrollAdjustmentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PayrollAdjustment
+        fields = ("id", "record", "kind", "component_name", "amount", "reason", "status", "created_at")
+        read_only_fields = ("id", "status", "created_at")

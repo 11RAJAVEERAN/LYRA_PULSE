@@ -35,6 +35,8 @@ class PayrollGroup(models.Model):
     attendance_based_salary = models.BooleanField(default=True)
     pf_applicable = models.BooleanField(default=False)
     esic_applicable = models.BooleanField(default=False)
+    pf_wage_basis = models.CharField(max_length=20, blank=True, choices=(('MONTHLY_SALARY', 'Monthly salary'), ('BASIC_SALARY', 'Basic salary')))
+    esic_wage_basis = models.CharField(max_length=20, blank=True, choices=(('MONTHLY_SALARY', 'Monthly salary'), ('BASIC_SALARY', 'Basic salary')))
     pf_employee_rate = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True, validators=[MinValueValidator(Decimal("0.01")), MaxValueValidator(Decimal("100"))])
     pf_employer_rate = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True, validators=[MinValueValidator(Decimal("0.01")), MaxValueValidator(Decimal("100"))])
     esic_employee_rate = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True, validators=[MinValueValidator(Decimal("0.01")), MaxValueValidator(Decimal("100"))])
@@ -120,3 +122,137 @@ class PayrollGroupAssignment(models.Model):
 
     def __str__(self):
         return f"{self.employee_id} → {self.payroll_group_id}"
+
+
+class PayrollSettings(models.Model):
+    """Persisted organization payroll basis. Values are versioned into each calculated run."""
+    class PayableDaysBasis(models.TextChoices):
+        FIXED_30 = "FIXED_30", "Fixed 30 days"
+        CALENDAR = "CALENDAR", "Calendar days in month"
+
+    organization = models.OneToOneField("organizations.Organization", on_delete=models.PROTECT, related_name="payroll_settings")
+    payable_days_basis = models.CharField(max_length=16, choices=PayableDaysBasis.choices, default=PayableDaysBasis.FIXED_30)
+    rounding_precision = models.PositiveSmallIntegerField(default=2)
+    leave_type_mappings = models.JSONField(default=dict, blank=True, help_text="Maps existing LeaveRequest.leave_type labels to PAID or UNPAID.")
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class PayrollRun(models.Model):
+    class Status(models.TextChoices):
+        DRAFT = "DRAFT", "Draft"
+        PROCESSING = "PROCESSING", "Processing"
+        CALCULATED = "CALCULATED", "Calculated"
+        UNDER_REVIEW = "UNDER_REVIEW", "Under Review"
+        FINALIZED = "FINALIZED", "Finalized"
+        CANCELLED = "CANCELLED", "Cancelled"
+
+    organization = models.ForeignKey("organizations.Organization", on_delete=models.PROTECT, related_name="payroll_runs")
+    branch = models.ForeignKey("branches.Branch", on_delete=models.PROTECT, null=True, blank=True, related_name="payroll_runs")
+    payroll_group = models.ForeignKey(PayrollGroup, on_delete=models.PROTECT, related_name="runs")
+    month = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(12)])
+    year = models.PositiveSmallIntegerField(validators=[MinValueValidator(2000), MaxValueValidator(9999)])
+    start_date = models.DateField()
+    end_date = models.DateField()
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.DRAFT)
+    config_snapshot = models.JSONField(default=dict, blank=True)
+    total_employees = models.PositiveIntegerField(default=0)
+    total_gross_earnings = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0"))
+    total_deductions = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0"))
+    total_to_pay = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0"))
+    revision = models.PositiveIntegerField(default=0)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="created_payroll_runs")
+    calculated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="calculated_payroll_runs")
+    finalized_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="finalized_payroll_runs")
+    calculated_at = models.DateTimeField(null=True, blank=True)
+    finalized_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-year", "-month", "-id")
+        permissions = [("finalize_payroll", "Can finalize payroll runs")]
+        constraints = [
+            models.UniqueConstraint(fields=("organization", "branch", "payroll_group", "year", "month"), name="payroll_run_scope_period_uniq"),
+            models.UniqueConstraint(fields=("organization", "payroll_group", "year", "month"), condition=Q(branch__isnull=True), name="payroll_run_org_period_no_branch_uniq"),
+            models.CheckConstraint(condition=Q(end_date__gte=models.F("start_date")), name="payroll_run_date_order"),
+        ]
+
+
+class PayrollRecord(models.Model):
+    run = models.ForeignKey(PayrollRun, on_delete=models.PROTECT, related_name="records")
+    employee = models.ForeignKey("employees.Employee", on_delete=models.PROTECT, related_name="payroll_records")
+    employee_code = models.CharField(max_length=30)
+    employee_name = models.CharField(max_length=200)
+    department = models.CharField(max_length=150, blank=True)
+    designation = models.CharField(max_length=150, blank=True)
+    attendance_breakdown = models.JSONField(default=dict, blank=True)
+    earnings_breakdown = models.JSONField(default=dict, blank=True)
+    deductions_breakdown = models.JSONField(default=dict, blank=True)
+    warnings = models.JSONField(default=list, blank=True)
+    full_days = models.DecimalField(max_digits=7, decimal_places=2, default=Decimal("0"))
+    half_days = models.DecimalField(max_digits=7, decimal_places=2, default=Decimal("0"))
+    off_days = models.DecimalField(max_digits=7, decimal_places=2, default=Decimal("0"))
+    paid_leave = models.DecimalField(max_digits=7, decimal_places=2, default=Decimal("0"))
+    unpaid_leave = models.DecimalField(max_digits=7, decimal_places=2, default=Decimal("0"))
+    paid_days = models.DecimalField(max_digits=7, decimal_places=2, default=Decimal("0"))
+    unpaid_days = models.DecimalField(max_digits=7, decimal_places=2, default=Decimal("0"))
+    eligible_hours = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal("0"))
+    daily_wage = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    gross_wages = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0"))
+    earned_wages = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0"))
+    other_earnings = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0"))
+    overtime = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0"))
+    extras = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0"))
+    gross_earnings = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0"))
+    employee_pf = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0"))
+    employee_esic = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0"))
+    employer_pf = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0"))
+    employer_esic = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0"))
+    total_employee_compliance = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0"))
+    total_employer_compliance = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0"))
+    total_deductions = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0"))
+    loan_advance = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0"))
+    arrears = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0"))
+    round_off = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0"))
+    to_pay = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0"))
+    reviewed = models.BooleanField(default=False)
+    finalized_snapshot = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=("run", "employee"), name="payroll_record_employee_run_uniq")]
+        ordering = ("employee_code", "id")
+
+
+class PayrollAdjustment(models.Model):
+    class Kind(models.TextChoices):
+        EARNING = "EARNING", "Earning"
+        DEDUCTION = "DEDUCTION", "Deduction"
+        LOAN_ADVANCE = "LOAN_ADVANCE", "Loan / Advance"
+        ARREARS = "ARREARS", "Arrears"
+        ROUND_OFF = "ROUND_OFF", "Round Off"
+
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "Pending approval"
+        APPROVED = "APPROVED", "Approved"
+        REJECTED = "REJECTED", "Rejected"
+
+    record = models.ForeignKey(PayrollRecord, on_delete=models.PROTECT, related_name="adjustments")
+    kind = models.CharField(max_length=20, choices=Kind.choices)
+    component_name = models.CharField(max_length=100, blank=True)
+    amount = models.DecimalField(max_digits=14, decimal_places=2)
+    reason = models.CharField(max_length=500)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="payroll_adjustments_created")
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="payroll_adjustments_reviewed")
+    created_at = models.DateTimeField(auto_now_add=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+
+
+class PayrollAudit(models.Model):
+    run = models.ForeignKey(PayrollRun, on_delete=models.PROTECT, related_name="audit_entries")
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    action = models.CharField(max_length=32)
+    details = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)

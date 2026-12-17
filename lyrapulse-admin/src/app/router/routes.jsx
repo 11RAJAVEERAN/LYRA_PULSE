@@ -25,6 +25,7 @@ import LeaveTakenReportPage from '../../features/reports/pages/LeaveTakenReportP
 import { BulkAttendanceAdjustmentsPage } from '../../features/payroll/pages/BulkAttendanceAdjustmentsPage'
 import { PayrollManagementSettingsPage } from '../../features/payroll/pages/PayrollManagementSettingsPage'
 import { PayrollGroupsPage } from '../../features/payroll/pages/PayrollGroupsPage'
+import { PayrollProcessingPage } from '../../features/payroll/pages/PayrollProcessingPage'
 import { CompaniesPage } from '../../features/companies/pages/CompaniesPage'
 import { BranchesPage } from '../../features/branches/pages/BranchesPage'
 import { PermissionRoute } from './PermissionRoute'
@@ -63,6 +64,7 @@ export const routes = [
           { path: ROUTES.bulkAttendanceAdjustments, element: <BulkAttendanceAdjustmentsPage /> },
           { path: ROUTES.payrollManagement, element: <PayrollManagementSettingsPage /> },
           { path: ROUTES.payrollGroups, element: <PermissionRoute permission="payroll.view_payrollgroup"><PayrollGroupsPage /></PermissionRoute> },
+          { path: ROUTES.payrollProcessing, element: <PermissionRoute permission="payroll.view_payrollrun"><PayrollProcessingPage /></PermissionRoute> },
           { path: ROUTES.approvalRequests, element: <PermissionRoute permission="employees.view_employee"><ApprovalRequestsPage /></PermissionRoute> },
           { path: ROUTES.shifts, element: <ShiftsPage /> },
           { path: ROUTES.shiftAssignments, element: <ShiftAssignmentsPage /> },

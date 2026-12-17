@@ -7,6 +7,7 @@ ROLE_PERMISSION_CODES = {
     User.Role.ADMIN: {
         "employees.view_employee", "employees.add_employee", "employees.change_employee",
         "payroll.view_payrollgroup", "payroll.add_payrollgroup", "payroll.change_payrollgroup", "payroll.assign_payrollgroup",
+        "payroll.view_payrollrun", "payroll.add_payrollrun", "payroll.change_payrollrun", "payroll.finalize_payroll",
         "shifts.view_shift", "shifts.manage_shifts", "shifts.view_shiftassignment", "shifts.assign_shiftassignment",
         "attendance.view_attendancepolicy", "attendance.add_attendancepolicy", "attendance.change_attendancepolicy",
         "attendance.manage_attendancepolicy", "attendance.publish_attendancepolicy", "attendance.assign_attendancepolicy",
@@ -14,12 +15,13 @@ ROLE_PERMISSION_CODES = {
     User.Role.HR: {
         "employees.view_employee", "employees.add_employee", "employees.change_employee",
         "payroll.view_payrollgroup", "payroll.add_payrollgroup", "payroll.change_payrollgroup", "payroll.assign_payrollgroup",
+        "payroll.view_payrollrun", "payroll.add_payrollrun", "payroll.change_payrollrun",
         "shifts.view_shift", "shifts.manage_shifts", "shifts.view_shiftassignment", "shifts.assign_shiftassignment",
         "attendance.view_attendancepolicy", "attendance.add_attendancepolicy", "attendance.change_attendancepolicy",
         "attendance.manage_attendancepolicy", "attendance.publish_attendancepolicy", "attendance.assign_attendancepolicy",
     },
     User.Role.MANAGER: {
-        "employees.view_employee", "payroll.view_payrollgroup", "shifts.view_shift", "shifts.view_shiftassignment",
+        "employees.view_employee", "payroll.view_payrollgroup", "payroll.view_payrollrun", "shifts.view_shift", "shifts.view_shiftassignment",
         "attendance.view_attendancepolicy",
     },
 }

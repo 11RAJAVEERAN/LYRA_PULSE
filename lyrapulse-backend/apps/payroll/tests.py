@@ -1,3 +1,6 @@
+from datetime import date
+from decimal import Decimal
+from unittest.mock import patch
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
@@ -6,7 +9,8 @@ from apps.accounts.services.role_permissions import ensure_role_group
 from apps.branches.models import Branch
 from apps.employees.models import Employee
 from apps.organizations.models import Organization
-from .models import PayrollGroup, PayrollGroupAssignment
+from .models import PayrollAdjustment, PayrollGroup, PayrollGroupAssignment, PayrollRun
+from .services import calculate_run, finalize_run
 
 
 @override_settings(ROOT_URLCONF="config.urls")
@@ -121,6 +125,64 @@ class PayrollGroupAPITests(TestCase):
         self.assertEqual(self.client.post("/api/v1/payroll/assignments/", {"employee_id": employee.pk, "payroll_group_id": foreign.pk}, format="json").status_code, 400)
         self.assertEqual(self.client.post("/api/v1/payroll/assignments/", {"employee_id": employee.pk, "payroll_group_id": hourly.pk}, format="json").status_code, 400)
 
+    @patch("apps.payroll.services._attendance_breakdown")
+    def test_monthly_payroll_uses_decimal_proration_and_excludes_employer_pf(self, attendance):
+        attendance.return_value = {"full": Decimal("26"), "half": Decimal("1"), "off": Decimal("0"),
+            "paid_leave": Decimal("0"), "unpaid_leave": Decimal("0"), "paid": Decimal("26.5"),
+            "unpaid": Decimal("0.5"), "hours": Decimal("212"), "days": [], "warnings": []}
+        group = self.group(name="Compliant", code="COMPLIANT", payroll_type=PayrollGroup.Type.MONTHLY_COMPLIANCE,
+            pf_applicable=True, pf_employee_rate=Decimal("12"), pf_employer_rate=Decimal("12"), pf_wage_basis="MONTHLY_SALARY")
+        employee = self.employee(code="EMP-CALC")
+        employee.monthly_salary = Decimal("30000.00"); employee.uan_number = "123456789012"
+        employee.payroll_group = group; employee.save()
+        PayrollGroupAssignment.objects.create(organization=self.org, branch=self.branch, employee=employee, payroll_group=group)
+        now = date.today()
+        run = PayrollRun.objects.create(organization=self.org, branch=self.branch, payroll_group=group,
+            month=now.month, year=now.year, start_date=now.replace(day=1), end_date=now,
+            created_by=self.platform_admin)
+        calculated = calculate_run(run_id=run.pk, actor=self.platform_admin)
+        record = calculated.records.get(employee=employee)
+        self.assertEqual(record.daily_wage, Decimal("1000.00"))
+        self.assertEqual(record.earned_wages, Decimal("26500.00"))
+        self.assertEqual(record.employee_pf, Decimal("3600.00"))
+        self.assertEqual(record.employer_pf, Decimal("3600.00"))
+        self.assertEqual(record.to_pay, Decimal("22900.00"))
+        self.assertNotEqual(record.to_pay, record.earned_wages - record.employee_pf - record.employer_pf)
+
+    @patch("apps.payroll.services._attendance_breakdown")
+    def test_approved_adjustment_is_included_after_recalculation(self, attendance):
+        attendance.return_value = {"full": Decimal("30"), "half": Decimal("0"), "off": Decimal("0"),
+            "paid_leave": Decimal("0"), "unpaid_leave": Decimal("0"), "paid": Decimal("30"),
+            "unpaid": Decimal("0"), "hours": Decimal("240"), "days": [], "warnings": []}
+        group = self.group()
+        employee = self.employee(code="EMP-ADJ")
+        employee.monthly_salary = Decimal("30000.00"); employee.payroll_group = group; employee.save()
+        PayrollGroupAssignment.objects.create(organization=self.org, branch=self.branch, employee=employee, payroll_group=group)
+        now = date.today()
+        run = PayrollRun.objects.create(organization=self.org, branch=self.branch, payroll_group=group,
+            month=now.month, year=now.year, start_date=now.replace(day=1), end_date=now,
+            created_by=self.platform_admin)
+        calculate_run(run_id=run.pk, actor=self.platform_admin)
+        record = run.records.get(employee=employee)
+        PayrollAdjustment.objects.create(record=record, kind=PayrollAdjustment.Kind.LOAN_ADVANCE,
+            amount=Decimal("1000.00"), reason="Approved recovery", status=PayrollAdjustment.Status.APPROVED,
+            created_by=self.platform_admin)
+        calculate_run(run_id=run.pk, actor=self.platform_admin)
+        record.refresh_from_db()
+        self.assertEqual(record.loan_advance, Decimal("1000.00"))
+        self.assertEqual(record.to_pay, Decimal("29000.00"))
+        for name, amount in (("Incentive", "500.00"), ("Overtime", "300.00"), ("Extras", "200.00")):
+            PayrollAdjustment.objects.create(record=record, kind=PayrollAdjustment.Kind.EARNING,
+                component_name=name, amount=Decimal(amount), reason="Approved payroll adjustment",
+                status=PayrollAdjustment.Status.APPROVED, created_by=self.platform_admin)
+        calculate_run(run_id=run.pk, actor=self.platform_admin)
+        record.refresh_from_db()
+        self.assertEqual(record.gross_earnings, Decimal("31000.00"))
+        self.assertEqual(record.other_earnings, Decimal("500.00"))
+        self.assertEqual(record.overtime, Decimal("300.00"))
+        self.assertEqual(record.extras, Decimal("200.00"))
+        self.assertEqual(record.to_pay, Decimal("30000.00"))
+
     def test_assignment_rejects_employee_outside_branch_group(self):
         restricted = self.group(name="Branch Only", code="BRANCH", branch=self.other_branch)
         employee = self.employee()
@@ -135,3 +197,15 @@ class PayrollGroupAPITests(TestCase):
         outside = Employee.objects.create(employee_code="OUTSIDE", user=User.objects.create_user("9222222222", role=User.Role.EMPLOYEE), branch=self.foreign_branch)
         self.assertEqual(self.client.get(f"/api/v1/payroll/employees/{outside.pk}/assignments/").status_code, 404)
         self.assertEqual(self.client.get(f"/api/v1/payroll/employees/{employee.pk}/assignments/").status_code, 200)
+
+    def test_run_creation_prevents_duplicate_period_and_manager_cannot_finalize(self):
+        group = self.group(branch=self.branch)
+        self.client.force_authenticate(self.company_admin)
+        period = {"payroll_group_id": group.pk, "month": date.today().month, "year": date.today().year}
+        first = self.client.post("/api/v1/payroll/runs/", period, format="json")
+        self.assertEqual(first.status_code, 201, first.data)
+        duplicate = self.client.post("/api/v1/payroll/runs/", period, format="json")
+        self.assertEqual(duplicate.status_code, 400)
+        self.client.force_authenticate(self.manager)
+        denied = self.client.post(f"/api/v1/payroll/runs/{first.data['data']['id']}/finalize/", {}, format="json")
+        self.assertEqual(denied.status_code, 403)

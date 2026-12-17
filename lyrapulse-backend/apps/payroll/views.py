@@ -1,6 +1,9 @@
+import calendar
+from datetime import date
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from rest_framework import serializers, status
 from rest_framework.exceptions import ValidationError
 from rest_framework.pagination import PageNumberPagination
@@ -10,10 +13,10 @@ from rest_framework.views import APIView
 from apps.accounts.scope import scope_queryset
 from apps.common.responses import success_response
 from apps.employees.models import Employee
-from .models import PayrollGroup, PayrollGroupAssignment
-from .permissions import CanAddPayrollGroups, CanAssignPayrollGroups, CanChangePayrollGroups, CanViewPayrollGroups
-from .serializers import PayrollAssignmentRequestSerializer, PayrollEmployeeSerializer, PayrollGroupAssignmentSerializer, PayrollGroupSerializer
-from .services import assign_employee_to_group
+from .models import PayrollAdjustment, PayrollAudit, PayrollGroup, PayrollGroupAssignment, PayrollRecord, PayrollRun, PayrollSettings
+from .permissions import CanAddPayrollGroups, CanAssignPayrollGroups, CanChangePayrollGroups, CanFinalizePayroll, CanProcessPayroll, CanReviewPayroll, CanViewPayrollGroups, CanViewPayrollRuns
+from .serializers import PayrollAdjustmentSerializer, PayrollAssignmentRequestSerializer, PayrollEmployeeSerializer, PayrollGroupAssignmentSerializer, PayrollGroupSerializer, PayrollRecordSerializer, PayrollRunCreateSerializer, PayrollRunSerializer, PayrollSettingsSerializer
+from .services import assign_employee_to_group, calculate_run, finalize_run
 
 
 class PayrollGroupPagination(PageNumberPagination):
@@ -169,3 +172,187 @@ class EmployeePayrollAssignmentHistoryView(APIView):
         employee = get_object_or_404(scope_queryset(Employee.objects.all(), request.user, "branch"), pk=employee_id)
         queryset = PayrollGroupAssignment.objects.filter(employee=employee).select_related("payroll_group", "assigned_by", "ended_by", "organization", "branch")
         return _page_response(request, queryset, PayrollGroupAssignmentSerializer)
+
+
+def scoped_runs(user):
+    qs = PayrollRun.objects.select_related("organization", "branch", "payroll_group")
+    if user.has_global_scope:
+        return qs
+    if not user.organization_id or not user.has_active_company_access:
+        return qs.none()
+    return qs.filter(organization_id=user.organization_id).filter(Q(branch__isnull=True) | Q(branch_id__in=user.scoped_branch_ids()))
+
+
+class PayrollRunListCreateView(APIView):
+    def get_permissions(self):
+        return [IsAuthenticated(), (CanProcessPayroll if self.request.method == "POST" else CanViewPayrollRuns)()]
+
+    def get(self, request):
+        qs = scoped_runs(request.user)
+        if request.query_params.get("month", "").isdecimal(): qs = qs.filter(month=int(request.query_params["month"]))
+        if request.query_params.get("year", "").isdecimal(): qs = qs.filter(year=int(request.query_params["year"]))
+        if request.query_params.get("status"): qs = qs.filter(status=request.query_params["status"].upper())
+        if request.query_params.get("branch", "").isdecimal(): qs = qs.filter(Q(branch_id=int(request.query_params["branch"])) | Q(branch__isnull=True))
+        return _page_response(request, qs, PayrollRunSerializer, context={"request": request})
+
+    def post(self, request):
+        payload = PayrollRunCreateSerializer(data=request.data); payload.is_valid(raise_exception=True)
+        data = payload.validated_data
+        group = get_object_or_404(scoped_groups(request.user).filter(is_active=True), pk=data["payroll_group_id"])
+        org = group.organization
+        branch_id = data.get("branch_id")
+        if branch_id:
+            branch = get_object_or_404(scope_queryset(__import__("apps.branches.models", fromlist=["Branch"]).Branch.objects.filter(organization=org), request.user, "id"), pk=branch_id)
+            if group.branch_id and group.branch_id != branch.pk:
+                raise ValidationError({"branch_id": "Branch must match the payroll group's assigned branch."})
+        else:
+            branch = group.branch
+        month, year = data["month"], data["year"]
+        start, end = date(year, month, 1), date(year, month, calendar.monthrange(year, month)[1])
+        if PayrollRun.objects.filter(organization=org, branch=branch, payroll_group=group, month=month, year=year).exists():
+            raise ValidationError({"period": "A payroll run already exists for this group and scope."})
+        try:
+            with transaction.atomic():
+                run = PayrollRun.objects.create(organization=org, branch=branch, payroll_group=group, month=month, year=year,
+                    start_date=start, end_date=end, created_by=request.user)
+        except IntegrityError:
+            raise ValidationError({"period": "A payroll run already exists for this group and scope."}) from None
+        PayrollAudit.objects.create(run=run, actor=request.user, action="CREATED", details={"month": month, "year": year})
+        return success_response(PayrollRunSerializer(run).data, "Payroll run created.", status.HTTP_201_CREATED)
+
+
+class PayrollEligibleEmployeesView(APIView):
+    permission_classes = [IsAuthenticated, CanViewPayrollRuns]
+    def get(self, request):
+        group = get_object_or_404(scoped_groups(request.user), pk=request.query_params.get("payroll_group_id"))
+        try:
+            start = date.fromisoformat(request.query_params.get("start_date", ""))
+            end = date.fromisoformat(request.query_params.get("end_date", ""))
+        except ValueError:
+            raise ValidationError({"period": "Provide valid ISO start_date and end_date."}) from None
+        if end < start:
+            raise ValidationError({"end_date": "End date must be on or after start date."})
+        assignments = PayrollGroupAssignment.objects.filter(payroll_group=group, assigned_at__date__lte=end).filter(Q(ended_at__isnull=True) | Q(ended_at__date__gte=start))
+        employees = scope_queryset(Employee.objects.select_related("user", "branch", "department", "designation"), request.user, "branch")
+        employees = employees.filter(pk__in=assignments.values_list("employee_id", flat=True).distinct(), is_active=True, user__is_active=True)
+        branch_id = request.query_params.get("branch_id")
+        if branch_id:
+            employees = employees.filter(branch_id=branch_id)
+        return _page_response(request, employees.order_by("employee_code"), PayrollEmployeeSerializer)
+
+
+class PayrollRunDetailView(APIView):
+    permission_classes = [IsAuthenticated, CanViewPayrollRuns]
+    def get(self, request, pk):
+        run = get_object_or_404(scoped_runs(request.user), pk=pk)
+        data = PayrollRunSerializer(run).data
+        data["records"] = PayrollRecordSerializer(run.records.all(), many=True).data
+        return success_response(data)
+
+
+class PayrollRunCalculateView(APIView):
+    permission_classes = [IsAuthenticated, CanProcessPayroll]
+    def post(self, request, pk):
+        run = get_object_or_404(scoped_runs(request.user), pk=pk)
+        result = calculate_run(run_id=run.pk, actor=request.user)
+        return success_response(PayrollRunSerializer(result).data, "Payroll calculated.")
+
+
+class PayrollRunReviewView(APIView):
+    permission_classes = [IsAuthenticated, CanReviewPayroll]
+    def post(self, request, pk):
+        run = get_object_or_404(scoped_runs(request.user), pk=pk)
+        if run.status != PayrollRun.Status.CALCULATED:
+            raise ValidationError({"status": "Only a calculated run can be submitted for review."})
+        run.status = PayrollRun.Status.UNDER_REVIEW; run.save(update_fields=("status", "updated_at"))
+        PayrollAudit.objects.create(run=run, actor=request.user, action="UNDER_REVIEW")
+        return success_response(PayrollRunSerializer(run).data, "Payroll submitted for review.")
+
+
+class PayrollRecordReviewView(APIView):
+    permission_classes = [IsAuthenticated, CanReviewPayroll]
+    def patch(self, request, pk):
+        record = get_object_or_404(PayrollRecord.objects.select_related("run"), pk=pk, run__in=scoped_runs(request.user))
+        if record.run.status != PayrollRun.Status.UNDER_REVIEW:
+            raise ValidationError({"status": "Records can only be reviewed while the run is under review."})
+        if request.data != {"reviewed": True}:
+            raise ValidationError({"reviewed": "Send reviewed=true to mark this record reviewed."})
+        record.reviewed = True; record.save(update_fields=("reviewed",))
+        PayrollAudit.objects.create(run=record.run, actor=request.user, action="RECORD_REVIEWED", details={"employee_code": record.employee_code})
+        return success_response(PayrollRecordSerializer(record).data, "Payroll record reviewed.")
+
+
+class PayrollFinalizeView(APIView):
+    permission_classes = [IsAuthenticated, CanFinalizePayroll]
+    def post(self, request, pk):
+        run = get_object_or_404(scoped_runs(request.user), pk=pk)
+        return success_response(PayrollRunSerializer(finalize_run(run_id=run.pk, actor=request.user)).data, "Payroll finalized.")
+
+
+class PayrollRegisterView(APIView):
+    permission_classes = [IsAuthenticated, CanViewPayrollRuns]
+    def get(self, request, pk):
+        run = get_object_or_404(scoped_runs(request.user), pk=pk)
+        records = run.records.all()
+        search = request.query_params.get("search", "").strip()
+        if search: records = records.filter(Q(employee_code__icontains=search) | Q(employee_name__icontains=search))
+        return _page_response(request, records, PayrollRecordSerializer)
+
+
+class PayrollSummaryView(APIView):
+    permission_classes = [IsAuthenticated, CanViewPayrollRuns]
+    def get(self, request, pk):
+        run = get_object_or_404(scoped_runs(request.user), pk=pk)
+        return success_response({"run_id": run.pk, "status": run.status, "employee_count": run.total_employees,
+            "gross_earnings": run.total_gross_earnings, "deductions": run.total_deductions,
+            "to_pay": run.total_to_pay, "pending_review": run.records.filter(reviewed=False).count(),
+            "warning_count": sum(len(row.warnings or []) for row in run.records.only("warnings"))})
+
+
+class PayrollAdjustmentListCreateView(APIView):
+    permission_classes = [IsAuthenticated, CanReviewPayroll]
+    def get(self, request, record_id):
+        record = get_object_or_404(PayrollRecord.objects.select_related("run"), pk=record_id, run__in=scoped_runs(request.user))
+        return success_response(PayrollAdjustmentSerializer(record.adjustments.all(), many=True).data)
+    def post(self, request, record_id):
+        record = get_object_or_404(PayrollRecord.objects.select_related("run"), pk=record_id, run__in=scoped_runs(request.user))
+        if record.run.status != PayrollRun.Status.UNDER_REVIEW:
+            raise ValidationError({"status": "Adjustments are allowed only during review, before finalization."})
+        serializer = PayrollAdjustmentSerializer(data={**request.data, "record": record.pk}); serializer.is_valid(raise_exception=True)
+        item = serializer.save(record=record, created_by=request.user)
+        PayrollAudit.objects.create(run=record.run, actor=request.user, action="ADJUSTMENT_CREATED", details={"employee_code": record.employee_code, "kind": item.kind})
+        return success_response(PayrollAdjustmentSerializer(item).data, "Adjustment added for approval.", status.HTTP_201_CREATED)
+
+
+class PayrollAdjustmentReviewView(APIView):
+    permission_classes = [IsAuthenticated, CanReviewPayroll]
+    def patch(self, request, pk):
+        item = get_object_or_404(PayrollAdjustment.objects.select_related("record__run"), pk=pk, record__run__in=scoped_runs(request.user))
+        if item.record.run.status != PayrollRun.Status.UNDER_REVIEW or item.status != PayrollAdjustment.Status.PENDING:
+            raise ValidationError({"status": "Only pending adjustments on a run under review can be approved/rejected."})
+        decision = request.data.get("status")
+        if decision not in (PayrollAdjustment.Status.APPROVED, PayrollAdjustment.Status.REJECTED) or set(request.data) != {"status"}:
+            raise ValidationError({"status": "Send status=APPROVED or REJECTED."})
+        item.status = decision; item.reviewed_by = request.user; item.reviewed_at = timezone.now(); item.save(update_fields=("status", "reviewed_by", "reviewed_at"))
+        PayrollAudit.objects.create(run=item.record.run, actor=request.user, action="ADJUSTMENT_" + decision, details={"adjustment_id": item.pk})
+        return success_response(PayrollAdjustmentSerializer(item).data)
+
+
+class PayrollSettingsView(APIView):
+    permission_classes = [IsAuthenticated, CanChangePayrollGroups]
+    def _organization(self, user):
+        if not user.has_global_scope and (not user.organization_id or not user.has_active_company_access):
+            raise ValidationError({"organization": "An active organization is required."})
+        if user.has_global_scope:
+            org_id = self.request.query_params.get("organization") or self.request.data.get("organization")
+            if not org_id: raise ValidationError({"organization": "Select an organization."})
+            return get_object_or_404(__import__("apps.organizations.models", fromlist=["Organization"]).Organization, pk=org_id)
+        return user.organization
+    def get(self, request):
+        obj, _ = PayrollSettings.objects.get_or_create(organization=self._organization(request.user))
+        return success_response(PayrollSettingsSerializer(obj).data)
+    def patch(self, request):
+        obj, _ = PayrollSettings.objects.get_or_create(organization=self._organization(request.user))
+        serializer = PayrollSettingsSerializer(obj, data=request.data, partial=True); serializer.is_valid(raise_exception=True)
+        obj = serializer.save(updated_by=request.user)
+        return success_response(PayrollSettingsSerializer(obj).data, "Payroll settings saved.")
