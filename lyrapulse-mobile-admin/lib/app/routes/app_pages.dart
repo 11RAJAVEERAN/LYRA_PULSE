@@ -24,21 +24,50 @@ import '../modules/employee_management/bindings/employee_management_binding.dart
 import '../modules/employee_management/views/employee_insights_view.dart';
 import '../modules/employee_management/views/employee_list_view.dart';
 import '../modules/employee_management/views/employee_menu_view.dart';
+import '../modules/employee_management/views/regularization_view.dart';
 import '../modules/employee_management/views/add_employee_view.dart';
 import 'app_routes.dart';
 
 class AppPages {
   static final pages = <GetPage>[
-    GetPage(name: Routes.splash, page: () => const SplashView(), binding: SplashBinding()),
-    GetPage(name: Routes.login, page: () => const LoginView(), binding: AuthBinding()),
-    GetPage(name: Routes.otp, page: () => const OtpView(), binding: AuthBinding()),
-    GetPage(name: Routes.main, page: () => const MainView(), binding: MainBinding()),
-    GetPage(name: Routes.employeeDetail, page: () => const EmployeeDetailView(), binding: EmployeeDetailBinding()),
-    GetPage(name: Routes.branches, page: () => const BranchesView(), binding: BranchesBinding()),
-    GetPage(name: Routes.shifts, page: () => const ShiftsView(), binding: ShiftsBinding()),
-    GetPage(name: Routes.departments, page: () => const DepartmentsView(), binding: DepartmentsBinding()),
-    GetPage(name: Routes.designations, page: () => const DesignationsView(), binding: DesignationsBinding()),
-    GetPage(name: Routes.approvals, page: () => const ApprovalsView(), binding: ApprovalsBinding()),
+    GetPage(
+        name: Routes.splash,
+        page: () => const SplashView(),
+        binding: SplashBinding()),
+    GetPage(
+        name: Routes.login,
+        page: () => const LoginView(),
+        binding: AuthBinding()),
+    GetPage(
+        name: Routes.otp, page: () => const OtpView(), binding: AuthBinding()),
+    GetPage(
+        name: Routes.main,
+        page: () => const MainView(),
+        binding: MainBinding()),
+    GetPage(
+        name: Routes.employeeDetail,
+        page: () => const EmployeeDetailView(),
+        binding: EmployeeDetailBinding()),
+    GetPage(
+        name: Routes.branches,
+        page: () => const BranchesView(),
+        binding: BranchesBinding()),
+    GetPage(
+        name: Routes.shifts,
+        page: () => const ShiftsView(),
+        binding: ShiftsBinding()),
+    GetPage(
+        name: Routes.departments,
+        page: () => const DepartmentsView(),
+        binding: DepartmentsBinding()),
+    GetPage(
+        name: Routes.designations,
+        page: () => const DesignationsView(),
+        binding: DesignationsBinding()),
+    GetPage(
+        name: Routes.approvals,
+        page: () => const ApprovalsView(),
+        binding: ApprovalsBinding()),
     GetPage(
       name: EmployeeManagementRoutes.menu,
       page: () => const EmployeeMenuView(),
@@ -53,12 +82,16 @@ class AppPages {
       name: EmployeeManagementRoutes.insights,
       page: () => const EmployeeInsightsView(),
       binding: EmployeeManagementBinding(),
-      
     ),
     GetPage(
-  name: EmployeeManagementRoutes.addEmployee,
-  page: () => const AddEmployeeView(),
-  binding: EmployeeManagementBinding(),
-),
+      name: EmployeeManagementRoutes.regularization,
+      page: () => const RegularizationView(),
+      binding: EmployeeManagementBinding(),
+    ),
+    GetPage(
+      name: EmployeeManagementRoutes.addEmployee,
+      page: () => const AddEmployeeView(),
+      binding: EmployeeManagementBinding(),
+    ),
   ];
 }

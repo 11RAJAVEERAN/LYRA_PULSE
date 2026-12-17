@@ -30,9 +30,9 @@ class EmployeeManagementBinding extends Bindings {
       );
     }
     if (!Get.isRegistered<AddEmployeeController>()) {
-  Get.lazyPut<AddEmployeeController>(
-    () => AddEmployeeController(),
-  );
-}
+      Get.lazyPut<AddEmployeeController>(
+        () => AddEmployeeController(Get.find<EmployeeManagementApi>()),
+      );
+    }
   }
 }

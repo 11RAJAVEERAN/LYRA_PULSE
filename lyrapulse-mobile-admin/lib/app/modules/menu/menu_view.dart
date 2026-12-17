@@ -26,7 +26,7 @@ class MoreView extends GetView<MoreController> {
             AppDimensions.pagePadding,
           ),
           children: [
-            _header(),
+            _header(context),
             const SizedBox(height: 20),
             _profileCard(),
             const SizedBox(height: 12),
@@ -69,7 +69,7 @@ class MoreView extends GetView<MoreController> {
     );
   }
 
-  Widget _header() {
+  Widget _header(BuildContext context) {
     return Row(
       children: [
         Expanded(
@@ -80,7 +80,7 @@ class MoreView extends GetView<MoreController> {
               )),
         ),
         OutlinedButton.icon(
-          onPressed: controller.confirmLogout,
+          onPressed: () => _showLogoutConfirmation(context),
           icon: const Icon(Icons.logout_rounded, size: 20),
           label: Text(
             'Logout',
@@ -88,13 +88,24 @@ class MoreView extends GetView<MoreController> {
           ),
           style: OutlinedButton.styleFrom(
             foregroundColor: AppColors.danger,
-            backgroundColor: AppColors.danger.withOpacity(0.06),
-            side: BorderSide(color: AppColors.danger.withOpacity(0.35)),
+            backgroundColor: AppColors.danger.withValues(alpha: 0.06),
+            side: BorderSide(color: AppColors.danger.withValues(alpha: 0.35)),
             shape: const StadiumBorder(),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           ),
         ),
       ],
+    );
+  }
+
+  Future<void> _showLogoutConfirmation(BuildContext context) {
+    return showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: AppColors.black54,
+      builder: (_) => _LogoutConfirmationSheet(controller: controller),
     );
   }
 
@@ -123,8 +134,9 @@ class MoreView extends GetView<MoreController> {
               ),
               child: Obx(() => Text(
                     controller.initials,
-                    style: AppTextStyles.title
-                        .copyWith(fontSize: AppTextStyles.size14, color: AppColors.surface),
+                    style: AppTextStyles.title.copyWith(
+                        fontSize: AppTextStyles.size14,
+                        color: AppColors.surface),
                   )),
             ),
             const SizedBox(width: 14),
@@ -135,7 +147,8 @@ class MoreView extends GetView<MoreController> {
                   Obx(() => Text(controller.name.toUpperCase(),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.title.copyWith(fontSize: AppTextStyles.size14))),
+                      style: AppTextStyles.title
+                          .copyWith(fontSize: AppTextStyles.size14))),
                   const SizedBox(height: 4),
                   Obx(() => Row(
                         children: [
@@ -200,7 +213,8 @@ class MoreView extends GetView<MoreController> {
                       const SizedBox(height: 2),
                       Text(
                           controller.orgName.isEmpty ? '-' : controller.orgName,
-                          style: AppTextStyles.title.copyWith(fontSize: AppTextStyles.size14)),
+                          style: AppTextStyles.title
+                              .copyWith(fontSize: AppTextStyles.size14)),
                     ],
                   ),
                 ),
@@ -215,7 +229,6 @@ class MoreView extends GetView<MoreController> {
           ),
         ));
   }
-
 
   // Widget _referCard() {
   //   return InkWell(
@@ -304,8 +317,8 @@ class MoreView extends GetView<MoreController> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(items[i].title,
-                              style:
-                                  AppTextStyles.title.copyWith(fontSize: AppTextStyles.size14)),
+                              style: AppTextStyles.title
+                                  .copyWith(fontSize: AppTextStyles.size14)),
                           const SizedBox(height: 2),
                           Text(items[i].subtitle,
                               style: AppTextStyles.bodySmall
@@ -325,6 +338,236 @@ class MoreView extends GetView<MoreController> {
         ],
       ),
     );
+  }
+}
+
+class _LogoutConfirmationSheet extends StatelessWidget {
+  const _LogoutConfirmationSheet({required this.controller});
+
+  final MoreController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(() {
+      final isLoggingOut = controller.isLoggingOut.value;
+      return PopScope(
+        canPop: !isLoggingOut,
+        child: SafeArea(
+          top: false,
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
+            decoration: const BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 42,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      color: AppColors.borderStrong.withValues(alpha: .55),
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  Container(
+                    width: 84,
+                    height: 84,
+                    decoration: const BoxDecoration(
+                      color: AppColors.errorBackground,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.logout_rounded,
+                      color: AppColors.error,
+                      size: 38,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Text(
+                    'Log out of your account?',
+                    textAlign: TextAlign.center,
+                    style: AppTextStyles.sectionHeading.copyWith(
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'You will be signed out and returned to the login screen. '
+                    'Your data stays safe on the server.',
+                    textAlign: TextAlign.center,
+                    style: AppTextStyles.body.copyWith(
+                      color: AppColors.textSecondary,
+                      height: 1.5,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  _LoggedInAccountCard(controller: controller),
+                  if (controller.logoutErrorMessage.value.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        controller.logoutErrorMessage.value,
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: AppColors.error,
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 22),
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final cancelButton = OutlinedButton(
+                        onPressed: isLoggingOut
+                            ? null
+                            : () => Navigator.of(context).pop(),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.primaryBlue,
+                          backgroundColor: AppColors.surface,
+                          side: const BorderSide(
+                            color: AppColors.primaryBlue,
+                            width: 1.2,
+                          ),
+                          minimumSize: const Size.fromHeight(52),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: Text('Cancel',
+                            style: AppTextStyles.button.copyWith(
+                              color: AppColors.primaryBlue,
+                            )),
+                      );
+                      final logoutButton = ElevatedButton(
+                        onPressed: isLoggingOut ? null : controller.logout,
+                        style: ElevatedButton.styleFrom(
+                          foregroundColor: AppColors.surface,
+                          backgroundColor: AppColors.error,
+                          disabledBackgroundColor:
+                              AppColors.error.withValues(alpha: .65),
+                          minimumSize: const Size.fromHeight(52),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: isLoggingOut
+                            ? Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const SizedBox(
+                                    width: 17,
+                                    height: 17,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: AppColors.surface,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Text(
+                                    'Signing out',
+                                    style: AppTextStyles.button,
+                                  ),
+                                ],
+                              )
+                            : Text(
+                                'Logout',
+                                style: AppTextStyles.button,
+                              ),
+                      );
+
+                      if (constraints.maxWidth < 340) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            cancelButton,
+                            const SizedBox(height: 10),
+                            logoutButton,
+                          ],
+                        );
+                      }
+                      return Row(
+                        children: [
+                          Expanded(child: cancelButton),
+                          const SizedBox(width: 12),
+                          Expanded(child: logoutButton),
+                        ],
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    });
+  }
+}
+
+class _LoggedInAccountCard extends StatelessWidget {
+  const _LoggedInAccountCard({required this.controller});
+
+  final MoreController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(() {
+      final name = controller.name.trim();
+      final email = controller.email.trim();
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: AppColors.surfaceMuted,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.surfaceBorder),
+        ),
+        child: Row(
+          children: [
+            CircleAvatar(
+              radius: 24,
+              backgroundColor: AppColors.primaryBlue.withValues(alpha: .10),
+              child: Text(
+                controller.initials,
+                style: AppTextStyles.title.copyWith(
+                  color: AppColors.primaryBlue,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name.isEmpty ? 'Name not available' : name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.label.copyWith(
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    email.isEmpty ? 'Email not available' : email,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    });
   }
 }
 
