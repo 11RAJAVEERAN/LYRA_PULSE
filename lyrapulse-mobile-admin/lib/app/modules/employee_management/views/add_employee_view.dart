@@ -695,15 +695,18 @@ class AddEmployeeView extends GetView<AddEmployeeController> {
                 .map(
                   (choice) => SizedBox(
                     width: 142,
-                    child: RadioListTile<T>(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      enabled: enabled && !controller.isSaving.value,
-                      title: Text(
-                        choice.$2,
-                        style: AppTextStyles.body,
+                    child: Material(
+                      color: Colors.transparent,
+                      child: RadioListTile<T>(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        enabled: enabled && !controller.isSaving.value,
+                        title: Text(
+                          choice.$2,
+                          style: AppTextStyles.body,
+                        ),
+                        value: choice.$1,
                       ),
-                      value: choice.$1,
                     ),
                   ),
                 )
@@ -852,13 +855,16 @@ class AddEmployeeView extends GetView<AddEmployeeController> {
     String label, {
     required bool enabled,
   }) {
-    return SwitchListTile.adaptive(
-      contentPadding: EdgeInsets.zero,
-      title: Text(label, style: AppTextStyles.body),
-      value: controller.formValues[field] == true,
-      onChanged: enabled && !controller.isSaving.value
-          ? (value) => controller.setValue(field, value)
-          : null,
+    return Material(
+      color: Colors.transparent,
+      child: SwitchListTile.adaptive(
+        contentPadding: EdgeInsets.zero,
+        title: Text(label, style: AppTextStyles.body),
+        value: controller.formValues[field] == true,
+        onChanged: enabled && !controller.isSaving.value
+            ? (value) => controller.setValue(field, value)
+            : null,
+      ),
     );
   }
 

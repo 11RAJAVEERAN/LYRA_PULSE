@@ -154,10 +154,55 @@ class EmployeeManagementApi {
     return response.data;
   }
 
-  Future<dynamic> getShiftHistory(int employeeId) async {
+  Future<dynamic> removeFullDayAdjustment({
+    required int employeeId,
+    required String attendanceDate,
+  }) async {
+    final response = await _dio.delete(
+      ApiEndpoints.attendanceFullDayAdjustment(employeeId, attendanceDate),
+    );
+    return response.data;
+  }
+
+  Future<dynamic> markEmployeeLeave({
+    required int employeeId,
+    required String startDate,
+    required String endDate,
+    required String leaveType,
+    required String duration,
+    required String reason,
+  }) async {
+    final response = await _dio.post(
+      ApiEndpoints.adminLeaveMark,
+      data: {
+        'employee_id': employeeId,
+        'leave_type': leaveType,
+        'start_date': startDate,
+        'end_date': endDate,
+        'duration': duration,
+        'reason': reason,
+      },
+    );
+    return response.data;
+  }
+
+  Future<dynamic> getShiftHistory(
+    int employeeId, {
+    int? page,
+    int? pageSize,
+  }) async {
     final response = await _dio.get(
       '/api/v1/shift-assignments/history/$employeeId/',
+      queryParameters: {
+        if (page != null) 'page': page,
+        if (pageSize != null) 'page_size': pageSize,
+      },
     );
+    return response.data;
+  }
+
+  Future<dynamic> getShift(int shiftId) async {
+    final response = await _dio.get(ApiEndpoints.shift(shiftId));
     return response.data;
   }
 

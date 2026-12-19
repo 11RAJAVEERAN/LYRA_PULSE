@@ -44,7 +44,7 @@ class EmployeeListView extends GetView<EmployeeListController> {
                   // Add Employee
                   ElevatedButton.icon(
                     onPressed: () async {
-                      final created = await Get.toNamed<bool>(
+                      final created = await Get.toNamed(
                         EmployeeManagementRoutes.addEmployee,
                       );
                       if (created == true) {

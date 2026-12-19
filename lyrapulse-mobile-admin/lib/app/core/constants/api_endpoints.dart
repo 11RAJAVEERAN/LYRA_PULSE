@@ -13,6 +13,8 @@ class ApiEndpoints {
   static const attendanceAdmin = '/api/v1/attendance/admin/';
   static const attendanceSummary = '/api/v1/attendance/admin/summary/';
   static String attendanceOfEmployee(int id) => '/api/v1/attendance/admin/$id/';
+  static String attendanceFullDayAdjustment(int employeeId, String date) =>
+      '${attendanceAdmin}$employeeId/adjustments/$date/';
   static const attendanceManual = '/api/v1/attendance/admin/manual/';
   static String attendancePhoto(int id, String kind) =>
       '/api/v1/attendance/$id/photos/$kind/';
@@ -34,6 +36,7 @@ class ApiEndpoints {
   static String branchRadius(int id) =>
       '/api/v1/branches/$id/attendance-radius/';
   static const shifts = '/api/v1/shifts/';
+  static String shift(int id) => '$shifts$id/';
   static const shiftAssignments = '/api/v1/shift-assignments/';
   static const shiftAssignmentsBulk = '/api/v1/shift-assignments/bulk/';
   static const departments = '/api/v1/departments/';
@@ -43,4 +46,5 @@ class ApiEndpoints {
   static const leaveApprovals = '/api/v1/leaves/approvals/';
   static String approveLeave(int id) => '$leaveApprovals$id/approve/';
   static String rejectLeave(int id) => '$leaveApprovals$id/reject/';
+  static const adminLeaveMark = '/api/v1/leaves/admin/mark/';
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/theme/app_colors.dart';
@@ -11,6 +12,9 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
 
   static const bg = AppColors.employeeBackground;
   static const ink = AppColors.employeeInk;
+
+  static TextStyle _inter(TextStyle style) =>
+      GoogleFonts.inter(textStyle: style);
 
   @override
   Widget build(BuildContext context) {
@@ -29,7 +33,7 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
           return RefreshIndicator(
             onRefresh: controller.refreshAttendance,
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
               children: [
                 Row(
                   children: [
@@ -45,7 +49,9 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
                         'Insights',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: AppTextStyles.screenTitle.copyWith(color: ink),
+                        style: _inter(
+                          AppTextStyles.screenTitle.copyWith(color: ink),
+                        ),
                       ),
                     ),
                     IconButton(
@@ -72,8 +78,10 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
                     '${controller.employeeCode.isEmpty ? '' : ' · Emp ${controller.employeeCode}'}',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.body.copyWith(
-                      color: AppColors.textSecondary,
+                    style: _inter(
+                      AppTextStyles.body.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
                     ),
                   ),
                 ),
@@ -86,9 +94,12 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
                         : controller.loadInsights,
                   ),
                 ],
-                const SizedBox(height: 20),
+                const SizedBox(height: 18),
                 if (controller.isLoading.value)
-                  const LinearProgressIndicator(minHeight: 2),
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 8),
+                    child: LinearProgressIndicator(minHeight: 2),
+                  ),
                 _calendarCard(context, month),
                 if (counts.isNotEmpty) ...[
                   const SizedBox(height: 18),
@@ -99,9 +110,11 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
                   padding: const EdgeInsets.only(left: 4, bottom: 12),
                   child: Text(
                     'MORE DETAILS',
-                    style: AppTextStyles.label.copyWith(
-                      color: AppColors.textSecondary,
-                      letterSpacing: 1.2,
+                    style: _inter(
+                      AppTextStyles.label.copyWith(
+                        color: AppColors.textSecondary,
+                        letterSpacing: 1.2,
+                      ),
                     ),
                   ),
                 ),
@@ -114,6 +127,8 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
     );
   }
 
+  // ───────────────────────── Calendar ─────────────────────────
+
   Widget _calendarCard(BuildContext context, DateTime month) {
     final firstWeekday = DateTime(month.year, month.month, 1).weekday - 1;
     final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
@@ -122,18 +137,25 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
     final monthIsEmpty = controller.selectedMonthDays.isEmpty;
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 16, 14, 18),
+      padding: const EdgeInsets.fromLTRB(12, 16, 12, 18),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(28),
         border: Border.all(color: AppColors.calendarBorder),
+        boxShadow: [
+          BoxShadow(
+            color: ink.withValues(alpha: .06),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
+          ),
+        ],
       ),
       child: Column(
         children: [
           Row(
             children: [
               _monthButton(
-                Icons.chevron_left,
+                Icons.chevron_left_rounded,
                 'Previous month',
                 controller.previousMonth,
               ),
@@ -141,12 +163,17 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
                 child: Center(
                   child: Text(
                     DateFormat('MMMM yyyy').format(month),
-                    style: AppTextStyles.sectionHeading.copyWith(color: ink),
+                    style: _inter(
+                      AppTextStyles.sectionHeading.copyWith(
+                        color: ink,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                 ),
               ),
               _monthButton(
-                Icons.chevron_right,
+                Icons.chevron_right_rounded,
                 'Next month',
                 controller.nextMonth,
                 enabled: controller.canGoToNextMonth,
@@ -161,10 +188,13 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
                     child: Center(
                       child: Text(
                         day,
-                        style: AppTextStyles.bodySmall.copyWith(
-                          color: AppColors.textSecondary,
-                          fontWeight: FontWeight.w500,
-                          letterSpacing: .4,
+                        style: _inter(
+                          AppTextStyles.bodySmall.copyWith(
+                            color: AppColors.textSecondary,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: .6,
+                          ),
                         ),
                       ),
                     ),
@@ -179,9 +209,9 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
             itemCount: totalCells,
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 7,
-              crossAxisSpacing: 4,
+              crossAxisSpacing: 5,
               mainAxisSpacing: 6,
-              childAspectRatio: .82,
+              childAspectRatio: 1,
             ),
             itemBuilder: (context, index) {
               final day = index - firstWeekday + 1;
@@ -190,11 +220,9 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
               }
               final date = DateTime(month.year, month.month, day);
               final attendance = controller.dayFor(date);
-              final category = attendance == null
-                  ? null
-                  : EmployeeInsightsController.statusCategory(
-                      attendance.status,
-                    );
+              final category = controller.statusCategoryForDay(attendance);
+              final hasPunchError = controller.hasPunchErrorForDay(attendance);
+              final hasLate = controller.hasLateForDay(attendance);
               final statusColor = _statusColor(category);
               final today = DateTime.now();
               final isToday = today.year == date.year &&
@@ -205,25 +233,37 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
                   selected.year == date.year &&
                   selected.month == date.month &&
                   selected.day == date.day;
-              final statusLabel = attendance?.status.trim().isNotEmpty == true
-                  ? attendance!.status
-                  : 'No attendance record';
+              final hasStatus = category != null;
+              final statusLabel = switch (category) {
+                'present' => 'Present',
+                'absent' => 'Absent',
+                'leave' => 'On Leave',
+                'sandwich_leave' => 'Sandwich Leave',
+                'half_day' => 'Half Day',
+                'week_off' => 'Week Off',
+                'holiday' => 'Holiday',
+                'late' => 'Late',
+                _ => attendance?.status.trim().isNotEmpty == true
+                    ? attendance!.status
+                    : 'No attendance record',
+              };
 
               return Semantics(
                 button: true,
                 label: '${DateFormat('EEE d MMM yyyy').format(date)}, '
-                    '$statusLabel',
+                    '$statusLabel${hasLate ? ', Late' : ''}'
+                    '${hasPunchError ? ', Punch Error' : ''}',
                 child: Material(
                   color: Colors.transparent,
                   child: InkWell(
                     onTap: () => controller.openRegularization(date),
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(14),
                     child: Container(
                       decoration: BoxDecoration(
                         color: category == null
                             ? AppColors.surfaceMuted
                             : statusColor.withValues(alpha: .12),
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(14),
                         border: isSelected
                             ? Border.all(
                                 color: AppColors.primaryBlue,
@@ -232,31 +272,57 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
                             : isToday
                                 ? Border.all(
                                     color: AppColors.employeePrimary,
-                                    width: 1.5,
+                                    width: 2,
                                   )
                                 : Border.all(
-                                    color: AppColors.calendarEmptyCell),
+                                    color: AppColors.calendarEmptyCell,
+                                  ),
                       ),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Text(
                             '$day',
-                            style: AppTextStyles.label.copyWith(
-                              color: category == null ? ink : statusColor,
-                            ),
-                          ),
-                          if (attendance?.status.trim().isNotEmpty == true) ...[
-                            const SizedBox(height: 3),
-                            Container(
-                              width: 5,
-                              height: 5,
-                              decoration: BoxDecoration(
-                                color: statusColor,
-                                shape: BoxShape.circle,
+                            style: _inter(
+                              AppTextStyles.label.copyWith(
+                                fontSize: 15,
+                                fontWeight:
+                                    isToday ? FontWeight.w800 : FontWeight.w600,
+                                color: category == null ? ink : statusColor,
                               ),
                             ),
-                          ],
+                          ),
+                          const SizedBox(height: 5),
+                          SizedBox(
+                            height: 14,
+                            child: hasPunchError || hasLate
+                                ? Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (hasLate)
+                                        const _CalendarFlag(
+                                          label: 'Late',
+                                          icon: Icons.watch_later_rounded,
+                                          color: AppColors.calendarWarning,
+                                        ),
+                                      if (hasLate && hasPunchError)
+                                        const SizedBox(width: 2),
+                                      if (hasPunchError)
+                                        const _CalendarFlag(
+                                          label: 'Punch Error',
+                                          icon: Icons.warning_amber_rounded,
+                                          color: AppColors.calendarWarning,
+                                        ),
+                                    ],
+                                  )
+                                : hasStatus
+                                    ? _StatusMark(
+                                        category: category,
+                                        color: AppColors.surface,
+                                        size: 14,
+                                      )
+                                    : null,
+                          ),
                         ],
                       ),
                     ),
@@ -270,31 +336,90 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
             Text(
               'No attendance records were returned for this month.',
               textAlign: TextAlign.center,
-              style: AppTextStyles.bodySmall.copyWith(
-                color: AppColors.textSecondary,
+              style: _inter(
+                AppTextStyles.bodySmall.copyWith(
+                  color: AppColors.textSecondary,
+                ),
               ),
             ),
           ],
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           const Divider(color: AppColors.calendarDivider, height: 1),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           const Wrap(
             alignment: WrapAlignment.center,
-            spacing: 12,
-            runSpacing: 10,
+            spacing: 18,
+            runSpacing: 12,
             children: [
-              _LegendDot('Today', AppColors.employeePrimary, outlined: true),
-              _LegendDot('Present', AppColors.attendancePresent),
-              _LegendDot('Absent', AppColors.attendanceAbsent),
-              _LegendDot('On Leave', AppColors.attendanceLeave),
-              _LegendDot('Half Day', AppColors.calendarLegendHalfDay),
-              _LegendDot('Week Off', AppColors.attendanceWeekOff),
-              _LegendDot('Holiday', AppColors.calendarLegendHoliday),
-              _LegendDot('Late', AppColors.calendarWarning),
-              _LegendDot('Punch Error', AppColors.error),
-              _LegendDot(
+              _LegendItem(
+                'Today',
+                _StatusMark(
+                  category: 'today',
+                  color: AppColors.employeePrimary,
+                ),
+              ),
+              _LegendItem(
+                'Present',
+                _StatusMark(
+                  category: 'present',
+                  color: AppColors.attendancePresent,
+                ),
+              ),
+              _LegendItem(
+                'Absent',
+                _StatusMark(
+                  category: 'absent',
+                  color: AppColors.attendanceAbsent,
+                ),
+              ),
+              _LegendItem(
+                'On Leave',
+                _StatusMark(
+                  category: 'leave',
+                  color: AppColors.attendanceLeave,
+                ),
+              ),
+              _LegendItem(
+                'Half Day',
+                _StatusMark(
+                  category: 'half_day',
+                  color: AppColors.calendarLegendHalfDay,
+                ),
+              ),
+              _LegendItem(
+                'Week Off',
+                _StatusMark(
+                  category: 'week_off',
+                  color: AppColors.attendanceWeekOff,
+                ),
+              ),
+              _LegendItem(
+                'Holiday',
+                _StatusMark(
+                  category: 'holiday',
+                  color: AppColors.calendarLegendHoliday,
+                ),
+              ),
+              _LegendItem(
+                'Late',
+                _StatusMark(
+                  category: 'late',
+                  color: AppColors.calendarWarning,
+                ),
+              ),
+              _LegendItem(
+                'Punch Error',
+                _StatusMark(
+                  category: 'punch_error',
+                  color: AppColors.calendarWarning,
+                ),
+              ),
+              _LegendItem(
                 'Sandwich Leave',
-                AppColors.calendarLegendSandwichLeave,
+                _StatusMark(
+                  category: 'sandwich_leave',
+                  color: AppColors.calendarLegendSandwichLeave,
+                ),
               ),
             ],
           ),
@@ -303,26 +428,39 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
     );
   }
 
+  // ───────────────────────── Summary cards ─────────────────────────
+
   Widget _summaryCards(Map<String, int> counts) {
-    const summaries = [
+    final summaries = <(String, String, Color)>[
       ('present', 'Present Days', AppColors.attendancePresent),
       ('absent', 'Absent Days', AppColors.attendanceAbsent),
       ('leave', 'Leave Days', AppColors.attendanceLeave),
+      ('late', 'Late Days', AppColors.calendarWarning),
+      ('half_day', 'Half Days', AppColors.calendarLegendHalfDay),
+      (
+        'sandwich_leave',
+        'Sandwich Leave',
+        AppColors.calendarLegendSandwichLeave
+      ),
+      ('punch_error', 'Punch Errors', AppColors.error),
+      ('week_off', 'Week Offs', AppColors.attendanceWeekOff),
+      ('holiday', 'Holidays', AppColors.calendarLegendHoliday),
     ];
     final available =
         summaries.where((summary) => counts.containsKey(summary.$1)).toList();
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final width = (constraints.maxWidth - 10) / 2;
+        final width = (constraints.maxWidth - 12) / 2;
         return Wrap(
-          spacing: 10,
-          runSpacing: 10,
+          spacing: 12,
+          runSpacing: 12,
           children: available
               .map(
                 (summary) => SizedBox(
                   width: width,
                   child: _summaryCard(
+                    summary.$1,
                     summary.$2,
                     '${counts[summary.$1]}',
                     summary.$3,
@@ -335,29 +473,66 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
     );
   }
 
-  Widget _summaryCard(String title, String value, Color color) {
+  Widget _summaryCard(
+    String category,
+    String title,
+    String value,
+    Color color,
+  ) {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: AppColors.calendarCardBorder),
+        boxShadow: [
+          BoxShadow(
+            color: ink.withValues(alpha: .04),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTextStyles.bodySmall.copyWith(
-              color: AppColors.textSecondary,
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: .12),
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: Center(
+              child: _StatusMark(category: category, color: color, size: 20),
             ),
           ),
-          const SizedBox(height: 6),
-          Text(
-            value,
-            style: AppTextStyles.sectionHeading.copyWith(color: color),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: _inter(
+                    AppTextStyles.bodySmall.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  value,
+                  style: _inter(
+                    AppTextStyles.sectionHeading.copyWith(
+                      color: color,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -373,15 +548,18 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
     return IconButton(
       onPressed: enabled ? onTap : null,
       tooltip: tooltip,
-      icon: Icon(icon),
+      icon: Icon(icon, size: 26),
       style: IconButton.styleFrom(
         backgroundColor: AppColors.calendarButton,
         foregroundColor: ink,
-        minimumSize: const Size(40, 40),
+        shape: const CircleBorder(),
+        minimumSize: const Size(42, 42),
         padding: EdgeInsets.zero,
       ),
     );
   }
+
+  // ───────────────────────── More details ─────────────────────────
 
   Widget _moreDetailsGrid() {
     return GridView.count(
@@ -472,15 +650,17 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
               title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: AppTextStyles.cardTitle.copyWith(color: ink),
+              style: _inter(AppTextStyles.cardTitle.copyWith(color: ink)),
             ),
             const SizedBox(height: 4),
             Text(
               subtitle,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: AppTextStyles.bodySmall.copyWith(
-                color: AppColors.textSecondary,
+              style: _inter(
+                AppTextStyles.bodySmall.copyWith(
+                  color: AppColors.textSecondary,
+                ),
               ),
             ),
           ],
@@ -492,7 +672,7 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
   static Color _statusColor(String? category) {
     switch (category) {
       case 'present':
-        return AppColors.attendancePresent;
+        return AppColors.success;
       case 'late':
         return AppColors.calendarWarning;
       case 'absent':
@@ -515,6 +695,98 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
   }
 }
 
+class _CalendarFlag extends StatelessWidget {
+  const _CalendarFlag({
+    required this.label,
+    required this.icon,
+    required this.color,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: label,
+        child: Icon(icon, color: color, size: 14),
+      );
+}
+
+/// Status logo used in calendar cells, legend and summary cards.
+class _StatusMark extends StatelessWidget {
+  const _StatusMark({
+    required this.category,
+    required this.color,
+    this.size = 12,
+  });
+
+  final String? category;
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    switch (category) {
+      case 'late':
+        return Icon(Icons.watch_later_rounded, color: color, size: size);
+      case 'punch_error':
+        return Icon(Icons.warning_amber_rounded, color: color, size: size);
+      case 'sandwich_leave':
+        return Icon(Icons.lunch_dining_outlined, color: color, size: size);
+      case 'today':
+        return Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: color, width: 2),
+          ),
+        );
+      default:
+        final dot = size * .62;
+        return SizedBox(
+          width: size,
+          height: size,
+          child: Center(
+            child: Container(
+              width: dot,
+              height: dot,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            ),
+          ),
+        );
+    }
+  }
+}
+
+class _LegendItem extends StatelessWidget {
+  const _LegendItem(this.label, this.mark);
+
+  final String label;
+  final Widget mark;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(width: 16, height: 16, child: Center(child: mark)),
+        const SizedBox(width: 6),
+        Text(
+          label,
+          style: GoogleFonts.inter(
+            textStyle: AppTextStyles.bodySmall.copyWith(
+              color: AppColors.employeeText,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _ErrorNotice extends StatelessWidget {
   const _ErrorNotice({required this.message, required this.onRetry});
 
@@ -534,51 +806,23 @@ class _ErrorNotice extends StatelessWidget {
           Expanded(
             child: Text(
               message,
-              style: AppTextStyles.bodySmall.copyWith(
-                color: AppColors.errorDark,
+              style: GoogleFonts.inter(
+                textStyle: AppTextStyles.bodySmall.copyWith(
+                  color: AppColors.errorDark,
+                ),
               ),
             ),
           ),
           if (onRetry != null)
             TextButton(
               onPressed: onRetry,
-              child: Text('Retry', style: AppTextStyles.textButton),
+              child: Text(
+                'Retry',
+                style: GoogleFonts.inter(textStyle: AppTextStyles.textButton),
+              ),
             ),
         ],
       ),
-    );
-  }
-}
-
-class _LegendDot extends StatelessWidget {
-  const _LegendDot(this.label, this.color, {this.outlined = false});
-
-  final String label;
-  final Color color;
-  final bool outlined;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 9,
-          height: 9,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: outlined ? AppColors.surface : color,
-            border: outlined ? Border.all(color: color, width: 1.5) : null,
-          ),
-        ),
-        const SizedBox(width: 6),
-        Text(
-          label,
-          style: AppTextStyles.bodySmall.copyWith(
-            color: AppColors.employeeText,
-          ),
-        ),
-      ],
     );
   }
 }

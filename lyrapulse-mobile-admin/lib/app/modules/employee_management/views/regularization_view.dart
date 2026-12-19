@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/theme/app_colors.dart';
@@ -8,6 +9,8 @@ import '../../../core/theme/app_text_styles.dart';
 import '../controllers/employee_insights_controller.dart';
 import '../models/attendance_day_model.dart';
 
+TextStyle _inter(TextStyle style) => GoogleFonts.inter(textStyle: style);
+
 class RegularizationView extends GetView<EmployeeInsightsController> {
   const RegularizationView({super.key});
 
@@ -15,15 +18,41 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.employeeBackground,
+      floatingActionButton: FloatingActionButton(
+        onPressed: () => _showQuickActions(context),
+        tooltip: 'Quick Actions',
+        backgroundColor: AppColors.primaryBlue,
+        foregroundColor: AppColors.surface,
+        elevation: 4,
+        shape: const CircleBorder(),
+        child: const Icon(Icons.bolt_rounded, size: 30),
+      ),
       body: SafeArea(
         child: Obx(() {
           final date = controller.selectedDate.value;
           final day = controller.selectedAttendanceDay;
           final details = controller.selectedDayDetails;
-          final status = _readText(details['status']) ??
-              day?.classificationDisplay ??
-              day?.status ??
-              'No attendance record';
+          final fullDayRegularized = controller.isSelectedFullDayRegularized;
+          final calendarStatus = day?.classificationDisplay;
+          final calendarCategory = controller.statusCategoryForDay(day) ??
+              EmployeeInsightsController.statusCategory(calendarStatus ?? '');
+          final calendarStatusIsPrimary = const {
+            'leave',
+            'sandwich_leave',
+            'holiday',
+            'week_off',
+            'half_day',
+          }.contains(calendarCategory);
+          final status = fullDayRegularized
+              ? day?.classificationDisplay ?? 'Full Day'
+              : calendarCategory == 'present'
+                  ? 'Present'
+                  : calendarStatusIsPrimary
+                      ? calendarStatus ?? 'No attendance record'
+                      : _readText(details['status']) ??
+                          calendarStatus ??
+                          day?.status ??
+                          'No attendance record';
           final statusColor = _statusColor(status);
 
           return RefreshIndicator(
@@ -34,92 +63,52 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
                 AppDimensions.pagePadding,
                 12,
                 AppDimensions.pagePadding,
-                28,
+                100,
               ),
               children: [
-                _header(context),
-                Padding(
-                  padding: const EdgeInsets.only(left: 56, top: 2),
-                  child: Text(
-                    '${controller.employeeName}'
-                    '${controller.employeeCode.isEmpty ? '' : ' · Emp ${controller.employeeCode}'}',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.body.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 18),
+                _header(context, date),
+                const SizedBox(height: 16),
                 if (controller.isRegularizationLoading.value)
-                  const LinearProgressIndicator(minHeight: 2),
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 10),
+                    child: LinearProgressIndicator(minHeight: 2),
+                  ),
                 if (controller.attendanceActionError.value.isNotEmpty) ...[
-                  const SizedBox(height: 12),
                   _messageBox(
                     controller.attendanceActionError.value,
                     color: AppColors.error,
                     background: AppColors.errorBackground,
                   ),
+                  const SizedBox(height: 12),
                 ],
                 if (controller.attendanceActionMessage.value.isNotEmpty) ...[
-                  const SizedBox(height: 12),
                   _messageBox(
                     controller.attendanceActionMessage.value,
                     color: AppColors.successDark,
                     background: AppColors.successBackground,
                   ),
+                  const SizedBox(height: 12),
                 ],
-                _dateSelector(context, date),
-                const SizedBox(height: 14),
-                _statusCard(status, statusColor),
+                _statusBanner(
+                  context,
+                  status,
+                  statusColor,
+                  fullDayRegularized: fullDayRegularized,
+                ),
                 const SizedBox(height: 14),
                 _workingHoursCard(details, day),
-                const SizedBox(height: 14),
-                _attendanceMoreCard(context),
                 const SizedBox(height: 22),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Your Activity',
-                        style: AppTextStyles.sectionHeading.copyWith(
-                          color: AppColors.employeeInk,
-                        ),
-                      ),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: controller.isAttendanceActionBusy.value ||
-                              !controller.canEditSelectedDate
-                          ? null
-                          : () => _addPunch(context),
-                      icon: const Icon(Icons.add, size: 18),
-                      label: Text(
-                        'Add Punch',
-                        style: AppTextStyles.textButton,
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.primaryBlue,
-                        side: const BorderSide(color: AppColors.primaryBlue),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                _activityTimeline(details, day),
+                _activitySection(context, details, day),
                 if (!controller.canEditSelectedDate) ...[
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 14),
                   Text(
                     'Attendance changes are unavailable for this date or '
                     'your account does not have edit permission.',
-                    style: AppTextStyles.bodySmall.copyWith(
-                      color: AppColors.textSecondary,
+                    textAlign: TextAlign.center,
+                    style: _inter(
+                      AppTextStyles.bodySmall.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
                     ),
                   ),
                 ],
@@ -131,7 +120,11 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
     );
   }
 
-  Widget _header(BuildContext context) {
+  // ───────────────────────── Header ─────────────────────────
+
+  Widget _header(BuildContext context, DateTime? date) {
+    final subtitle = '${controller.employeeName}'
+        '${controller.employeeCode.isEmpty ? '' : ' · ID: ${controller.employeeCode}'}';
     return Row(
       children: [
         IconButton(
@@ -140,255 +133,314 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
           icon: const Icon(Icons.arrow_back),
           color: AppColors.employeeInk,
         ),
-        const SizedBox(width: 4),
+        const SizedBox(width: 2),
         Expanded(
-          child: Text(
-            'Regularization',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTextStyles.screenTitle.copyWith(
-              color: AppColors.employeeInk,
-            ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Regularization',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: _inter(
+                  AppTextStyles.screenTitle.copyWith(
+                    color: AppColors.employeeInk,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: _inter(
+                  AppTextStyles.bodySmall.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
-        IconButton(
-          onPressed: controller.isRegularizationLoading.value
-              ? null
-              : controller.loadSelectedDate,
-          tooltip: 'Refresh selected date',
-          icon: controller.isRegularizationLoading.value
-              ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.refresh),
-        ),
+        const SizedBox(width: 8),
+        _dateChip(context, date),
       ],
     );
   }
 
-  Widget _dateSelector(BuildContext context, DateTime? date) {
-    if (date == null) {
-      return _panel(
-        child: Text(
-          'No attendance date was selected.',
-          style: AppTextStyles.body.copyWith(
-            color: AppColors.textSecondary,
-          ),
-        ),
-      );
-    }
-    final now = DateTime.now();
-    final selectedDay = DateTime(date.year, date.month, date.day);
-    final today = DateTime(now.year, now.month, now.day);
-    final isToday = selectedDay == today;
-    final isTodayOrFuture = !selectedDay.isBefore(today);
-    return _panel(
-      child: Row(
-        children: [
-          IconButton(
-            tooltip: 'Previous date',
-            onPressed: () => controller.selectRegularizationDate(
-              date.subtract(const Duration(days: 1)),
-            ),
-            icon: const Icon(Icons.chevron_left),
-          ),
-          Expanded(
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: () async {
-                final today = DateTime.now();
-                final selected = await showDatePicker(
-                  context: context,
-                  initialDate: date.isAfter(today)
-                      ? DateTime(today.year, today.month, today.day)
-                      : date,
-                  firstDate: DateTime(1900),
-                  lastDate: DateTime(today.year, today.month, today.day),
-                );
-                if (selected != null) {
-                  await controller.selectRegularizationDate(selected);
-                }
-              },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                child: Column(
-                  children: [
-                    Text(
-                      isToday ? 'Today' : 'Selected Date',
-                      style: AppTextStyles.bodySmall.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      DateFormat('EEE, d MMM yyyy').format(date),
-                      textAlign: TextAlign.center,
-                      style: AppTextStyles.cardTitle.copyWith(
-                        color: AppColors.employeeInk,
-                      ),
-                    ),
-                  ],
+  Widget _dateChip(BuildContext context, DateTime? date) {
+    return Material(
+      color: AppColors.insightBasicBackground,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: () async {
+          final today = DateTime.now();
+          final initial = date == null || date.isAfter(today)
+              ? DateTime(today.year, today.month, today.day)
+              : date;
+          final selected = await showDatePicker(
+            context: context,
+            initialDate: initial,
+            firstDate: DateTime(1900),
+            lastDate: DateTime(today.year, today.month, today.day),
+          );
+          if (selected != null) {
+            await controller.selectRegularizationDate(selected);
+          }
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.calendar_today_outlined,
+                size: 16,
+                color: AppColors.primaryBlue,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                date == null
+                    ? 'Select date'
+                    : DateFormat('d MMM yyyy').format(date),
+                style: _inter(
+                  AppTextStyles.label.copyWith(
+                    color: AppColors.primaryBlue,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
-            ),
+            ],
           ),
-          IconButton(
-            tooltip: 'Next date',
-            onPressed: isTodayOrFuture
-                ? null
-                : () => controller.selectRegularizationDate(
-                      date.add(const Duration(days: 1)),
-                    ),
-            icon: const Icon(Icons.chevron_right),
-          ),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _statusCard(String status, Color color) {
-    return _panel(
+  // ───────────────────────── Status banner ─────────────────────────
+
+  Widget _statusBanner(
+    BuildContext context,
+    String status,
+    Color color, {
+    required bool fullDayRegularized,
+  }) {
+    final category = EmployeeInsightsController.statusCategory(status);
+    final text = switch (category) {
+      'present' => 'Full day has been marked',
+      'half_day' => 'Half day has been marked',
+      'absent' => 'Marked as absent',
+      _ => status.isEmpty ? 'No attendance record' : status,
+    };
+    final canEdit = controller.attendanceLog.value?['can_edit'] == true &&
+        controller.selectedAttendanceDay?.editable == true;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: .10),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: color.withValues(alpha: .25)),
+      ),
       child: Row(
         children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: .12),
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: Icon(Icons.fact_check_outlined, color: color),
-          ),
-          const SizedBox(width: 12),
+          Icon(Icons.fact_check_outlined, color: color, size: 22),
+          const SizedBox(width: 10),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Attendance Status',
-                  style: AppTextStyles.bodySmall.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
+            child: Text(
+              text,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: _inter(
+                AppTextStyles.cardTitle.copyWith(
+                  color: AppColors.employeeInk,
+                  fontWeight: FontWeight.w600,
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  status.isEmpty ? 'No attendance record' : status,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTextStyles.cardTitle.copyWith(color: color),
-                ),
-              ],
+              ),
             ),
           ),
-          if (controller.attendanceLog.value?['can_edit'] == true &&
-              controller.selectedAttendanceDay?.editable == true)
+          if (fullDayRegularized)
+            Tooltip(
+              message: 'Remove Full Day regularization',
+              child: IconButton(
+                onPressed: canEdit && !controller.isAttendanceActionBusy.value
+                    ? () => _confirmRemoveFullDay(context)
+                    : null,
+                tooltip: 'Remove Full Day regularization',
+                icon: controller.isAttendanceActionBusy.value
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.delete_outline_rounded),
+              ),
+            )
+          else if (canEdit)
             const Icon(Icons.verified_user_outlined, color: AppColors.muted),
         ],
       ),
     );
   }
 
+  // ───────────────────────── Working hours ─────────────────────────
+
   Widget _workingHoursCard(
     Map<String, dynamic> details,
     AttendanceDayModel? day,
   ) {
-    final workingSeconds =
-        _readInt(details['working_seconds']) ?? day?.workingSeconds;
+    final selectedDate = controller.selectedDate.value;
+    final workingSeconds = controller.isSelectedFullDayRegularized
+        ? selectedDate == null
+            ? null
+            : controller.assignedShiftDurationSecondsFor(selectedDate)
+        : _readInt(details['working_seconds']) ?? day?.workingSeconds;
     final breakSeconds =
         _readInt(details['break_seconds']) ?? day?.breakSeconds;
-    final workDisplay =
-        _readText(details['working_hours_display']) ?? day?.workingHoursDisplay;
     final breakDisplay =
         _readText(details['break_hours_display']) ?? day?.breakHoursDisplay;
 
-    return _panel(
+    String two(int v) => v.toString().padLeft(2, '0');
+    final hours = workingSeconds == null ? '--' : two(workingSeconds ~/ 3600);
+    final minutes =
+        workingSeconds == null ? '--' : two((workingSeconds % 3600) ~/ 60);
+    final seconds = workingSeconds == null ? '--' : two(workingSeconds % 60);
+
+    final breakText = breakSeconds == null
+        ? (breakDisplay ?? '--')
+        : '${breakSeconds ~/ 3600}h:${two((breakSeconds % 3600) ~/ 60)}m';
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(color: AppColors.employeeCardBorder),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.employeeInk.withValues(alpha: .06),
+            blurRadius: 22,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.schedule_rounded,
-                color: AppColors.primaryBlue,
-              ),
-              const SizedBox(width: 9),
-              Text(
-                'Working Hours',
-                style: AppTextStyles.sectionHeading.copyWith(
-                  color: AppColors.employeeInk,
+          Padding(
+            padding: const EdgeInsets.only(left: 4),
+            child: Text(
+              'WORKING HOURS',
+              style: _inter(
+                AppTextStyles.label.copyWith(
+                  color: AppColors.textSecondary,
+                  letterSpacing: 1.4,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _timeUnit(hours, 'HOUR'),
+              _timeSeparator(),
+              _timeUnit(minutes, 'MIN'),
+              _timeSeparator(),
+              _timeUnit(seconds, 'SEC'),
             ],
           ),
           const SizedBox(height: 16),
-          if (workingSeconds != null)
-            Row(
-              children: [
-                _durationPart(
-                  'Hours',
-                  '${workingSeconds ~/ 3600}',
-                ),
-                _durationPart(
-                  'Minutes',
-                  '${(workingSeconds % 3600) ~/ 60}',
-                ),
-                _durationPart(
-                  'Seconds',
-                  '${workingSeconds % 60}',
-                ),
-              ],
-            )
-          else
-            Text(
-              workDisplay ?? 'Working hours not available',
-              style: AppTextStyles.title.copyWith(
-                color: AppColors.employeeInk,
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            decoration: BoxDecoration(
+              color: AppColors.calendarWarning.withValues(alpha: .10),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: AppColors.calendarWarning.withValues(alpha: .28),
               ),
             ),
-          const Divider(height: 24),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Break Duration',
-                  style: AppTextStyles.body.copyWith(
-                    color: AppColors.textSecondary,
+            child: Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: AppColors.calendarWarning.withValues(alpha: .18),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: const Icon(
+                    Icons.schedule_rounded,
+                    size: 20,
+                    color: AppColors.calendarWarning,
                   ),
                 ),
-              ),
-              Text(
-                breakSeconds == null
-                    ? breakDisplay ?? 'Not available'
-                    : _formatDuration(breakSeconds),
-                style: AppTextStyles.label.copyWith(
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'BREAK',
+                    style: _inter(
+                      AppTextStyles.label.copyWith(
+                        color: AppColors.textSecondary,
+                        letterSpacing: 1.2,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+                Text(
+                  breakText,
+                  style: _inter(
+                    AppTextStyles.cardTitle.copyWith(
+                      color: AppColors.employeeInk,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _timeUnit(String value, String label) {
+    return Expanded(
+      child: Column(
+        children: [
+          Container(
+            height: 76,
+            width: double.infinity,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: AppColors.surfaceMuted,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Text(
+              value,
+              style: _inter(
+                AppTextStyles.screenTitle.copyWith(
+                  fontSize: 36,
+                  fontWeight: FontWeight.w800,
                   color: AppColors.employeeInk,
                 ),
               ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _durationPart(String label, String value) {
-    return Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            value,
-            style: AppTextStyles.sectionHeading.copyWith(
-              color: AppColors.primaryBlue,
             ),
           ),
-          const SizedBox(height: 3),
+          const SizedBox(height: 10),
           Text(
             label,
-            style: AppTextStyles.bodySmall.copyWith(
-              color: AppColors.textSecondary,
+            style: _inter(
+              AppTextStyles.bodySmall.copyWith(
+                color: AppColors.textSecondary,
+                letterSpacing: 1.2,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],
@@ -396,66 +448,29 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
     );
   }
 
-  Widget _attendanceMoreCard(BuildContext context) {
-    return Material(
-      color: AppColors.surface,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        onTap: () => _showQuickActions(context),
-        borderRadius: BorderRadius.circular(18),
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: AppColors.employeeCardBorder),
+  Widget _timeSeparator() {
+    Widget dot() => Container(
+          width: 5,
+          height: 5,
+          decoration: const BoxDecoration(
+            color: AppColors.borderStrong,
+            shape: BoxShape.circle,
           ),
-          child: Row(
-            children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: AppColors.insightBasicBackground,
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: const Icon(
-                  Icons.more_time_rounded,
-                  color: AppColors.primaryBlue,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Attendance & More',
-                      style: AppTextStyles.cardTitle.copyWith(
-                        color: AppColors.employeeInk,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      'Regularization quick actions',
-                      style: AppTextStyles.bodySmall.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(
-                Icons.chevron_right,
-                color: AppColors.calendarIconMuted,
-              ),
-            ],
-          ),
-        ),
+        );
+    return SizedBox(
+      width: 18,
+      height: 76,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [dot(), const SizedBox(height: 8), dot()],
       ),
     );
   }
 
-  Widget _activityTimeline(
+  // ───────────────────────── Activity ─────────────────────────
+
+  Widget _activitySection(
+    BuildContext context,
     Map<String, dynamic> details,
     AttendanceDayModel? day,
   ) {
@@ -466,26 +481,135 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
             .map(Map<String, dynamic>.from)
             .toList()
         : day?.sessions ?? const <Map<String, dynamic>>[];
+    final canAdd = !controller.isAttendanceActionBusy.value &&
+        controller.canEditSelectedDate;
+
     if (sessions.isEmpty) {
-      return _panel(
-        child: Text(
-          'No punch activity was returned for this date.',
-          style: AppTextStyles.body.copyWith(
-            color: AppColors.textSecondary,
+      return _emptyPunchState(context, canAdd);
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Your Activity',
+                style: _inter(
+                  AppTextStyles.sectionHeading.copyWith(
+                    color: AppColors.employeeInk,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+            OutlinedButton.icon(
+              onPressed: canAdd ? () => _addPunch(context) : null,
+              icon: const Icon(Icons.add, size: 18),
+              label: Text('Add Punch', style: _inter(AppTextStyles.textButton)),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.primaryBlue,
+                side: const BorderSide(color: AppColors.primaryBlue),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        _panel(
+          child: Column(
+            children: [
+              for (var index = 0; index < sessions.length; index++)
+                _sessionTimelineItem(
+                  sessions[index],
+                  index == sessions.length - 1,
+                ),
+            ],
           ),
         ),
-      );
-    }
-    return _panel(
-      child: Column(
-        children: [
-          for (var index = 0; index < sessions.length; index++)
-            _sessionTimelineItem(
-              sessions[index],
-              index == sessions.length - 1,
+      ],
+    );
+  }
+
+  Widget _emptyPunchState(BuildContext context, bool canAdd) {
+    return Column(
+      children: [
+        const Divider(color: AppColors.border, height: 1),
+        const SizedBox(height: 36),
+        Container(
+          width: 150,
+          height: 150,
+          decoration: const BoxDecoration(
+            color: AppColors.insightBasicBackground,
+            shape: BoxShape.circle,
+          ),
+          child: Center(
+            child: Container(
+              width: 84,
+              height: 84,
+              decoration: BoxDecoration(
+                color: AppColors.surface.withValues(alpha: .7),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.folder_open_rounded,
+                size: 44,
+                color: AppColors.primaryBlue,
+              ),
             ),
-        ],
-      ),
+          ),
+        ),
+        const SizedBox(height: 22),
+        Text(
+          'No Punch',
+          style: _inter(
+            AppTextStyles.sectionHeading.copyWith(
+              color: AppColors.employeeInk,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Text(
+            "It's all empty here. No punch has been registered so far",
+            textAlign: TextAlign.center,
+            style: _inter(
+              AppTextStyles.body.copyWith(
+                color: AppColors.textSecondary,
+                height: 1.4,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 26),
+        ElevatedButton(
+          onPressed: canAdd ? () => _addPunch(context) : null,
+          style: ElevatedButton.styleFrom(
+            minimumSize: const Size(190, 52),
+            backgroundColor: AppColors.primaryBlue,
+            foregroundColor: AppColors.surface,
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+          child: Text(
+            'Add Punch',
+            style: _inter(
+              AppTextStyles.button.copyWith(fontWeight: FontWeight.w600),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -562,8 +686,10 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
                         if (source != null) 'Method: $source',
                         if (location != null) 'Location: $location',
                       ].join(' · '),
-                      style: AppTextStyles.bodySmall.copyWith(
-                        color: AppColors.textSecondary,
+                      style: _inter(
+                        AppTextStyles.bodySmall.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
                       ),
                     ),
                   ],
@@ -590,21 +716,27 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
         Icon(icon, size: 18, color: color),
         const SizedBox(width: 8),
         Expanded(
-          child: Text(label, style: AppTextStyles.body.copyWith(color: color)),
+          child: Text(
+            label,
+            style: _inter(AppTextStyles.body.copyWith(color: color)),
+          ),
         ),
         Text(
           formattedTime,
-          style: AppTextStyles.label.copyWith(color: AppColors.employeeInk),
+          style: _inter(
+            AppTextStyles.label.copyWith(color: AppColors.employeeInk),
+          ),
         ),
       ],
     );
   }
 
+  // ───────────────────────── Actions ─────────────────────────
+
   Future<void> _addPunch(BuildContext context) async {
-    final initialTime = TimeOfDay.now();
     final time = await showTimePicker(
       context: context,
-      initialTime: initialTime,
+      initialTime: TimeOfDay.now(),
       helpText:
           'Add ${controller.nextPunchAction == 'CHECK_IN' ? 'Punch In' : 'Punch Out'}',
     );
@@ -618,11 +750,40 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
       isScrollControlled: true,
       backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (_) => _QuickActionsSheet(controller: controller),
     );
   }
+
+  Future<void> _confirmRemoveFullDay(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Remove Full Day?'),
+        content: const Text(
+          'This removes the manual Full Day regularization and restores the '
+          'attendance result from the original punches. Punch records will '
+          'not be deleted.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await controller.removeFullDayRegularization();
+    }
+  }
+
+  // ───────────────────────── Helpers ─────────────────────────
 
   Widget _panel({required Widget child}) {
     return Container(
@@ -630,7 +791,7 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: AppColors.employeeCardBorder),
       ),
       child: child,
@@ -643,6 +804,7 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
     required Color background,
   }) {
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: background,
@@ -650,7 +812,7 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
       ),
       child: Text(
         message,
-        style: AppTextStyles.bodySmall.copyWith(color: color),
+        style: _inter(AppTextStyles.bodySmall.copyWith(color: color)),
       ),
     );
   }
@@ -664,13 +826,6 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
   static int? _readInt(dynamic value) {
     if (value is int) return value;
     return value == null ? null : int.tryParse('$value');
-  }
-
-  static String _formatDuration(int seconds) {
-    final hours = seconds ~/ 3600;
-    final minutes = (seconds % 3600) ~/ 60;
-    final remainder = seconds % 60;
-    return '${hours}h ${minutes}m ${remainder}s';
   }
 
   static Color _statusColor(String? status) {
@@ -692,12 +847,14 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
       case 'holiday':
         return AppColors.calendarLegendHoliday;
       case 'punch_error':
-        return AppColors.error;
+        return AppColors.calendarWarning;
       default:
-        return AppColors.textSecondary;
+        return AppColors.primaryBlue;
     }
   }
 }
+
+// ───────────────────────── Quick Actions sheet ─────────────────────────
 
 class _QuickActionsSheet extends StatefulWidget {
   const _QuickActionsSheet({required this.controller});
@@ -711,19 +868,34 @@ class _QuickActionsSheet extends StatefulWidget {
 class _QuickActionsSheetState extends State<_QuickActionsSheet> {
   String? _selectedCode;
   bool _isSubmitting = false;
+  final _leaveTypeController = TextEditingController();
+  final _leaveReasonController = TextEditingController();
+  String _leaveDuration = 'FULL_DAY';
+
+  @override
+  void dispose() {
+    _leaveTypeController.dispose();
+    _leaveReasonController.dispose();
+    super.dispose();
+  }
+
+  void _select(String code) {
+    if (!widget.controller.canEditSelectedDate || _isSubmitting) return;
+    setState(() => _selectedCode = code);
+  }
 
   @override
   Widget build(BuildContext context) {
     final canEdit = widget.controller.canEditSelectedDate;
     return DraggableScrollableSheet(
       expand: false,
-      initialChildSize: .78,
+      initialChildSize: .8,
       minChildSize: .45,
       maxChildSize: .95,
       builder: (context, scrollController) => Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+            padding: const EdgeInsets.fromLTRB(20, 12, 16, 8),
             child: Column(
               children: [
                 Container(
@@ -734,19 +906,60 @@ class _QuickActionsSheetState extends State<_QuickActionsSheet> {
                     borderRadius: BorderRadius.circular(4),
                   ),
                 ),
-                const SizedBox(height: 16),
-                Text(
-                  'Quick Actions',
-                  style: AppTextStyles.sectionHeading.copyWith(
-                    color: AppColors.employeeInk,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Pick an action to apply.',
-                  style: AppTextStyles.body.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: AppColors.insightBasicBackground,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: const Icon(
+                        Icons.bolt_rounded,
+                        color: AppColors.primaryBlue,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Quick Actions',
+                            style: _inter(
+                              AppTextStyles.cardTitle.copyWith(
+                                color: AppColors.employeeInk,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Pick an action to apply',
+                            style: _inter(
+                              AppTextStyles.bodySmall.copyWith(
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: _isSubmitting
+                          ? null
+                          : () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close_rounded),
+                      style: IconButton.styleFrom(
+                        backgroundColor: AppColors.surfaceMuted,
+                        foregroundColor: AppColors.employeeInk,
+                        shape: const CircleBorder(),
+                        minimumSize: const Size(44, 44),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -754,126 +967,192 @@ class _QuickActionsSheetState extends State<_QuickActionsSheet> {
           Expanded(
             child: ListView(
               controller: scrollController,
-              padding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
+              padding: const EdgeInsets.fromLTRB(18, 8, 18, 16),
               children: [
                 _sectionLabel('ATTENDANCE'),
-                const SizedBox(height: 8),
-                RadioGroup<String>(
-                  groupValue: _selectedCode,
-                  onChanged: canEdit && !_isSubmitting
-                      ? (value) => setState(() => _selectedCode = value)
-                      : (_) {},
-                  child: const Column(
+                const SizedBox(height: 10),
+                _OptionTile(
+                  icon: Icons.check_circle_outline_rounded,
+                  color: AppColors.attendancePresent,
+                  title: 'Full Day',
+                  selected: _selectedCode == 'FD',
+                  onTap: () => _select('FD'),
+                ),
+                _OptionTile(
+                  icon: Icons.brightness_6_rounded,
+                  color: AppColors.calendarLegendHalfDay,
+                  title: 'Half Day',
+                  selected: _selectedCode == 'HD',
+                  onTap: () => _select('HD'),
+                ),
+                _OptionTile(
+                  icon: Icons.event_busy_rounded,
+                  color: AppColors.attendanceAbsent,
+                  title: 'Absent',
+                  selected: _selectedCode == 'A',
+                  onTap: () => _select('A'),
+                ),
+                _OptionTile(
+                  icon: Icons.event_available_rounded,
+                  color: AppColors.attendanceLeave,
+                  title: 'Leave',
+                  subtitle: 'Mark leave for the selected date',
+                  selected: _selectedCode == 'LEAVE',
+                  onTap: () => _select('LEAVE'),
+                ),
+                if (_selectedCode == 'LEAVE') ...[
+                  const SizedBox(height: 4),
+                  TextField(
+                    controller: _leaveTypeController,
+                    textCapitalization: TextCapitalization.words,
+                    maxLength: 40,
+                    decoration: const InputDecoration(
+                      labelText: 'Leave type',
+                      hintText: 'For example, Annual',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _leaveReasonController,
+                    minLines: 2,
+                    maxLines: 3,
+                    maxLength: 2000,
+                    decoration: const InputDecoration(
+                      labelText: 'Reason',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 10,
                     children: [
-                      _ActionChoice(
-                        code: 'FD',
-                        title: 'Full Day',
-                        subtitle: 'Mark this date as a full attendance day.',
-                        icon: Icons.check_circle_outline,
-                        color: AppColors.attendancePresent,
+                      ChoiceChip(
+                        label: const Text('Full Day'),
+                        selected: _leaveDuration == 'FULL_DAY',
+                        onSelected: _isSubmitting
+                            ? null
+                            : (_) => setState(
+                                  () => _leaveDuration = 'FULL_DAY',
+                                ),
                       ),
-                      _ActionChoice(
-                        code: 'HD',
-                        title: 'Half Day',
-                        subtitle: 'Mark this date as a half day.',
-                        icon: Icons.timelapse_rounded,
-                        color: AppColors.calendarLegendHalfDay,
-                      ),
-                      _ActionChoice(
-                        code: 'A',
-                        title: 'Absent',
-                        subtitle: 'Mark this date as absent.',
-                        icon: Icons.cancel_outlined,
-                        color: AppColors.attendanceAbsent,
+                      ChoiceChip(
+                        label: const Text('Half Day'),
+                        selected: _leaveDuration == 'HALF_DAY',
+                        onSelected: _isSubmitting
+                            ? null
+                            : (_) => setState(
+                                  () => _leaveDuration = 'HALF_DAY',
+                                ),
                       ),
                     ],
                   ),
-                ),
-                const SizedBox(height: 16),
+                ],
+                const SizedBox(height: 14),
                 _sectionLabel('OTHER OPTIONS'),
-                const SizedBox(height: 8),
-                const _UnavailableAction(
+                const SizedBox(height: 10),
+                const _OptionTile(
+                  icon: Icons.schedule_rounded,
+                  color: AppColors.primaryBlue,
                   title: 'Add Working Hours',
-                  subtitle: 'No manual working-hours adjustment API.',
-                  icon: Icons.more_time,
+                  enabled: false,
                 ),
-                const _UnavailableAction(
+                const _OptionTile(
+                  icon: Icons.payments_rounded,
+                  color: AppColors.attendancePresent,
                   title: 'Convert To Paid Leave',
-                  subtitle: 'No employee paid-leave conversion API.',
-                  icon: Icons.beach_access_outlined,
+                  enabled: false,
                 ),
-                const _UnavailableAction(
+                const _OptionTile(
+                  icon: Icons.warning_rounded,
+                  color: AppColors.error,
                   title: 'Penalty',
-                  subtitle: 'No penalty API is available.',
-                  icon: Icons.warning_amber_rounded,
+                  enabled: false,
                 ),
                 if (!canEdit) ...[
                   const SizedBox(height: 8),
                   Text(
                     'This account cannot change attendance for the selected date.',
-                    style: AppTextStyles.bodySmall.copyWith(
-                      color: AppColors.error,
+                    style: _inter(
+                      AppTextStyles.bodySmall.copyWith(color: AppColors.error),
                     ),
                   ),
                 ],
               ],
             ),
           ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(18, 10, 18, 14),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: _isSubmitting
-                          ? null
-                          : () => Navigator.of(context).pop(),
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(48),
-                        foregroundColor: AppColors.primaryBlue,
-                        side: const BorderSide(color: AppColors.primaryBlue),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+          Container(
+            decoration: const BoxDecoration(
+              color: AppColors.surface,
+              border: Border(top: BorderSide(color: AppColors.border)),
+            ),
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 12, 18, 14),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: _isSubmitting
+                            ? null
+                            : () => Navigator.of(context).pop(),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(52),
+                          foregroundColor: AppColors.primaryBlue,
+                          side: const BorderSide(color: AppColors.primaryBlue),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
-                      ),
-                      child: Text(
-                        'Cancel',
-                        style: AppTextStyles.button.copyWith(
-                          color: AppColors.primaryBlue,
+                        child: Text(
+                          'Cancel',
+                          style: _inter(
+                            AppTextStyles.button.copyWith(
+                              color: AppColors.primaryBlue,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: ElevatedButton(
-                      onPressed:
-                          _selectedCode == null || !canEdit || _isSubmitting
-                              ? null
-                              : _submit,
-                      style: ElevatedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(48),
-                        backgroundColor: AppColors.primaryBlue,
-                        foregroundColor: AppColors.surface,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed:
+                            _selectedCode == null || !canEdit || _isSubmitting
+                                ? null
+                                : _submit,
+                        style: ElevatedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(52),
+                          backgroundColor: AppColors.primaryBlue,
+                          foregroundColor: AppColors.surface,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
-                      ),
-                      child: _isSubmitting
-                          ? const SizedBox(
-                              width: 19,
-                              height: 19,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: AppColors.surface,
+                        child: _isSubmitting
+                            ? const SizedBox(
+                                width: 19,
+                                height: 19,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: AppColors.surface,
+                                ),
+                              )
+                            : Text(
+                                'Done',
+                                style: _inter(
+                                  AppTextStyles.button.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
                               ),
-                            )
-                          : Text('Done', style: AppTextStyles.button),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -886,7 +1165,13 @@ class _QuickActionsSheetState extends State<_QuickActionsSheet> {
     final code = _selectedCode;
     if (code == null) return;
     setState(() => _isSubmitting = true);
-    final saved = await widget.controller.applyAttendanceAction(code);
+    final saved = code == 'LEAVE'
+        ? await widget.controller.markLeaveForSelectedDate(
+            leaveType: _leaveTypeController.text,
+            duration: _leaveDuration,
+            reason: _leaveReasonController.text,
+          )
+        : await widget.controller.applyAttendanceAction(code);
     if (!mounted) return;
     if (saved) Navigator.of(context).pop();
     if (!saved && widget.controller.attendanceActionError.value.isNotEmpty) {
@@ -896,95 +1181,119 @@ class _QuickActionsSheetState extends State<_QuickActionsSheet> {
         snackPosition: SnackPosition.BOTTOM,
       );
     }
-    setState(() => _isSubmitting = false);
+    if (mounted) setState(() => _isSubmitting = false);
   }
 
-  Widget _sectionLabel(String label) => Text(
-        label,
-        style: AppTextStyles.label.copyWith(
-          color: AppColors.textSecondary,
-          letterSpacing: 1,
+  Widget _sectionLabel(String label) => Padding(
+        padding: const EdgeInsets.only(left: 2),
+        child: Text(
+          label,
+          style: _inter(
+            AppTextStyles.label.copyWith(
+              color: AppColors.textSecondary,
+              letterSpacing: 1.4,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         ),
       );
 }
 
-class _ActionChoice extends StatelessWidget {
-  const _ActionChoice({
-    required this.code,
-    required this.title,
-    required this.subtitle,
+class _OptionTile extends StatelessWidget {
+  const _OptionTile({
     required this.icon,
     required this.color,
+    required this.title,
+    this.subtitle,
+    this.selected = false,
+    this.enabled = true,
+    this.onTap,
   });
 
-  final String code;
-  final String title;
-  final String subtitle;
   final IconData icon;
   final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    final selected = RadioGroup.maybeOf<String>(context)?.groupValue == code;
-    return Card(
-      elevation: 0,
-      margin: const EdgeInsets.only(bottom: 8),
-      color: AppColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(
-          color: selected ? AppColors.primaryBlue : AppColors.surfaceBorder,
-          width: selected ? 1.5 : 1,
-        ),
-      ),
-      child: RadioListTile<String>(
-        value: code,
-        dense: true,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        title: Text(title, style: AppTextStyles.cardTitle),
-        subtitle: Text(
-          subtitle,
-          style: AppTextStyles.bodySmall.copyWith(height: 1.35),
-        ),
-        secondary: Icon(icon, color: color),
-      ),
-    );
-  }
-}
-
-class _UnavailableAction extends StatelessWidget {
-  const _UnavailableAction({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-  });
-
   final String title;
-  final String subtitle;
-  final IconData icon;
+  final String? subtitle;
+  final bool selected;
+  final bool enabled;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      elevation: 0,
-      margin: const EdgeInsets.only(bottom: 8),
-      color: AppColors.surfaceMuted,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: AppColors.surfaceBorder),
-      ),
-      child: ListTile(
-        enabled: false,
-        leading: Icon(icon, color: AppColors.muted),
-        title: Text(
-          title,
-          style: AppTextStyles.cardTitle.copyWith(color: AppColors.muted),
+    return Opacity(
+      opacity: enabled ? 1 : .5,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: selected ? AppColors.primaryBlue : AppColors.surfaceBorder,
+            width: selected ? 1.6 : 1,
+          ),
         ),
-        subtitle: Text(
-          subtitle,
-          style: AppTextStyles.bodySmall.copyWith(color: AppColors.muted),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: enabled ? onTap : null,
+            borderRadius: BorderRadius.circular(16),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: .12),
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: Icon(icon, color: color, size: 22),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: _inter(
+                            AppTextStyles.cardTitle.copyWith(
+                              color: AppColors.employeeInk,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        if (subtitle != null) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            subtitle!,
+                            style: _inter(
+                              AppTextStyles.bodySmall.copyWith(
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (enabled)
+                    Icon(
+                      selected
+                          ? Icons.radio_button_checked
+                          : Icons.radio_button_unchecked,
+                      color: selected
+                          ? AppColors.primaryBlue
+                          : AppColors.borderStrong,
+                    )
+                  else
+                    const Icon(Icons.lock_outline, color: AppColors.muted),
+                ],
+              ),
+            ),
+          ),
         ),
-        trailing: const Icon(Icons.lock_outline, color: AppColors.muted),
       ),
     );
   }
