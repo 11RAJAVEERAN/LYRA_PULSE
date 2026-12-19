@@ -171,7 +171,13 @@ class AttendanceAdjustment(models.Model):
 
 
 class AttendanceAdjustmentAudit(models.Model):
-    adjustment = models.ForeignKey(AttendanceAdjustment, on_delete=models.PROTECT, related_name="audit_entries")
+    adjustment = models.ForeignKey(
+        AttendanceAdjustment,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="audit_entries",
+    )
     employee = models.ForeignKey(Employee, on_delete=models.PROTECT, related_name="attendance_adjustment_audits")
     attendance_date = models.DateField()
     previous_code = models.CharField(max_length=2, choices=AttendanceAdjustment.Code.choices, null=True, blank=True)

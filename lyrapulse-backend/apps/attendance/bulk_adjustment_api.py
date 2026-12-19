@@ -18,7 +18,11 @@ from apps.branches.models import Branch
 from apps.common.responses import success_response
 from apps.employees.models import Employee
 
-from .attendance_adjustment_service import apply_attendance_adjustments, week_off_pairs as _week_off_pairs
+from .attendance_adjustment_service import (
+    apply_attendance_adjustments,
+    remove_full_day_adjustment,
+    week_off_pairs as _week_off_pairs,
+)
 from .models import Attendance, AttendanceAdjustment
 
 MAX_GRID_DAYS = 31
@@ -171,6 +175,26 @@ class AttendanceAdjustmentBulkUpdateView(APIView):
         changes = serializer.validated_data["changes"]
         changed = apply_attendance_adjustments(request.user, changes)
         return success_response({"saved": changed}, f"Saved {changed} attendance adjustment(s).")
+
+
+class FullDayAdjustmentDeleteSerializer(serializers.Serializer):
+    attendance_date = serializers.DateField()
+
+
+class FullDayAdjustmentDeleteView(APIView):
+    permission_classes = [IsAuthenticated, CanChangeEmployees]
+
+    def delete(self, request, employee_id, attendance_date):
+        serializer = FullDayAdjustmentDeleteSerializer(
+            data={"attendance_date": attendance_date},
+        )
+        serializer.is_valid(raise_exception=True)
+        data = remove_full_day_adjustment(
+            request.user,
+            employee_id=employee_id,
+            attendance_date=serializer.validated_data["attendance_date"],
+        )
+        return success_response(data, "Full Day regularization removed.")
 
 
 class AttendanceAdjustmentExportView(APIView):

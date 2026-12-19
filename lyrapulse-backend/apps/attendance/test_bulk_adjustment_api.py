@@ -6,7 +6,7 @@ from openpyxl import load_workbook
 
 from apps.shifts.models import AssignmentWeekOff, Shift, ShiftAssignment
 
-from .models import AttendanceAdjustment, AttendanceAdjustmentAudit
+from .models import Attendance, AttendanceAdjustment, AttendanceAdjustmentAudit
 from .test_admin_api import AdminAttendanceTestCase
 
 
@@ -51,6 +51,51 @@ class BulkAttendanceAdjustmentApiTests(AdminAttendanceTestCase):
         self.assertEqual(audit.actor, self.admin_all)
         self.arun_att.refresh_from_db()
         self.assertEqual(self.arun_att.check_in_at, before)
+
+    def test_full_day_regularization_can_be_removed_without_deleting_punches(self):
+        check_in = self.arun_att.check_in_at
+        save = self.api(self.admin_all).post(SAVE, {"changes": [
+            {
+                "employee_id": self.arun.pk,
+                "attendance_date": self.today.isoformat(),
+                "code": "FD",
+            },
+        ]}, format="json")
+        self.assertEqual(save.status_code, 200, save.content)
+        self.assertEqual(save.json()["data"]["saved"], 1)
+
+        adjustment = AttendanceAdjustment.objects.get(
+            employee=self.arun,
+            attendance_date=self.today,
+        )
+        self.assertEqual(adjustment.code, "FD")
+        adjustment_url = (
+            f"/api/v1/attendance/admin/{self.arun.pk}/"
+            f"adjustments/{self.today.isoformat()}/"
+        )
+        removed = self.api(self.admin_all).delete(adjustment_url)
+        self.assertEqual(removed.status_code, 200, removed.content)
+        self.assertEqual(
+            removed.json()["data"]["attendance_date"],
+            self.today.isoformat(),
+        )
+        self.assertFalse(AttendanceAdjustment.objects.filter(
+            employee=self.arun,
+            attendance_date=self.today,
+        ).exists())
+
+        audits = AttendanceAdjustmentAudit.objects.filter(
+            employee=self.arun,
+            attendance_date=self.today,
+        ).order_by("changed_at", "pk")
+        self.assertEqual(audits.count(), 2)
+        self.assertIsNone(audits.last().adjustment_id)
+        self.arun_att.refresh_from_db()
+        self.assertEqual(self.arun_att.check_in_at, check_in)
+        self.assertTrue(Attendance.objects.filter(
+            employee=self.arun,
+            attendance_date=self.today,
+        ).exists())
 
     def test_batch_is_atomic_and_rejects_out_of_scope_employee(self):
         response = self.api(self.admin_a).post(SAVE, {"changes": [

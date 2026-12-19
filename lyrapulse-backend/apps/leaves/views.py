@@ -3,7 +3,7 @@ from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -12,9 +12,15 @@ from apps.accounts.permissions import CanChangeEmployees, CanViewEmployees, IsEm
 from apps.accounts.scope import scope_queryset
 from apps.common.responses import success_response
 from apps.employees.models import Employee
+from apps.attendance.models import AttendanceAdjustment
 
 from .models import LeaveRequest
-from .serializers import DecisionSerializer, LeaveCreateSerializer, LeaveRequestSerializer
+from .serializers import (
+    AdminLeaveMarkSerializer,
+    DecisionSerializer,
+    LeaveCreateSerializer,
+    LeaveRequestSerializer,
+)
 
 
 class MyLeavesView(APIView):
@@ -121,6 +127,62 @@ class ApprovalDecisionView(APIView):
             leave.review_note = serializer.validated_data.get("note", "")
             leave.save(update_fields=["status", "reviewed_by", "reviewed_at", "review_note"])
         return success_response(LeaveRequestSerializer(leave).data, f"Leave {leave.get_status_display().lower()}.")
+
+
+class AdminLeaveMarkView(APIView):
+    permission_classes = [IsAuthenticated, CanChangeEmployees]
+
+    def post(self, request):
+        request_serializer = AdminLeaveMarkSerializer(data=request.data)
+        request_serializer.is_valid(raise_exception=True)
+        values = request_serializer.validated_data
+        with transaction.atomic():
+            employees = scope_queryset(
+                Employee.objects.select_for_update().filter(is_active=True),
+                request.user,
+                "branch",
+            )
+            employee = employees.filter(pk=values["employee_id"]).first()
+            if employee is None:
+                raise NotFound("Employee not found.")
+            if employee.branch_id is None:
+                raise ValidationError({"employee_id": "An employee branch is required to mark leave."})
+            day = values["start_date"]
+            if day > timezone.localdate():
+                raise ValidationError({"start_date": "Future attendance dates cannot be regularized."})
+            if employee.joining_date and day < employee.joining_date:
+                raise ValidationError({"start_date": "Leave cannot be added before the employee's joining date."})
+            if AttendanceAdjustment.objects.filter(
+                employee=employee,
+                attendance_date=day,
+            ).exists():
+                raise ValidationError({
+                    "attendance_date": "Remove the existing attendance regularization before marking leave."
+                })
+
+            leave_serializer = LeaveCreateSerializer(
+                data={
+                    "leave_type": values["leave_type"],
+                    "start_date": values["start_date"],
+                    "end_date": values["end_date"],
+                    "duration": values["duration"],
+                    "reason": values["reason"],
+                },
+                context={"employee": employee},
+            )
+            leave_serializer.is_valid(raise_exception=True)
+            leave = leave_serializer.save(
+                employee=employee,
+                branch=employee.branch,
+                status=LeaveRequest.Status.APPROVED,
+                reviewed_by=request.user,
+                reviewed_at=timezone.now(),
+            )
+        return success_response(
+            LeaveRequestSerializer(leave).data,
+            "Leave marked for the selected date.",
+            status.HTTP_201_CREATED,
+        )
 
 
 class ApproveLeaveView(ApprovalDecisionView):

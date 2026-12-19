@@ -128,7 +128,13 @@ def _effective_first_last(sessions):
 
 
 def _label(code):
-    return {"FD": "Full Day", "HD": "Half Day", "A": "Absent", "WO": "Week Off"}.get(code, code)
+    return {
+        "FD": "Full Day",
+        "HD": "Half Day",
+        "A": "Absent",
+        "WO": "Week Off",
+        "LV": "Leave",
+    }.get(code, code)
 
 
 def _schedule_for_day(employee, attendance_date, assignments=None, revisions=None):
@@ -180,11 +186,12 @@ def _is_full_shift(employee, attendance_date, sessions, schedule):
     return (_working_seconds(sessions) or 0) >= expected
 
 
-def apply_attendance_classifications(rows, adjustments, week_offs):
+def apply_attendance_classifications(rows, adjustments, week_offs, approved_leaves=None):
     """Set the same shift-aware classification for Attendance Master and reports."""
     rows = list(rows)
     if not rows:
         return rows
+    approved_leaves = approved_leaves or {}
     employee_ids = {row.employee.pk for row in rows}
     dates = [row.attendance_date for row in rows]
     start, end = min(dates), max(dates)
@@ -215,8 +222,12 @@ def apply_attendance_classifications(rows, adjustments, week_offs):
             row.classification = "FD"
         elif adjustment:
             row.classification = adjustment
+        elif key in week_offs and not row.sessions:
+            row.classification = "WO"
+        elif key in approved_leaves and not row.sessions:
+            row.classification = "LV"
         else:
-            row.classification = "WO" if key in week_offs and not row.sessions else "A"
+            row.classification = "A"
     return rows
 
 
@@ -273,10 +284,26 @@ def get_attendance_log(user, *, employee_id, branch_id, start_date, end_date, se
         day: SimpleNamespace(employee=employee, attendance_date=day, sessions=by_day.get(day, []))
         for day in dates
     }
+    from apps.leaves.models import LeaveRequest
+
+    approved_leaves = {}
+    for leave in (
+        LeaveRequest.objects.filter(
+            employee=employee,
+            status=LeaveRequest.Status.APPROVED,
+            start_date__lte=end_date,
+            end_date__gte=start_date,
+        ).order_by("-applied_at", "-pk")
+    ):
+        for day in dates:
+            key = (employee.pk, day)
+            if leave.start_date <= day <= leave.end_date and key not in approved_leaves:
+                approved_leaves[key] = leave
     apply_attendance_classifications(
         list(classification_rows.values()),
         {(employee.pk, day): item.code for day, item in adjustments.items()},
         week_offs,
+        approved_leaves,
     )
     can_edit = user.role == user.Role.SUPERADMIN or user.has_perm("employees.change_employee")
     output = []
@@ -472,7 +499,7 @@ def apply_attendance_adjustments(actor, changes):
             else AttendanceAdjustment.Code.WEEK_OFF if key in week_offs
             else AttendanceAdjustment.Code.ABSENT
         )
-        if old_code == item["code"]:
+        if adjustment is not None and old_code == item["code"]:
             continue
         if adjustment:
             adjustment.code = item["code"]
@@ -492,3 +519,62 @@ def apply_attendance_adjustments(actor, changes):
         )
         changed += 1
     return changed
+
+
+@transaction.atomic
+def remove_full_day_adjustment(actor, *, employee_id, attendance_date):
+    employee = _locked_employee(actor, employee_id, attendance_date)
+    adjustment = AttendanceAdjustment.objects.select_for_update().filter(
+        employee=employee,
+        attendance_date=attendance_date,
+    ).first()
+    if adjustment is None:
+        raise NotFound("No Full Day regularization exists for this date.")
+    if adjustment.code != AttendanceAdjustment.Code.FULL_DAY:
+        raise ValidationError({"code": "Only a Full Day regularization can be removed here."})
+
+    sessions = list(
+        Attendance.objects.filter(
+            employee=employee,
+            attendance_date=attendance_date,
+        ).order_by("check_in_at", "pk")
+    )
+    row = SimpleNamespace(
+        employee=employee,
+        attendance_date=attendance_date,
+        sessions=sessions,
+    )
+    from apps.leaves.models import LeaveRequest
+
+    approved_leave = LeaveRequest.objects.filter(
+        employee=employee,
+        status=LeaveRequest.Status.APPROVED,
+        start_date__lte=attendance_date,
+        end_date__gte=attendance_date,
+    ).first()
+    original = apply_attendance_classifications(
+        [row],
+        {},
+        week_off_pairs({employee.pk}, [attendance_date]),
+        {(employee.pk, attendance_date): approved_leave} if approved_leave else {},
+    )[0].classification
+    previous_code = adjustment.code
+    adjustment.delete()
+    AttendanceAdjustmentAudit.objects.create(
+        adjustment=None,
+        employee=employee,
+        attendance_date=attendance_date,
+        previous_code=previous_code,
+        new_code=(
+            original
+            if original in AttendanceAdjustment.Code.values
+            else None
+        ),
+        actor=actor,
+        reason="Full Day regularization removed.",
+    )
+    return {
+        "employee_id": employee.pk,
+        "attendance_date": attendance_date.isoformat(),
+        "restored_code": original,
+    }

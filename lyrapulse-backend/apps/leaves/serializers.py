@@ -62,3 +62,35 @@ class LeaveCreateSerializer(serializers.ModelSerializer):
 
 class DecisionSerializer(serializers.Serializer):
     note = serializers.CharField(required=False, allow_blank=True, max_length=2000)
+
+
+class AdminLeaveMarkSerializer(serializers.Serializer):
+    employee_id = serializers.IntegerField(min_value=1)
+    leave_type = serializers.CharField(max_length=40)
+    start_date = serializers.DateField()
+    end_date = serializers.DateField()
+    duration = serializers.ChoiceField(choices=("FULL_DAY", "HALF_DAY"))
+    reason = serializers.CharField()
+
+    def validate_leave_type(self, value):
+        value = value.strip().upper()
+        if not value:
+            raise serializers.ValidationError("Leave type is required.")
+        return value
+
+    def validate_reason(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError("Reason is required.")
+        return value
+
+    def validate(self, attrs):
+        if attrs["end_date"] < attrs["start_date"]:
+            raise serializers.ValidationError(
+                {"end_date": "End date must be on or after start date."}
+            )
+        if attrs["start_date"] != attrs["end_date"]:
+            raise serializers.ValidationError(
+                {"end_date": "Attendance Quick Actions can mark leave for one date only."}
+            )
+        return attrs
