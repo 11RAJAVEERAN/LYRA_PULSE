@@ -1,4 +1,3 @@
-import calendar
 from datetime import date
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
@@ -180,7 +179,13 @@ def scoped_runs(user):
         return qs
     if not user.organization_id or not user.has_active_company_access:
         return qs.none()
-    return qs.filter(organization_id=user.organization_id).filter(Q(branch__isnull=True) | Q(branch_id__in=user.scoped_branch_ids()))
+    from apps.branches.models import Branch
+    branch_ids = user.scoped_branch_ids()
+    all_ids = set(Branch.objects.filter(organization_id=user.organization_id).values_list("pk", flat=True))
+    scope = Q(branch_id__in=branch_ids)
+    if all_ids.issubset(set(branch_ids)):
+        scope |= Q(branch__isnull=True)
+    return qs.filter(organization_id=user.organization_id).filter(scope)
 
 
 class PayrollRunListCreateView(APIView):
@@ -189,6 +194,15 @@ class PayrollRunListCreateView(APIView):
 
     def get(self, request):
         qs = scoped_runs(request.user)
+        if "start_date" in request.query_params or "end_date" in request.query_params:
+            try:
+                start = date.fromisoformat(request.query_params.get("start_date", ""))
+                end = date.fromisoformat(request.query_params.get("end_date", ""))
+            except ValueError:
+                raise ValidationError({"period": "Provide valid ISO start_date and end_date."}) from None
+            if end < start:
+                raise ValidationError({"end_date": "End date must be on or after start date."})
+            qs = qs.filter(start_date=start, end_date=end)
         if request.query_params.get("month", "").isdecimal(): qs = qs.filter(month=int(request.query_params["month"]))
         if request.query_params.get("year", "").isdecimal(): qs = qs.filter(year=int(request.query_params["year"]))
         if request.query_params.get("status"): qs = qs.filter(status=request.query_params["status"].upper())
@@ -207,9 +221,14 @@ class PayrollRunListCreateView(APIView):
                 raise ValidationError({"branch_id": "Branch must match the payroll group's assigned branch."})
         else:
             branch = group.branch
+        if branch is None and not request.user.has_global_scope:
+            from apps.branches.models import Branch
+            all_ids = set(Branch.objects.filter(organization=org).values_list("pk", flat=True))
+            if not all_ids.issubset(set(request.user.scoped_branch_ids())):
+                raise ValidationError({"branch_id": "Select a branch within your access scope."})
         month, year = data["month"], data["year"]
-        start, end = date(year, month, 1), date(year, month, calendar.monthrange(year, month)[1])
-        if PayrollRun.objects.filter(organization=org, branch=branch, payroll_group=group, month=month, year=year).exists():
+        start, end = data["start_date"], data["end_date"]
+        if PayrollRun.objects.filter(organization=org, branch=branch, payroll_group=group, start_date=start, end_date=end).exists():
             raise ValidationError({"period": "A payroll run already exists for this group and scope."})
         try:
             with transaction.atomic():
@@ -217,7 +236,7 @@ class PayrollRunListCreateView(APIView):
                     start_date=start, end_date=end, created_by=request.user)
         except IntegrityError:
             raise ValidationError({"period": "A payroll run already exists for this group and scope."}) from None
-        PayrollAudit.objects.create(run=run, actor=request.user, action="CREATED", details={"month": month, "year": year})
+        PayrollAudit.objects.create(run=run, actor=request.user, action="CREATED", details={"start_date": str(start), "end_date": str(end)})
         return success_response(PayrollRunSerializer(run).data, "Payroll run created.", status.HTTP_201_CREATED)
 
 
@@ -234,7 +253,11 @@ class PayrollEligibleEmployeesView(APIView):
             raise ValidationError({"end_date": "End date must be on or after start date."})
         assignments = PayrollGroupAssignment.objects.filter(payroll_group=group, assigned_at__date__lte=end).filter(Q(ended_at__isnull=True) | Q(ended_at__date__gte=start))
         employees = scope_queryset(Employee.objects.select_related("user", "branch", "department", "designation"), request.user, "branch")
-        employees = employees.filter(pk__in=assignments.values_list("employee_id", flat=True).distinct(), is_active=True, user__is_active=True)
+        employees = employees.filter(
+            Q(pk__in=assignments.values_list("employee_id", flat=True).distinct()) | Q(payroll_group=group),
+        ).filter(Q(is_active=True, user__is_active=True) | Q(relieving_date__gte=start)).filter(
+            Q(joining_date__isnull=True) | Q(joining_date__lte=end)
+        ).filter(Q(relieving_date__isnull=True) | Q(relieving_date__gte=start))
         branch_id = request.query_params.get("branch_id")
         if branch_id:
             employees = employees.filter(branch_id=branch_id)
@@ -246,7 +269,7 @@ class PayrollRunDetailView(APIView):
     def get(self, request, pk):
         run = get_object_or_404(scoped_runs(request.user), pk=pk)
         data = PayrollRunSerializer(run).data
-        data["records"] = PayrollRecordSerializer(run.records.all(), many=True).data
+        data["records"] = PayrollRecordSerializer(run.records.select_related("employee").all(), many=True).data
         return success_response(data)
 
 

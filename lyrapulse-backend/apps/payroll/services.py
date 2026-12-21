@@ -75,34 +75,77 @@ def money(value, precision=2):
     return Decimal(value or 0).quantize(Decimal("1").scaleb(-precision), rounding=ROUND_HALF_UP)
 
 
+def _warning(code, description, affected_field, reason, resolution, *, blocking=True, dates=None):
+    return {
+        "code": code, "description": description, "affected_field": affected_field,
+        "reason": reason, "resolution": resolution, "blocking": blocking,
+        "dates": list(dict.fromkeys(dates or [])),
+    }
+
+
 def _attendance_breakdown(employee, start, end, leave_type_mappings=None):
     from apps.attendance.calculation_service import calculate_attendance_day
     from apps.attendance.models import Attendance, AttendanceAdjustment
     from apps.shifts.models import ShiftAssignment
 
+    from apps.leaves.models import LeaveRequest
+    mappings = {str(key).strip().casefold(): str(value).upper() for key, value in (leave_type_mappings or {}).items()}
+
+    effective_start = max(start, employee.joining_date) if employee.joining_date else start
+    effective_end = min(end, employee.relieving_date) if employee.relieving_date else end
     full = half = off = paid_leave = unpaid_leave = paid = unpaid = hours = Decimal("0")
+    unresolved = Decimal("0")
     days = []
-    warnings = []
-    for offset in range((end - start).days + 1):
-        day = start + timedelta(days=offset)
+    warning_map = {}
+
+    def add_warning(code, description, field, reason, resolution, *, blocking=True, day=None):
+        key = (code, field, reason, blocking)
+        item = warning_map.setdefault(key, _warning(code, description, field, reason, resolution, blocking=blocking))
+        if day:
+            item["dates"].append(str(day))
+
+    for offset in range(max(0, (effective_end - effective_start).days + 1)):
+        day = effective_start + timedelta(days=offset)
+        paid_before, unpaid_before = paid, unpaid
         shift_assignment = ShiftAssignment.objects.filter(
             employee=employee, effective_from__lte=day,
         ).filter(Q(effective_to__isnull=True) | Q(effective_to__gte=day)).filter(
             shift__branch_id=employee.branch_id,
         ).order_by("-effective_from", "-id").first()
         week_off = bool(shift_assignment and shift_assignment.week_offs.filter(weekday=day.strftime("%A").upper()).exists())
-        sessions = list(Attendance.objects.filter(employee=employee, attendance_date=day).order_by("check_in_at"))
+        sessions = list(Attendance.objects.filter(employee=employee, attendance_date=day).order_by("check_in_at", "pk"))
         adjustment = AttendanceAdjustment.objects.filter(employee=employee, attendance_date=day).values_list("code", flat=True).first()
         result = calculate_attendance_day(employee, day, sessions, branch_id=employee.branch_id, adjustment=adjustment, week_off=week_off)
         code = result.primary_status
+        pending_leave = result.leave_status == LeaveRequest.Status.PENDING
+        if shift_assignment is None:
+            add_warning("SHIFT_ASSIGNMENT_MISSING", "No effective employee shift assignment exists for this date; weekly off was not inferred.", "Shift / Off Days", "Payroll attendance has no applicable assigned shift.", "Assign the employee's effective shift and weekly offs, then recalculate payroll.", blocking=False, day=day)
         if code == "FD":
             full += 1; paid += 1
         elif code == "HD":
-            half += 1; paid += Decimal("0.5"); unpaid += Decimal("0.5")
-        elif code == "WO" or code == "HOLIDAY":
-            off += 1
+            half += 1
+            if result.leave_status == LeaveRequest.Status.APPROVED and result.leave_duration == "HALF_DAY":
+                leave_kind = mappings.get(str(result.leave_type or "").strip().casefold())
+                if leave_kind == "PAID":
+                    paid_leave += Decimal("0.5"); paid += Decimal("1")
+                elif leave_kind == "UNPAID":
+                    unpaid_leave += Decimal("0.5"); paid += Decimal("0.5"); unpaid += Decimal("0.5")
+                else:
+                    paid += Decimal("0.5")
+                    add_warning("LEAVE_POLICY_UNMAPPED", "Approved half-day leave has no paid/unpaid mapping in Payroll Settings.", "Paid Leaves / Unpaid Days", f"Leave type {result.leave_type!r} is approved but unmapped.", "Map this leave type to PAID or UNPAID in Payroll Settings.", day=day)
+            else:
+                paid += Decimal("0.5"); unpaid += Decimal("0.5")
+        elif code == "WO":
+            if week_off:
+                off += 1; paid += 1
+            else:
+                add_warning("SHIFT_NONWORKING_NOT_WEEK_OFF", "The attendance engine marked a non-working schedule day, but no configured weekly off applies; it was not counted as Off Days.", "Off Days", "Off Days are sourced only from effective Shift Weekly Off configuration.", "Review the assigned shift weekly off configuration.", blocking=False, day=day)
+        elif code == "HOLIDAY":
+            if week_off:
+                off += 1; paid += 1
+            else:
+                add_warning("HOLIDAY_PAYROLL_POLICY_UNCONFIGURED", "A configured holiday was found; no payroll holiday policy marks it as paid or Off Days.", "Holiday / Paid Days", "Payroll Settings do not specify how this holiday is treated.", "Review the holiday's payroll treatment; it was not counted as Absent or Off Days.", day=day)
         elif code == "LEAVE":
-            mappings = {str(key).strip().casefold(): str(value).upper() for key, value in (leave_type_mappings or {}).items()}
             leave_kind = mappings.get(str(result.leave_type or "").strip().casefold())
             leave_units = Decimal("0.5") if result.leave_duration == "HALF_DAY" else Decimal("1")
             if leave_kind == "PAID":
@@ -110,19 +153,41 @@ def _attendance_breakdown(employee, start, end, leave_type_mappings=None):
             elif leave_kind == "UNPAID":
                 unpaid_leave += leave_units; unpaid += leave_units
             else:
-                warnings.append(f"BLOCKING: Approved leave type on {day} has no paid/unpaid policy mapping.")
+                add_warning("LEAVE_POLICY_UNMAPPED", "Approved leave has no paid/unpaid mapping in Payroll Settings.", "Paid Leaves / Unpaid Days", f"Leave type {result.leave_type!r} is approved but unmapped.", "Map this leave type to PAID or UNPAID in Payroll Settings.", day=day)
         elif code == "MISSING_PUNCH":
-            warnings.append(f"BLOCKING: Missing punch on {day}; not counted as a full day.")
-        elif code == "LEAVE_CONFLICT" or result.calculation_status == "REVIEW":
-            warnings.append(f"BLOCKING: Attendance on {day} needs review ({code}).")
+            add_warning("ATTENDANCE_MISSING_PUNCH", "Attendance has an incomplete check-in/check-out pair; no absence or payable day was assumed.", "Attendance", "A punch session is missing one endpoint.", "Correct the punch or add an audited attendance adjustment.", day=day)
+        elif pending_leave:
+            add_warning("LEAVE_PENDING_REVIEW", "A leave request is pending; this date is excluded from absence totals until reviewed.", "Attendance / Leave", "Leave has not been approved or rejected.", "Approve or reject the leave request, then recalculate payroll.", day=day)
         elif code == "A":
+            # Primary A is an explicit final attendance classification. Generic REVIEW
+            # flags such as unavailable late/early-out rules are irrelevant when no
+            # unresolved punch or leave is present; count the confirmed absence.
             unpaid += 1
+        elif code == "LEAVE_CONFLICT" or result.calculation_status == "REVIEW":
+            reasons = ", ".join(result.review_reasons) or code
+            add_warning("ATTENDANCE_REVIEW_REQUIRED", "Attendance classification needs review.", "Attendance", f"{code}: {reasons}", "Resolve the attendance review reasons or add an audited adjustment.", day=day)
         else:
-            warnings.append(f"BLOCKING: Attendance on {day} could not be classified ({code}).")
+            add_warning("ATTENDANCE_UNCLASSIFIED", "Attendance could not be classified, so payroll days were not guessed.", "Attendance", f"Classification returned {code}.", "Configure the applicable attendance policy/schedule or add an audited adjustment.", day=day)
+        paid_units, unpaid_units = paid - paid_before, unpaid - unpaid_before
+        unresolved_units = Decimal("1") - paid_units - unpaid_units
+        unresolved += unresolved_units
+        if 0 < unresolved_units < 1:
+            add_warning("ATTENDANCE_PARTIAL_DAY_UNRESOLVED", "The remaining portion of this date is unresolved.", "Paid Days / Unpaid Days", "Only part of the date has a confirmed classification.", "Review the remaining portion before finalizing payroll.", day=day)
         hours += Decimal(result.net_work_seconds or 0) / Decimal(3600)
-        days.append({"date": str(day), "status": code, "hours": str((Decimal(result.net_work_seconds or 0) / Decimal(3600)).quantize(Decimal('0.01'))), "missing_punch": result.is_missing_punch, "review_reasons": list(result.review_reasons), "shift_id": result.shift_id, "attendance_policy_id": result.policy_id, "attendance_policy_version_id": result.policy_version_id, "leave_status": result.leave_status, "holiday_id": result.holiday_id})
+        days.append({"date": str(day), "status": code, "paid_units": str(paid_units),
+                     "unpaid_units": str(unpaid_units + unresolved_units), "confirmed_unpaid_units": str(unpaid_units),
+                     "unresolved_units": str(unresolved_units), "hours": str((Decimal(result.net_work_seconds or 0) / Decimal(3600)).quantize(Decimal('0.01'))), "missing_punch": result.is_missing_punch, "review_reasons": list(result.review_reasons), "shift_id": result.shift_id, "attendance_policy_id": result.policy_id, "attendance_policy_version_id": result.policy_version_id, "leave_status": result.leave_status, "holiday_id": result.holiday_id})
+    # The displayed balance covers every eligible calendar day. Unresolved
+    # portions remain separately identified and must be reviewed before finalization.
+    confirmed_unpaid = unpaid
+    unpaid = Decimal(len(days)) - paid
+    if unresolved:
+        add_warning("UNPAID_BALANCE_PROVISIONAL", "Unresolved dates are included in the unpaid balance until reviewed.",
+                    "Unpaid Days", "Some eligible days have no confirmed paid or unpaid classification.",
+                    "Resolve attendance and leave warnings, then recalculate payroll before finalizing.")
     return {"full": full, "half": half, "off": off, "paid_leave": paid_leave, "unpaid_leave": unpaid_leave,
-            "paid": paid, "unpaid": unpaid, "hours": hours, "days": days, "warnings": warnings}
+            "paid": paid, "unpaid": unpaid, "confirmed_unpaid": confirmed_unpaid, "unresolved": unresolved, "eligible_days": len(days),
+            "calendar_days": max(0, (end - start).days + 1), "hours": hours, "days": days, "warnings": list(warning_map.values())}
 
 
 @transaction.atomic
@@ -149,29 +214,32 @@ def calculate_run(*, run_id, actor):
     ).filter(Q(ended_at__isnull=True) | Q(ended_at__date__gte=run.start_date))
     employee_ids = assignment_qs.values_list("employee_id", flat=True).distinct()
     employees = Employee.objects.filter(
-        pk__in=employee_ids, is_active=True, user__is_active=True,
+        Q(pk__in=employee_ids) | Q(payroll_group=run.payroll_group),
         branch__organization=run.organization,
-    ).select_related("user", "branch", "department", "designation").order_by("employee_code")
+    ).filter(Q(is_active=True, user__is_active=True) | Q(relieving_date__gte=run.start_date)).filter(
+        Q(joining_date__isnull=True) | Q(joining_date__lte=run.end_date)
+    ).filter(Q(relieving_date__isnull=True) | Q(relieving_date__gte=run.start_date)).select_related("user", "branch", "department", "designation").order_by("employee_code")
     if run.branch_id:
         employees = employees.filter(branch_id=run.branch_id)
     records = []
     for employee in employees:
         warnings = []
         history = list(assignment_qs.filter(employee=employee).order_by("assigned_at"))
+        if not history:
+            warnings.append(_warning("GROUP_HISTORY_MISSING", "Employee is directly assigned to this payroll group, but assignment history is unavailable.", "Payroll Group", "The legacy employee group link has no dated assignment record.", "Confirm the employee's group assignment history.", blocking=False))
         if len(history) > 1 or any(
             item.assigned_at.date() > run.start_date
             or (item.ended_at and run.start_date <= item.ended_at.date() <= run.end_date)
             for item in history
         ):
-            warnings.append("BLOCKING: Payroll group changed during the period; effective-date salary proration requires review.")
-        if PayrollRecord.objects.filter(employee=employee, run__organization=run.organization, run__year=run.year, run__month=run.month).exclude(run=run).exists():
-            warnings.append("BLOCKING: Employee already has a payroll record for this period in another run.")
-        if employee.joining_date and employee.joining_date > run.start_date:
-            warnings.append("BLOCKING: Employee joined during the payroll period; joining-date proration is not configured.")
+            warnings.append(_warning("GROUP_CHANGED_DURING_PERIOD", "Payroll group changed during this payroll period.", "Payroll Group", "More than one group assignment overlaps the period.", "Review the effective assignment dates and payroll group before finalizing."))
+        if PayrollRecord.objects.filter(employee=employee, run__organization=run.organization, run__status=PayrollRun.Status.FINALIZED,
+                                        run__start_date__lte=run.end_date, run__end_date__gte=run.start_date).exclude(run=run).exists():
+            warnings.append(_warning("DUPLICATE_PERIOD_RECORD", "Employee has a finalized payroll record overlapping this period.", "Payroll Period", "Another finalized run covers these dates.", "Resolve the overlapping payroll period before finalization."))
         if employee.salary_type == Employee.SalaryType.HOURLY and run.payroll_group.payroll_type != PayrollGroup.Type.HOURLY:
-            warnings.append("BLOCKING: Hourly salary type does not match the payroll group.")
+            warnings.append(_warning("SALARY_GROUP_MISMATCH", "Hourly salary type does not match the selected monthly payroll group.", "Salary Type / Payroll Group", "Employee salary type is HOURLY.", "Assign the employee to a compatible payroll group."))
         if employee.salary_type != Employee.SalaryType.HOURLY and run.payroll_group.payroll_type == PayrollGroup.Type.HOURLY:
-            warnings.append("BLOCKING: Monthly salary type does not match the payroll group.")
+            warnings.append(_warning("SALARY_GROUP_MISMATCH", "Monthly salary type does not match the selected hourly payroll group.", "Salary Type / Payroll Group", "Employee salary type is not HOURLY.", "Assign the employee to a compatible payroll group."))
         att = _attendance_breakdown(employee, run.start_date, run.end_date, settings_row.leave_type_mappings)
         warnings.extend(att["warnings"])
         basis_days = Decimal("30") if settings_row.payable_days_basis == PayrollSettings.PayableDaysBasis.FIXED_30 else Decimal(calendar.monthrange(run.year, run.month)[1])
@@ -179,13 +247,13 @@ def calculate_run(*, run_id, actor):
         if employee.salary_type == Employee.SalaryType.HOURLY:
             hourly_rate = run.payroll_group.hourly_rate
             if hourly_rate is None:
-                warnings.append("BLOCKING: Hourly rate is missing.")
+                warnings.append(_warning("HOURLY_RATE_MISSING", "Hourly payroll rate is not configured.", "Hourly Rate", "The selected payroll group has no hourly rate.", "Set the hourly rate in the payroll group configuration."))
                 earned = Decimal("0")
             else:
                 earned = round_money(att["hours"] * hourly_rate)
             daily = None
         elif employee.monthly_salary is None:
-            warnings.append("BLOCKING: Monthly salary is missing.")
+            warnings.append(_warning("SALARY_NOT_CONFIGURED", "Monthly salary is not configured; wages are zero until salary setup is complete.", "Monthly Salary", "The employee has no monthly salary value.", "Add the employee's approved salary structure before calculating pay.", blocking=False))
             earned = Decimal("0")
         else:
             earned = round_money(daily * att["paid"])
@@ -194,31 +262,31 @@ def calculate_run(*, run_id, actor):
         group = run.payroll_group
         if group.payroll_type == PayrollGroup.Type.MONTHLY_COMPLIANCE:
             if group.pf_applicable or group.esic_applicable:
-                warnings.append("Statutory legal eligibility and wage-ceiling rules are not configured; authorized compliance review is required.")
+                warnings.append(_warning("STATUTORY_ELIGIBILITY_REVIEW", "Legal eligibility and wage-ceiling rules require review.", "Statutory Compliance", "The configured statutory rates do not include complete eligibility/ceiling policy.", "Have payroll compliance review statutory eligibility before finalization.", blocking=False))
             if group.pf_applicable:
                 if not group.pf_wage_basis or not group.pf_employee_rate or not group.pf_employer_rate:
-                    warnings.append("BLOCKING: PF configuration is incomplete (wage basis and both rates are required).")
+                    warnings.append(_warning("PF_CONFIGURATION_INCOMPLETE", "PF configuration is incomplete.", "PF", "Wage basis or employee/employer rate is missing.", "Complete the PF wage basis and both contribution rates."))
                 elif group.pf_wage_basis == "BASIC_SALARY":
-                    warnings.append("BLOCKING: Basic salary is not stored in the employee salary structure; PF cannot be calculated.")
+                    warnings.append(_warning("PF_BASIC_SALARY_UNAVAILABLE", "PF uses Basic Salary, but Basic Salary is not available in the employee salary structure.", "PF", "Only monthly salary is stored for this calculation.", "Configure an approved basic salary component before calculating PF."))
                 elif not employee.uan_number:
-                    warnings.append("BLOCKING: PF is enabled but the employee UAN is missing.")
+                    warnings.append(_warning("PF_UAN_MISSING", "PF is enabled, but the employee UAN is missing.", "UAN / PF", "No UAN is configured for this employee.", "Verify and add the employee's UAN or review statutory eligibility."))
                 else:
                     epf = round_money(employee.monthly_salary * group.pf_employee_rate / 100)
                     erf = round_money(employee.monthly_salary * group.pf_employer_rate / 100)
             if group.esic_applicable:
                 if not group.esic_wage_basis or not group.esic_employee_rate or not group.esic_employer_rate:
-                    warnings.append("BLOCKING: ESIC configuration is incomplete (wage basis and both rates are required).")
+                    warnings.append(_warning("ESIC_CONFIGURATION_INCOMPLETE", "ESIC configuration is incomplete.", "ESIC", "Wage basis or employee/employer rate is missing.", "Complete the ESIC wage basis and both contribution rates."))
                 elif group.esic_wage_basis == "BASIC_SALARY":
-                    warnings.append("BLOCKING: Basic salary is not stored in the employee salary structure; ESIC cannot be calculated.")
+                    warnings.append(_warning("ESIC_BASIC_SALARY_UNAVAILABLE", "ESIC uses Basic Salary, but Basic Salary is not available in the employee salary structure.", "ESIC", "Only monthly salary is stored for this calculation.", "Configure an approved basic salary component before calculating ESIC."))
                 elif not employee.esic_number:
-                    warnings.append("BLOCKING: ESIC is enabled but the employee ESIC identifier is missing.")
+                    warnings.append(_warning("ESIC_ID_MISSING", "ESIC is enabled, but the employee ESIC identifier is missing.", "ESIC ID", "No ESIC identifier is configured for this employee.", "Verify and add the employee's ESIC identifier or review statutory eligibility."))
                 else:
                     eesi = round_money(employee.monthly_salary * group.esic_employee_rate / 100)
                     ersi = round_money(employee.monthly_salary * group.esic_employer_rate / 100)
         elif group.payroll_type == PayrollGroup.Type.MONTHLY_NO_COMPLIANCE and (employee.uan_number or employee.esic_number):
-            warnings.append("Employee has statutory identifiers in a no-compliance group; authorized legal review is required.")
+            warnings.append(_warning("STATUTORY_IDENTIFIER_REVIEW", "Employee has statutory identifiers while assigned to a no-compliance payroll group.", "Payroll Group / Statutory Compliance", "UAN or ESIC ID is present but the group excludes compliance calculations.", "Confirm the employee's correct payroll group.", blocking=False))
         if employee.salary_type == Employee.SalaryType.HOURLY and group.overtime_enabled:
-            warnings.append("BLOCKING: Overtime is enabled but no approved overtime calculation source/rule is available.")
+            warnings.append(_warning("OVERTIME_RULE_UNAVAILABLE", "Overtime is enabled, but no approved overtime calculation source is configured.", "Overtime", "No approved hours/rule source is connected to payroll.", "Configure an approved overtime source and rule before processing overtime."))
         employee_compliance = epf + eesi
         existing = PayrollRecord.objects.filter(run=run, employee=employee).first()
         approved = list(existing.adjustments.filter(status="APPROVED")) if existing else []
@@ -241,7 +309,9 @@ def calculate_run(*, run_id, actor):
             employee_name=employee.display_name or employee.user.full_name,
             department=employee.department.name if employee.department_id else "",
             designation=employee.designation.name if employee.designation_id else "",
-            attendance_breakdown={"days": att["days"], "payable_days_basis": str(basis_days),
+            attendance_breakdown={"days": att["days"], "eligible_days": att.get("eligible_days", len(att["days"])),
+                "calendar_days": (run.end_date - run.start_date).days + 1,
+                "unresolved_days": str(att.get("unresolved", 0)), "confirmed_unpaid_days": str(att.get("confirmed_unpaid", att["unpaid"])), "payable_days_basis": str(basis_days),
                 "payroll_group_assignments": [{"group_id": item.payroll_group_id, "assigned_at": item.assigned_at.isoformat(), "ended_at": item.ended_at.isoformat() if item.ended_at else None} for item in history]},
             earnings_breakdown={"monthly_salary": str(employee.monthly_salary or ""), "hourly_rate": str(group.hourly_rate or ""), "formula": "hourly_rate × recorded eligible hours" if employee.salary_type == Employee.SalaryType.HOURLY else "daily_wage × paid_days", "approved_adjustments": {k: str(v) for k, v in adj.items()}, "unclassified_earnings_are_other_earnings": True},
             deductions_breakdown={"employee_pf": str(epf), "employee_esic": str(eesi), "total_employee_compliance": str(employee_compliance), "tds": str(tds_adjustment), "penalties": str(penalty_adjustment), "other_deductions": str(other_deduction_adjustment), "formula": "Gross earnings - employee deductions; employer contributions excluded from take-home"},
@@ -281,9 +351,15 @@ def finalize_run(*, run_id, actor):
     records = list(run.records.all())
     if not records:
         raise ValidationError({"records": "An empty payroll run cannot be finalized."})
+    employee_ids = [record.employee_id for record in records]
+    list(Employee.objects.select_for_update().filter(pk__in=employee_ids).order_by("pk"))
+    if PayrollRecord.objects.filter(employee_id__in=employee_ids, run__organization=run.organization,
+                                    run__status=PayrollRun.Status.FINALIZED, run__start_date__lte=run.end_date,
+                                    run__end_date__gte=run.start_date).exclude(run=run).exists():
+        raise ValidationError({"period": "An employee already has finalized payroll for overlapping dates."})
     blockers = []
     for record in records:
-        if any(str(warning).startswith("BLOCKING:") for warning in record.warnings):
+        if any((warning.get("blocking", False) if isinstance(warning, dict) else str(warning).startswith("BLOCKING:")) for warning in record.warnings):
             blockers.append(f"{record.employee_code}: resolve blocking attendance, salary, compliance or configuration errors.")
         if not record.reviewed:
             blockers.append(f"{record.employee_code}: record has not been reviewed.")

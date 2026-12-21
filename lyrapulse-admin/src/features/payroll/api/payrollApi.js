@@ -11,6 +11,7 @@ export const payrollApi = {
   assignEmployee: async (employee_id, payroll_group_id) => unwrap(await apiClient.post('/payroll/assignments/', { employee_id, payroll_group_id })),
   employeeHistory: async (employeeId) => unwrap(await apiClient.get(`/payroll/employees/${employeeId}/assignments/`)),
   runs: async (params) => unwrap(await apiClient.get('/payroll/runs/', { params })),
+  eligibleEmployees: async (params) => unwrap(await apiClient.get('/payroll/eligible-employees/', { params })),
   createRun: async (payload) => unwrap(await apiClient.post('/payroll/runs/', payload)),
   run: async (id) => unwrap(await apiClient.get(`/payroll/runs/${id}/`)),
   calculateRun: async (id) => unwrap(await apiClient.post(`/payroll/runs/${id}/calculate/`)),

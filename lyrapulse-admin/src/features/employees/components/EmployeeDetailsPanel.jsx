@@ -441,6 +441,7 @@ export function EmployeeDetailsPanel({ open, employeeId, viewOnly = false, rows,
                     {section.id === 'salary' ? (
                       <Box sx={sectionBlock}>
                         <TextField {...inputProps('joining_date')} label="Date of Joining" type="date" slotProps={{ inputLabel: { shrink: true } }} />
+                        <TextField {...inputProps('relieving_date')} label="Date of Relieving" type="date" slotProps={{ inputLabel: { shrink: true } }} />
                         {sensitiveVisible ? (
                           <>
                             {radioGroup('salary_type', 'Salary Type', [['MONTHLY', 'Monthly'], ['HOURLY', 'Hourly'], ['COMPLIANCE', 'Compliance']], true, !sensitiveEditable)}

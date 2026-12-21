@@ -173,8 +173,8 @@ class PayrollRun(models.Model):
         ordering = ("-year", "-month", "-id")
         permissions = [("finalize_payroll", "Can finalize payroll runs")]
         constraints = [
-            models.UniqueConstraint(fields=("organization", "branch", "payroll_group", "year", "month"), name="payroll_run_scope_period_uniq"),
-            models.UniqueConstraint(fields=("organization", "payroll_group", "year", "month"), condition=Q(branch__isnull=True), name="payroll_run_org_period_no_branch_uniq"),
+            models.UniqueConstraint(fields=("organization", "branch", "payroll_group", "start_date", "end_date"), name="payroll_run_scope_dates_uniq"),
+            models.UniqueConstraint(fields=("organization", "payroll_group", "start_date", "end_date"), condition=Q(branch__isnull=True), name="payroll_run_org_dates_no_branch_uniq"),
             models.CheckConstraint(condition=Q(end_date__gte=models.F("start_date")), name="payroll_run_date_order"),
         ]
 

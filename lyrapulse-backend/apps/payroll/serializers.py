@@ -186,14 +186,43 @@ class PayrollSettingsSerializer(serializers.ModelSerializer):
 class PayrollRunCreateSerializer(serializers.Serializer):
     payroll_group_id = serializers.IntegerField(min_value=1)
     branch_id = serializers.IntegerField(min_value=1, required=False, allow_null=True)
-    month = serializers.IntegerField(min_value=1, max_value=12)
-    year = serializers.IntegerField(min_value=2000, max_value=9999)
+    month = serializers.IntegerField(min_value=1, max_value=12, required=False)
+    year = serializers.IntegerField(min_value=2000, max_value=9999, required=False)
+    start_date = serializers.DateField(required=False)
+    end_date = serializers.DateField(required=False)
+
+    def validate(self, attrs):
+        import calendar
+        from datetime import date
+
+        start, end = attrs.get("start_date"), attrs.get("end_date")
+        if start or end:
+            if not start or not end or end < start:
+                raise serializers.ValidationError({"period": "Provide a start and end date in chronological order."})
+            if start.year < 2000:
+                raise serializers.ValidationError({"start_date": "Payroll dates must be in 2000 or later."})
+            if ("month" in attrs and attrs["month"] != start.month) or ("year" in attrs and attrs["year"] != start.year):
+                raise serializers.ValidationError({"period": "Month and year must match the start date."})
+        else:
+            if "month" not in attrs or "year" not in attrs:
+                raise serializers.ValidationError({"period": "Provide start_date and end_date, or month and year."})
+            start = date(attrs["year"], attrs["month"], 1)
+            end = date(start.year, start.month, calendar.monthrange(start.year, start.month)[1])
+        return {**attrs, "start_date": start, "end_date": end, "month": start.month, "year": start.year}
 
 
 class PayrollRecordSerializer(serializers.ModelSerializer):
+    balance_arrears = serializers.DecimalField(source="arrears", max_digits=14, decimal_places=2, read_only=True)
+    earned_ctc = serializers.DecimalField(source="gross_earnings", max_digits=14, decimal_places=2, read_only=True)
+    payment_method = serializers.SerializerMethodField()
+
+    def get_payment_method(self, obj):
+        employee = obj.employee
+        return "Bank Transfer" if employee.bank_account_number and employee.bank_ifsc_code else None
+
     class Meta:
         model = PayrollRecord
-        fields = ("id", "employee", "employee_code", "employee_name", "department", "designation", "attendance_breakdown", "earnings_breakdown", "deductions_breakdown", "warnings", "full_days", "half_days", "off_days", "paid_leave", "unpaid_leave", "paid_days", "unpaid_days", "eligible_hours", "daily_wage", "gross_wages", "earned_wages", "other_earnings", "overtime", "extras", "gross_earnings", "employee_pf", "employee_esic", "employer_pf", "employer_esic", "total_employee_compliance", "total_employer_compliance", "total_deductions", "loan_advance", "arrears", "round_off", "to_pay", "reviewed")
+        fields = ("id", "employee", "employee_code", "employee_name", "department", "designation", "attendance_breakdown", "earnings_breakdown", "deductions_breakdown", "warnings", "full_days", "half_days", "off_days", "paid_leave", "unpaid_leave", "paid_days", "unpaid_days", "eligible_hours", "daily_wage", "gross_wages", "earned_wages", "other_earnings", "overtime", "extras", "gross_earnings", "employee_pf", "employee_esic", "employer_pf", "employer_esic", "total_employee_compliance", "total_employer_compliance", "total_deductions", "loan_advance", "arrears", "balance_arrears", "round_off", "to_pay", "payment_method", "earned_ctc", "reviewed")
         read_only_fields = fields
 
 

@@ -41,6 +41,7 @@ class Employee(models.Model):
     department = models.ForeignKey(Department, on_delete=models.PROTECT, related_name="employees", null=True, blank=True)
     designation = models.ForeignKey(Designation, on_delete=models.PROTECT, related_name="employees", null=True, blank=True)
     joining_date = models.DateField(null=True, blank=True)
+    relieving_date = models.DateField(null=True, blank=True, help_text="Last employed date, inclusive.")
     profile_photo = models.ImageField(upload_to="employees/", null=True, blank=True)
     date_of_birth = models.DateField(null=True, blank=True)
     gender = models.CharField(max_length=10, choices=Gender.choices, blank=True)

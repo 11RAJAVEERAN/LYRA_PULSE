@@ -5,7 +5,7 @@ export const emptyEmployeeForm = {
   employee_code: '', name: '', display_name: '', phone_number: '', email: '',
   organization: '', branch: '', department: '', designation: '', employee_type: '', door_lock_permission: 'yes',
   pf_number: '', uan_number: '', esic_number: '', address: '',
-  joining_date: '', salary_type: 'MONTHLY', monthly_salary: '', payroll_group: '',
+  joining_date: '', relieving_date: '', salary_type: 'MONTHLY', monthly_salary: '', payroll_group: '',
   bank_name: '', bank_branch_name: '', bank_account_number: '', bank_ifsc_code: '',
   emergency_contact_number: '', emergency_contact_name: '', emergency_contact_relation: '', emergency_contact_address: '',
   date_of_birth: '', is_active: true,
@@ -48,6 +48,7 @@ export function validateEmployeeForm(form, { requirePayrollGroup, sensitiveEdita
   if (form.esic_number && !/^\d{10}$/.test(form.esic_number)) errors.esic_number = 'ESIC IP number must be 10 digits'
   if (form.emergency_contact_number && !/^\d{10}$/.test(form.emergency_contact_number)) errors.emergency_contact_number = 'Enter a valid 10-digit number'
   if (form.date_of_birth && form.date_of_birth >= new Date().toISOString().slice(0, 10)) errors.date_of_birth = 'Date of birth must be in the past'
+  if (form.joining_date && form.relieving_date && form.relieving_date < form.joining_date) errors.relieving_date = 'Relieving date must be on or after joining date'
   if (sensitiveEditable) {
     if (form.salary_type === 'MONTHLY') {
       if (form.monthly_salary === '' || Number(form.monthly_salary) < 0 || Number.isNaN(Number(form.monthly_salary))) errors.monthly_salary = 'Enter the monthly salary'
@@ -71,7 +72,7 @@ export function employeeToForm(employee) {
     branch: employee.branch ?? '', department: employee.department ?? '', designation: employee.designation ?? '',
     employee_type: employee.employee_type ?? '', door_lock_permission: employee.door_lock_permission === false ? 'no' : 'yes',
     pf_number: employee.pf_number ?? '', uan_number: employee.uan_number ?? '', esic_number: employee.esic_number ?? '',
-    address: employee.address ?? '', joining_date: employee.joining_date ?? '',
+    address: employee.address ?? '', joining_date: employee.joining_date ?? '', relieving_date: employee.relieving_date ?? '',
     salary_type: employee.salary_type ?? 'MONTHLY', monthly_salary: employee.monthly_salary ?? '',
     payroll_group: employee.payroll_group ?? '',
     bank_name: employee.bank_name ?? '', bank_branch_name: employee.bank_branch_name ?? '', bank_ifsc_code: employee.bank_ifsc_code ?? '',
@@ -95,7 +96,7 @@ export function formToPayload(form, { sensitiveEditable }) {
     branch: idOrNull(form.branch), department: idOrNull(form.department), designation: idOrNull(form.designation),
     employee_type: idOrNull(form.employee_type), door_lock_permission: form.door_lock_permission === 'yes',
     pf_number: form.pf_number.trim(), uan_number: form.uan_number, esic_number: form.esic_number, address: form.address,
-    joining_date: form.joining_date || null, date_of_birth: form.date_of_birth || null, is_active: form.is_active,
+    joining_date: form.joining_date || null, relieving_date: form.relieving_date || null, date_of_birth: form.date_of_birth || null, is_active: form.is_active,
     emergency_contact_number: form.emergency_contact_number, emergency_contact_name: form.emergency_contact_name.trim(),
     emergency_contact_relation: form.emergency_contact_relation.trim(), emergency_contact_address: form.emergency_contact_address,
   }

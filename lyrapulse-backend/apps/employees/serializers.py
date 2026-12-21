@@ -80,7 +80,7 @@ class EmployeeManagementSerializer(serializers.ModelSerializer):
     class Meta:
         model = Employee
         fields = ("id", "employee_code", "first_name", "last_name", "phone_number", "email",
-                  "organization", "organization_name", "branch", "department", "designation", "joining_date", "is_active",
+                  "organization", "organization_name", "branch", "department", "designation", "joining_date", "relieving_date", "is_active",
                   # Basic details
                   "display_name", "employee_type", "door_lock_permission", "pf_number", "uan_number", "esic_number", "address",
                   # Personal information
@@ -161,6 +161,10 @@ class EmployeeManagementSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         request = self.context.get("request")
+        joining = attrs.get("joining_date", getattr(self.instance, "joining_date", None))
+        relieving = attrs.get("relieving_date", getattr(self.instance, "relieving_date", None))
+        if joining and relieving and relieving < joining:
+            raise serializers.ValidationError({"relieving_date": "Relieving date must be on or after the joining date."})
         permission_fields = {"biometric_attendance_enabled", "mobile_gps_attendance_enabled", "photo_attendance_enabled"}
         if permission_fields.intersection(attrs):
             actor = getattr(request, "user", None)
