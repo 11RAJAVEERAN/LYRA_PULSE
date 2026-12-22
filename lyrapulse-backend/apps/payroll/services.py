@@ -75,6 +75,54 @@ def money(value, precision=2):
     return Decimal(value or 0).quantize(Decimal("1").scaleb(-precision), rounding=ROUND_HALF_UP)
 
 
+def payroll_attendance_is_stale(run):
+    """Check changes affecting this run without changing its stored payroll records."""
+    if not run.calculated_at or run.status in (PayrollRun.Status.DRAFT, PayrollRun.Status.FINALIZED, PayrollRun.Status.CANCELLED):
+        return False
+    from apps.attendance.models import Attendance, AttendanceAdjustment, AttendanceAdjustmentAudit, AttendancePunchAudit
+    from apps.attendance.attendance_adjustment_service import attendance_sessions_by_work_date
+    from apps.leaves.models import LeaveRequest
+    from apps.shifts.models import ShiftAssignment
+    ids = list(run.records.values_list("employee_id", flat=True))
+    if not ids:
+        return False
+    # Older runs could exclude non-working schedule dates displayed as WO.
+    for off_days, breakdown in run.records.values_list("off_days", "attendance_breakdown"):
+        if sum(day.get("status") == "WO" for day in breakdown.get("days", [])) > off_days:
+            return True
+    # Runs calculated before manual L became paid need an authorized recalculation.
+    if not run.config_snapshot.get("manual_leave_paid_fallback") and AttendanceAdjustment.objects.filter(
+        employee_id__in=ids, attendance_date__range=(run.start_date, run.end_date), code="L",
+    ).exists():
+        for breakdown in run.records.values_list("attendance_breakdown", flat=True):
+            if any(day.get("status") == "L" and Decimal(str(day.get("unresolved_units") or 0)) > 0
+                   for day in breakdown.get("days", [])):
+                return True
+    filters = dict(employee_id__in=ids, attendance_date__range=(run.start_date, run.end_date),
+                   changed_at__gt=run.calculated_at)
+    if AttendanceAdjustmentAudit.objects.filter(**filters).exists() or AttendancePunchAudit.objects.filter(**filters).exists():
+        return True
+    if LeaveRequest.objects.filter(employee_id__in=ids, start_date__lte=run.end_date,
+                                   end_date__gte=run.start_date).filter(
+        Q(reviewed_at__gt=run.calculated_at) | Q(withdrawn_at__gt=run.calculated_at)
+        | Q(status=LeaveRequest.Status.APPROVED, applied_at__gt=run.calculated_at)
+    ).exists():
+        return True
+    if ShiftAssignment.objects.filter(employee_id__in=ids, effective_from__lte=run.end_date,
+                                      updated_at__gt=run.calculated_at).filter(
+        Q(effective_to__isnull=True) | Q(effective_to__gte=run.start_date)
+    ).exists():
+        return True
+    # Raw punches can arrive on the following calendar date of an overnight shift.
+    changed = Attendance.objects.filter(employee_id__in=ids, updated_at__gt=run.calculated_at,
+        attendance_date__range=(run.start_date - timedelta(days=1), run.end_date + timedelta(days=1)))
+    if not changed.exists():
+        return False
+    changed_ids = set(changed.values_list("pk", flat=True))
+    sessions = attendance_sessions_by_work_date(ids, run.start_date, run.end_date)
+    return any(session.pk in changed_ids for rows in sessions.values() for session in rows)
+
+
 def _warning(code, description, affected_field, reason, resolution, *, blocking=True, dates=None):
     return {
         "code": code, "description": description, "affected_field": affected_field,
@@ -83,16 +131,16 @@ def _warning(code, description, affected_field, reason, resolution, *, blocking=
     }
 
 
-def _attendance_breakdown(employee, start, end, leave_type_mappings=None):
-    from apps.attendance.calculation_service import calculate_attendance_day
-    from apps.attendance.models import Attendance, AttendanceAdjustment
-    from apps.shifts.models import ShiftAssignment
+def _attendance_breakdown(employee, start, end, leave_type_mappings=None, daily_results=None):
+    from apps.attendance.calculation_service import calculate_attendance_range
 
     from apps.leaves.models import LeaveRequest
     mappings = {str(key).strip().casefold(): str(value).upper() for key, value in (leave_type_mappings or {}).items()}
 
     effective_start = max(start, employee.joining_date) if employee.joining_date else start
     effective_end = min(end, employee.relieving_date) if employee.relieving_date else end
+    if daily_results is None:
+        daily_results = calculate_attendance_range([employee], effective_start, effective_end)
     full = half = off = paid_leave = unpaid_leave = paid = unpaid = hours = Decimal("0")
     unresolved = Decimal("0")
     days = []
@@ -107,18 +155,11 @@ def _attendance_breakdown(employee, start, end, leave_type_mappings=None):
     for offset in range(max(0, (effective_end - effective_start).days + 1)):
         day = effective_start + timedelta(days=offset)
         paid_before, unpaid_before = paid, unpaid
-        shift_assignment = ShiftAssignment.objects.filter(
-            employee=employee, effective_from__lte=day,
-        ).filter(Q(effective_to__isnull=True) | Q(effective_to__gte=day)).filter(
-            shift__branch_id=employee.branch_id,
-        ).order_by("-effective_from", "-id").first()
-        week_off = bool(shift_assignment and shift_assignment.week_offs.filter(weekday=day.strftime("%A").upper()).exists())
-        sessions = list(Attendance.objects.filter(employee=employee, attendance_date=day).order_by("check_in_at", "pk"))
-        adjustment = AttendanceAdjustment.objects.filter(employee=employee, attendance_date=day).values_list("code", flat=True).first()
-        result = calculate_attendance_day(employee, day, sessions, branch_id=employee.branch_id, adjustment=adjustment, week_off=week_off)
+        result = daily_results[(employee.pk, day)]
+        week_off = result.week_off
         code = result.primary_status
         pending_leave = result.leave_status == LeaveRequest.Status.PENDING
-        if shift_assignment is None:
+        if result.shift_id is None:
             add_warning("SHIFT_ASSIGNMENT_MISSING", "No effective employee shift assignment exists for this date; weekly off was not inferred.", "Shift / Off Days", "Payroll attendance has no applicable assigned shift.", "Assign the employee's effective shift and weekly offs, then recalculate payroll.", blocking=False, day=day)
         if code == "FD":
             full += 1; paid += 1
@@ -136,24 +177,27 @@ def _attendance_breakdown(employee, start, end, leave_type_mappings=None):
             else:
                 paid += Decimal("0.5"); unpaid += Decimal("0.5")
         elif code == "WO":
-            if week_off:
-                off += 1; paid += 1
-            else:
-                add_warning("SHIFT_NONWORKING_NOT_WEEK_OFF", "The attendance engine marked a non-working schedule day, but no configured weekly off applies; it was not counted as Off Days.", "Off Days", "Off Days are sourced only from effective Shift Weekly Off configuration.", "Review the assigned shift weekly off configuration.", blocking=False, day=day)
+            off += 1; paid += 1
         elif code == "HOLIDAY":
             if week_off:
                 off += 1; paid += 1
             else:
                 add_warning("HOLIDAY_PAYROLL_POLICY_UNCONFIGURED", "A configured holiday was found; no payroll holiday policy marks it as paid or Off Days.", "Holiday / Paid Days", "Payroll Settings do not specify how this holiday is treated.", "Review the holiday's payroll treatment; it was not counted as Absent or Off Days.", day=day)
-        elif code == "LEAVE":
+        elif code in ("LEAVE", "L") and result.leave_status == LeaveRequest.Status.APPROVED:
             leave_kind = mappings.get(str(result.leave_type or "").strip().casefold())
             leave_units = Decimal("0.5") if result.leave_duration == "HALF_DAY" else Decimal("1")
             if leave_kind == "PAID":
                 paid_leave += leave_units; paid += leave_units
             elif leave_kind == "UNPAID":
                 unpaid_leave += leave_units; unpaid += leave_units
+            elif code == "L" and result.manual_adjustment_code == "L":
+                # Explicit manual L is paid when no approved type mapping applies.
+                paid_leave += leave_units; paid += leave_units
             else:
                 add_warning("LEAVE_POLICY_UNMAPPED", "Approved leave has no paid/unpaid mapping in Payroll Settings.", "Paid Leaves / Unpaid Days", f"Leave type {result.leave_type!r} is approved but unmapped.", "Map this leave type to PAID or UNPAID in Payroll Settings.", day=day)
+        elif code == "L" and result.manual_adjustment_code == "L":
+            # Manual leave is paid under the explicitly approved payroll rule.
+            paid_leave += 1; paid += 1
         elif code == "MISSING_PUNCH":
             add_warning("ATTENDANCE_MISSING_PUNCH", "Attendance has an incomplete check-in/check-out pair; no absence or payable day was assumed.", "Attendance", "A punch session is missing one endpoint.", "Correct the punch or add an audited attendance adjustment.", day=day)
         elif pending_leave:
@@ -195,11 +239,13 @@ def calculate_run(*, run_id, actor):
     run = PayrollRun.objects.select_for_update(of=("self",)).select_related("payroll_group", "organization", "branch").get(pk=run_id)
     if run.status in (PayrollRun.Status.FINALIZED, PayrollRun.Status.CANCELLED):
         raise ValidationError({"status": "Finalized or cancelled payroll cannot be recalculated."})
+    calculation_started_at = timezone.now()
     run.status = PayrollRun.Status.PROCESSING
     run.save(update_fields=("status", "updated_at"))
     settings_row, _ = PayrollSettings.objects.get_or_create(organization=run.organization)
     round_money = lambda value: money(value, settings_row.rounding_precision)
-    config = {"version": 1, "settings_id": settings_row.pk, "settings_updated_at": settings_row.updated_at.isoformat(),
+    config = {"version": 1, "manual_leave_paid_fallback": True,
+              "settings_id": settings_row.pk, "settings_updated_at": settings_row.updated_at.isoformat(),
               "group_updated_at": run.payroll_group.updated_at.isoformat(),
               "payable_days_basis": settings_row.payable_days_basis, "rounding_precision": settings_row.rounding_precision,
               "leave_type_mappings": settings_row.leave_type_mappings,
@@ -221,6 +267,9 @@ def calculate_run(*, run_id, actor):
     ).filter(Q(relieving_date__isnull=True) | Q(relieving_date__gte=run.start_date)).select_related("user", "branch", "department", "designation").order_by("employee_code")
     if run.branch_id:
         employees = employees.filter(branch_id=run.branch_id)
+    from apps.attendance.calculation_service import calculate_attendance_range
+    employees = list(employees)
+    daily_results = calculate_attendance_range(employees, run.start_date, run.end_date)
     records = []
     for employee in employees:
         warnings = []
@@ -240,7 +289,7 @@ def calculate_run(*, run_id, actor):
             warnings.append(_warning("SALARY_GROUP_MISMATCH", "Hourly salary type does not match the selected monthly payroll group.", "Salary Type / Payroll Group", "Employee salary type is HOURLY.", "Assign the employee to a compatible payroll group."))
         if employee.salary_type != Employee.SalaryType.HOURLY and run.payroll_group.payroll_type == PayrollGroup.Type.HOURLY:
             warnings.append(_warning("SALARY_GROUP_MISMATCH", "Monthly salary type does not match the selected hourly payroll group.", "Salary Type / Payroll Group", "Employee salary type is not HOURLY.", "Assign the employee to a compatible payroll group."))
-        att = _attendance_breakdown(employee, run.start_date, run.end_date, settings_row.leave_type_mappings)
+        att = _attendance_breakdown(employee, run.start_date, run.end_date, settings_row.leave_type_mappings, daily_results=daily_results)
         warnings.extend(att["warnings"])
         basis_days = Decimal("30") if settings_row.payable_days_basis == PayrollSettings.PayableDaysBasis.FIXED_30 else Decimal(calendar.monthrange(run.year, run.month)[1])
         daily = round_money(employee.monthly_salary / basis_days) if employee.monthly_salary is not None and employee.salary_type != Employee.SalaryType.HOURLY else None
@@ -337,7 +386,7 @@ def calculate_run(*, run_id, actor):
     run.config_snapshot = config
     run.status = PayrollRun.Status.CALCULATED
     run.calculated_by = actor
-    run.calculated_at = timezone.now()
+    run.calculated_at = calculation_started_at
     run.save()
     PayrollAudit.objects.create(run=run, actor=actor, action="CALCULATED", details={"revision": run.revision, "employee_count": len(records)})
     return run
@@ -353,6 +402,8 @@ def finalize_run(*, run_id, actor):
         raise ValidationError({"records": "An empty payroll run cannot be finalized."})
     employee_ids = [record.employee_id for record in records]
     list(Employee.objects.select_for_update().filter(pk__in=employee_ids).order_by("pk"))
+    if payroll_attendance_is_stale(run):
+        raise ValidationError({"attendance": "Attendance changed after calculation. Recalculate payroll before finalization."})
     if PayrollRecord.objects.filter(employee_id__in=employee_ids, run__organization=run.organization,
                                     run__status=PayrollRun.Status.FINALIZED, run__start_date__lte=run.end_date,
                                     run__end_date__gte=run.start_date).exclude(run=run).exists():

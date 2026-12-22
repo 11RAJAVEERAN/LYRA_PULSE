@@ -86,7 +86,7 @@ class PayrollGroupAPITests(TestCase):
             primary_status=status, leave_status=leave_status, leave_type=leave_type,
             leave_duration=duration, calculation_status="REVIEW" if status == "MISSING_PUNCH" else "CALCULATED",
             net_work_seconds=0, is_missing_punch=status == "MISSING_PUNCH", review_reasons=(),
-            shift_id=None, policy_id=None, policy_version_id=None, holiday_id=None,
+            shift_id=shift.pk, policy_id=None, policy_version_id=None, holiday_id=None, week_off=status == "WO",
         ) for status, leave_status, leave_type, duration in statuses]
         from .services import _attendance_breakdown
         start = date(2026, 1, 1)
@@ -114,7 +114,7 @@ class PayrollGroupAPITests(TestCase):
             primary_status="A", leave_status=None, leave_type=None, leave_duration=None,
             calculation_status="REVIEW", net_work_seconds=0, is_missing_punch=False,
             review_reasons=("LATE_RULE_UNAVAILABLE",), shift_id=None, policy_id=None,
-            policy_version_id=None, holiday_id=None,
+            policy_version_id=None, holiday_id=None, week_off=False,
         )
         result = _attendance_breakdown(employee, date(2026, 1, 1), date(2026, 1, 3))
         self.assertEqual(result["off"], Decimal("0"))
@@ -127,7 +127,7 @@ class PayrollGroupAPITests(TestCase):
             primary_status="SCHEDULE_UNAVAILABLE", leave_status=None, leave_type=None, leave_duration=None,
             calculation_status="REVIEW", net_work_seconds=0, is_missing_punch=False,
             review_reasons=("SCHEDULE_UNAVAILABLE",), shift_id=None, policy_id=None,
-            policy_version_id=None, holiday_id=None,
+            policy_version_id=None, holiday_id=None, week_off=False,
         )
         result = _attendance_breakdown(employee, date(2026, 1, 1), date(2026, 1, 3))
         self.assertEqual(result["off"], Decimal("0"))
@@ -181,6 +181,7 @@ class PayrollGroupAPITests(TestCase):
                         leave_type=kind if status == "LEAVE" else None, leave_duration="FULL_DAY" if status == "LEAVE" else None,
                         calculation_status="CALCULATED", net_work_seconds=0, is_missing_punch=False,
                         review_reasons=(), shift_id=shift.pk, policy_id=None, policy_version_id=None, holiday_id=None,
+                        week_off=kwargs["week_off"],
                     )
                 calculate_day.side_effect = classify
                 result = _attendance_breakdown(employee, date(2026, 11, 1), date(2026, 11, 30), {"PAID": "PAID", "UNPAID": "UNPAID"})
@@ -194,7 +195,7 @@ class PayrollGroupAPITests(TestCase):
         calculate_day.return_value = SimpleNamespace(
             primary_status="FD", leave_status=None, leave_type=None, leave_duration=None,
             calculation_status="CALCULATED", net_work_seconds=0, is_missing_punch=False,
-            review_reasons=(), shift_id=None, policy_id=None, policy_version_id=None, holiday_id=None,
+            review_reasons=(), shift_id=None, policy_id=None, policy_version_id=None, holiday_id=None, week_off=False,
         )
         result = _attendance_breakdown(employee, date(2026, 1, 1), date(2026, 1, 4))
         self.assertEqual(calculate_day.call_count, 2)
@@ -398,6 +399,20 @@ class PayrollGroupAPITests(TestCase):
                                   record.paid_days, record.unpaid_days), tuple(map(Decimal, (2, 2, 1, 0, 4, 16))))
                 self.assertEqual(record.attendance_breakdown["calendar_days"], 20)
                 self.assertEqual(Decimal(record.attendance_breakdown["unresolved_days"]), 0)
+                from apps.attendance.bulk_adjustment_api import _payload_for_employees
+                from apps.attendance.attendance_adjustment_service import attendance_sessions_by_work_date
+                from apps.reports.services.reports import _central_calculations, _attach_master_classifications
+                start, end = date(2026, 12, 1), date(2026, 12, 20)
+                days, grid = _payload_for_employees([employee], start, end)
+                sessions = attendance_sessions_by_work_date([employee.pk], start, end)
+                report = _central_calculations([employee], days, sessions)
+                master = [SimpleNamespace(employee=employee, attendance_date=day) for day in days]
+                _attach_master_classifications(master)
+                payroll_status = [day["status"] for day in record.attendance_breakdown["days"]]
+                self.assertEqual([report[(employee.pk, day)].primary_status for day in days], payroll_status)
+                self.assertEqual([row.calculation.primary_status for row in master], payroll_status)
+                self.assertEqual([cell["code"] for cell in grid[0]["cells"]],
+                                 [report[(employee.pk, day)].bulk_display_code for day in days])
                 shorter = _attendance_breakdown(employee, date(2026, 12, 1), date(2026, 12, 4))
                 self.assertEqual((shorter["full"], shorter["half"], shorter["off"], shorter["paid"], shorter["unpaid"]),
                                  tuple(map(Decimal, (2, 2, 0, 3, 1))))
@@ -520,6 +535,28 @@ class PayrollGroupAPITests(TestCase):
         result = _attendance_breakdown(employee, date(2026, 12, 5), date(2026, 12, 5))
         self.assertEqual((result["full"], result["off"], result["paid"], result["unpaid"]), (1, 0, 1, 0))
 
+    def test_nonworking_schedule_week_off_matches_muster_and_old_run_is_stale(self):
+        from .services import payroll_attendance_is_stale
+        group = self.group()
+        employee = self.employee(code="NONWORK1")
+        employee.payroll_group = group
+        employee.save(update_fields=("payroll_group",))
+        shift = Shift.objects.create(branch=self.branch, name="Nonworking payroll")
+        revision = ShiftScheduleRevision.objects.create(shift=shift, effective_from=date(2026, 12, 1))
+        ShiftDaySchedule.objects.create(revision=revision, weekday=Weekday.TUESDAY, is_working=False)
+        ShiftAssignment.objects.create(employee=employee, shift=shift, effective_from=date(2026, 12, 1))
+        result = _attendance_breakdown(employee, date(2026, 12, 1), date(2026, 12, 1))
+        self.assertEqual((result["days"][0]["status"], result["off"], result["paid"], result["unpaid"]), ("WO", 1, 1, 0))
+        run = PayrollRun.objects.create(organization=self.org, branch=self.branch, payroll_group=group,
+            month=12, year=2026, start_date=date(2026, 12, 1), end_date=date(2026, 12, 1), created_by=self.company_admin)
+        calculate_run(run_id=run.pk, actor=self.company_admin)
+        run.refresh_from_db()
+        record = run.records.get(employee=employee)
+        self.assertEqual(record.off_days, 1)
+        record.off_days = 0
+        record.save(update_fields=("off_days",))
+        self.assertTrue(payroll_attendance_is_stale(run))
+
     def test_thirty_day_balance_with_nine_paid_days(self):
         group = self.group()
         employee = self.employee(code="ANGEL")
@@ -545,3 +582,139 @@ class PayrollGroupAPITests(TestCase):
         self.assertEqual(Decimal(record.attendance_breakdown["unresolved_days"]), 5)
         self.assertEqual(Decimal(record.attendance_breakdown["confirmed_unpaid_days"]), 16)
         self.assertTrue(any(w["code"] == "UNPAID_BALANCE_PROVISIONAL" and w["blocking"] for w in record.warnings))
+
+    def test_overnight_work_date_uses_existing_report_mapping(self):
+        employee = self.employee(code="NIGHT1")
+        shift = Shift.objects.create(branch=self.branch, name="Night")
+        ShiftAssignment.objects.create(employee=employee, shift=shift, effective_from=date(2026, 12, 1))
+        revision = ShiftScheduleRevision.objects.create(shift=shift, effective_from=date(2026, 12, 1))
+        ShiftDaySchedule.objects.create(revision=revision, weekday=Weekday.TUESDAY, is_working=True,
+                                        start_time=time(22), end_time=time(6), ends_next_day=True)
+        Attendance.objects.create(employee=employee, branch=self.branch, attendance_date=date(2026, 12, 2),
+            check_in_at=timezone.make_aware(datetime(2026, 12, 2, 2)),
+            check_out_at=timezone.make_aware(datetime(2026, 12, 2, 6)))
+        result = _attendance_breakdown(employee, date(2026, 12, 1), date(2026, 12, 1))
+        self.assertEqual(result["days"][0]["status"], "FD")
+        self.assertEqual(result["paid"], 1)
+        self.assertEqual(result["hours"], 4)
+
+    def test_overlapping_leave_is_counted_once_using_existing_classification(self):
+        employee = self.employee(code="LEAVE1")
+        shift = Shift.objects.create(branch=self.branch, name="Leave overlap")
+        ShiftAssignment.objects.create(employee=employee, shift=shift, effective_from=date(2026, 12, 1))
+        for kind, status in (("Annual", "APPROVED"), ("Casual", "APPROVED")):
+            LeaveRequest.objects.create(employee=employee, branch=self.branch, leave_type=kind, status=status,
+                start_date=date(2026, 12, 1), end_date=date(2026, 12, 1), duration="FULL_DAY", reason="Test")
+        result = _attendance_breakdown(employee, date(2026, 12, 1), date(2026, 12, 1),
+                                       {"Annual": "PAID", "Casual": "PAID"})
+        self.assertEqual((result["paid_leave"], result["paid"], result["unpaid"]), (1, 1, 0))
+        LeaveRequest.objects.create(employee=employee, branch=self.branch, leave_type="Annual", status="PENDING",
+            start_date=date(2026, 12, 1), end_date=date(2026, 12, 1), duration="FULL_DAY", reason="Pending overlap")
+        result = _attendance_breakdown(employee, date(2026, 12, 1), date(2026, 12, 1),
+                                       {"Annual": "PAID", "Casual": "PAID"})
+        self.assertEqual(result["paid_leave"], 1)
+        self.assertEqual(result["unresolved"], 0)
+        self.assertFalse(any(w["code"] == "LEAVE_PENDING_REVIEW" for w in result["warnings"]))
+
+    def test_manual_week_off_and_leave_follow_payroll_rules(self):
+        employee = self.employee(code="MANUAL1")
+        start = date(2026, 12, 1)
+        end = date(2026, 12, 2)
+        for day, code in ((start, "WO"), (end, "L")):
+            AttendanceAdjustment.objects.create(employee=employee, attendance_date=day, code=code, updated_by=self.platform_admin)
+        result = _attendance_breakdown(employee, start, end, {"Annual": "PAID"})
+        self.assertEqual((result["off"], result["paid_leave"], result["paid"], result["unresolved"]), (1, 1, 2, 0))
+        self.assertFalse(any(w["code"] == "MANUAL_LEAVE_TYPE_REQUIRED" for w in result["warnings"]))
+        LeaveRequest.objects.create(employee=employee, branch=self.branch, leave_type="Annual", status="APPROVED",
+            start_date=end, end_date=end, duration="FULL_DAY", reason="Approved")
+        paid = _attendance_breakdown(employee, start, end, {"Annual": "PAID"})
+        unpaid = _attendance_breakdown(employee, start, end, {"Annual": "UNPAID"})
+        self.assertEqual((paid["off"], paid["paid_leave"], paid["paid"], paid["unpaid"]), (1, 1, 2, 0))
+        self.assertEqual((unpaid["off"], unpaid["unpaid_leave"], unpaid["paid"], unpaid["unpaid"]), (1, 1, 1, 1))
+
+    def test_old_manual_leave_payroll_requires_recalculation(self):
+        from .services import payroll_attendance_is_stale
+        group = self.group(branch=self.branch)
+        employee = self.employee(code="OLDL1")
+        employee.payroll_group = group
+        employee.save(update_fields=("payroll_group",))
+        AttendanceAdjustment.objects.create(employee=employee, attendance_date=date(2026, 12, 1),
+                                            code="L", updated_by=self.platform_admin)
+        run = PayrollRun.objects.create(organization=self.org, branch=self.branch, payroll_group=group,
+            month=12, year=2026, start_date=date(2026, 12, 1), end_date=date(2026, 12, 1), created_by=self.platform_admin)
+        calculate_run(run_id=run.pk, actor=self.platform_admin)
+        run.refresh_from_db()
+        record = run.records.get(employee=employee)
+        self.assertEqual(record.paid_leave, 1)
+        snapshot = record.attendance_breakdown
+        snapshot["days"][0]["unresolved_units"] = "1"
+        record.attendance_breakdown = snapshot
+        record.save(update_fields=("attendance_breakdown",))
+        config = run.config_snapshot
+        config.pop("manual_leave_paid_fallback")
+        run.config_snapshot = config
+        run.save(update_fields=("config_snapshot",))
+        self.assertTrue(payroll_attendance_is_stale(run))
+        calculate_run(run_id=run.pk, actor=self.platform_admin)
+        run.refresh_from_db()
+        self.assertFalse(payroll_attendance_is_stale(run))
+
+    def test_attendance_change_requires_recalculation_and_preserves_finalized_run(self):
+        from rest_framework.exceptions import ValidationError
+        from apps.attendance.attendance_adjustment_service import apply_attendance_adjustments
+        from .services import payroll_attendance_is_stale
+
+        group = self.group(branch=self.branch)
+        employee = self.employee(code="STALE1")
+        employee.payroll_group = group
+        employee.monthly_salary = Decimal("30000")
+        employee.save()
+        shift = Shift.objects.create(branch=self.branch, name="Stale shift")
+        ShiftAssignment.objects.create(employee=employee, shift=shift, effective_from=date(2026, 12, 1))
+        run = PayrollRun.objects.create(organization=self.org, branch=self.branch, payroll_group=group,
+            month=12, year=2026, start_date=date(2026, 12, 1), end_date=date(2026, 12, 3), created_by=self.platform_admin)
+        calculate_run(run_id=run.pk, actor=self.platform_admin)
+        run.refresh_from_db()
+        self.assertFalse(payroll_attendance_is_stale(run))
+        leave = LeaveRequest.objects.create(employee=employee, branch=self.branch, leave_type="Annual",
+            status=LeaveRequest.Status.PENDING, start_date=date(2026, 12, 2), end_date=date(2026, 12, 2),
+            duration="FULL_DAY", reason="Test")
+        leave.status = LeaveRequest.Status.APPROVED
+        leave.reviewed_at = timezone.now()
+        leave.save(update_fields=("status", "reviewed_at"))
+        self.assertTrue(payroll_attendance_is_stale(run))
+        calculate_run(run_id=run.pk, actor=self.platform_admin)
+        run.refresh_from_db()
+        self.assertFalse(payroll_attendance_is_stale(run))
+        next_shift = Shift.objects.create(branch=self.branch, name="Replacement shift")
+        ShiftAssignment.objects.create(employee=employee, shift=next_shift, effective_from=date(2026, 12, 3))
+        self.assertTrue(payroll_attendance_is_stale(run))
+        calculate_run(run_id=run.pk, actor=self.platform_admin)
+        run.refresh_from_db()
+        self.assertFalse(payroll_attendance_is_stale(run))
+        apply_attendance_adjustments(self.platform_admin, [
+            {"employee_id": employee.pk, "attendance_date": date(2026, 12, 1), "code": "FD"}
+        ])
+        self.assertTrue(payroll_attendance_is_stale(run))
+        run.status = PayrollRun.Status.UNDER_REVIEW
+        run.save(update_fields=("status",))
+        with self.assertRaises(ValidationError):
+            finalize_run(run_id=run.pk, actor=self.platform_admin)
+        calculate_run(run_id=run.pk, actor=self.platform_admin)
+        run.refresh_from_db()
+        self.assertFalse(payroll_attendance_is_stale(run))
+        record = run.records.get(employee=employee)
+        self.assertEqual(record.full_days, 1)
+        record.warnings = []
+        record.reviewed = True
+        record.save(update_fields=("warnings", "reviewed"))
+        run.status = PayrollRun.Status.UNDER_REVIEW
+        run.save(update_fields=("status",))
+        finalize_run(run_id=run.pk, actor=self.platform_admin)
+        apply_attendance_adjustments(self.platform_admin, [
+            {"employee_id": employee.pk, "attendance_date": date(2026, 12, 1), "code": "HD"}
+        ])
+        record.refresh_from_db()
+        self.assertEqual(record.full_days, 1)
+        with self.assertRaises(ValidationError):
+            calculate_run(run_id=run.pk, actor=self.platform_admin)

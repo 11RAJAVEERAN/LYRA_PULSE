@@ -227,12 +227,18 @@ class PayrollRecordSerializer(serializers.ModelSerializer):
 
 
 class PayrollRunSerializer(serializers.ModelSerializer):
+    attendance_stale = serializers.SerializerMethodField()
+
+    def get_attendance_stale(self, obj):
+        from .services import payroll_attendance_is_stale
+        return payroll_attendance_is_stale(obj)
+
     payroll_group_name = serializers.CharField(source="payroll_group.name", read_only=True)
     branch_name = serializers.CharField(source="branch.name", read_only=True, default="All branches")
 
     class Meta:
         model = PayrollRun
-        fields = ("id", "organization", "branch", "branch_name", "payroll_group", "payroll_group_name", "month", "year", "start_date", "end_date", "status", "config_snapshot", "total_employees", "total_gross_earnings", "total_deductions", "total_to_pay", "revision", "created_at", "calculated_at", "finalized_at")
+        fields = ("id", "organization", "branch", "branch_name", "payroll_group", "payroll_group_name", "month", "year", "start_date", "end_date", "status", "config_snapshot", "total_employees", "total_gross_earnings", "total_deductions", "total_to_pay", "revision", "created_at", "calculated_at", "finalized_at", "attendance_stale")
         read_only_fields = fields
 
 

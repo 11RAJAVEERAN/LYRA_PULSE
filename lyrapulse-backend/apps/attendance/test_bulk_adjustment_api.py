@@ -4,7 +4,7 @@ from io import BytesIO
 from django.utils import timezone
 from openpyxl import load_workbook
 
-from apps.shifts.models import AssignmentWeekOff, Shift, ShiftAssignment
+from apps.shifts.models import AssignmentWeekOff, Shift, ShiftAssignment, ShiftDaySchedule, ShiftScheduleRevision
 
 from .models import AttendanceAdjustment, AttendanceAdjustmentAudit
 from .test_admin_api import AdminAttendanceTestCase
@@ -16,6 +16,54 @@ EXPORT = f"{GRID}export/"
 
 
 class BulkAttendanceAdjustmentApiTests(AdminAttendanceTestCase):
+    def test_missing_punch_keeps_bulk_fd_while_daily_result_flags_missing(self):
+        from .models import Attendance
+        from .calculation_service import calculate_attendance_range
+        Attendance.objects.create(employee=self.karthik, branch=self.branch_a, attendance_date=self.today,
+            check_in_at=timezone.make_aware(dt.datetime.combine(self.today, dt.time(9))))
+        result = calculate_attendance_range([self.karthik], self.today, self.today)[(self.karthik.pk, self.today)]
+        self.assertEqual(result.primary_status, "MISSING_PUNCH")
+        self.assertEqual(result.bulk_display_code, "FD")
+        response = self.get(GRID, self.admin_a, start_date=self.today, end_date=self.today)
+        row = next(item for item in response.json()["data"]["results"] if item["employee_code"] == self.karthik.employee_code)
+        self.assertEqual(row["cells"][0]["code"], "FD")
+
+    def test_overnight_grid_and_audit_use_shift_work_date(self):
+        from .models import Attendance
+        shift = Shift.objects.create(branch=self.branch_a, name="Night grid")
+        ShiftAssignment.objects.create(employee=self.karthik, shift=shift, effective_from=self.yesterday)
+        revision = ShiftScheduleRevision.objects.create(shift=shift, effective_from=self.yesterday)
+        ShiftDaySchedule.objects.create(revision=revision, weekday=self.yesterday.strftime("%A").upper(),
+            is_working=True, start_time=dt.time(22), end_time=dt.time(6), ends_next_day=True)
+        Attendance.objects.create(employee=self.karthik, branch=self.branch_a, attendance_date=self.today,
+            check_in_at=timezone.make_aware(dt.datetime.combine(self.today, dt.time(2))),
+            check_out_at=timezone.make_aware(dt.datetime.combine(self.today, dt.time(6))))
+        response = self.get(GRID, self.admin_a, start_date=self.yesterday, end_date=self.today)
+        self.assertEqual(response.status_code, 200, response.content)
+        row = next(item for item in response.json()["data"]["results"] if item["employee_code"] == self.karthik.employee_code)
+        self.assertEqual([cell["code"] for cell in row["cells"]], ["FD", "A"])
+        saved = self.api(self.admin_a).post(SAVE, {"changes": [
+            {"employee_id": self.karthik.pk, "attendance_date": self.yesterday.isoformat(), "code": "HD"}
+        ]}, format="json")
+        self.assertEqual(saved.status_code, 200, saved.content)
+        self.assertEqual(AttendanceAdjustmentAudit.objects.get(employee=self.karthik).previous_code, "FD")
+
+    def test_week_off_uses_latest_effective_assignment_for_branch(self):
+        from .attendance_adjustment_service import week_off_pairs
+        old = Shift.objects.create(branch=self.branch_a, name="Old")
+        new = Shift.objects.create(branch=self.branch_a, name="New")
+        foreign = Shift.objects.create(branch=self.branch_b, name="Other branch")
+        old_assignment = ShiftAssignment.objects.create(employee=self.karthik, shift=old, effective_from=self.yesterday - dt.timedelta(days=1))
+        AssignmentWeekOff.objects.create(assignment=old_assignment, weekday=self.today.strftime("%A").upper())
+        ShiftAssignment.objects.create(employee=self.karthik, shift=new, effective_from=self.yesterday)
+        wrong_branch = ShiftAssignment.objects.create(employee=self.karthik, shift=foreign, effective_from=self.today)
+        AssignmentWeekOff.objects.create(assignment=wrong_branch, weekday=self.today.strftime("%A").upper())
+        self.assertNotIn((self.karthik.pk, self.today), week_off_pairs({self.karthik.pk}, [self.today]))
+        self.assertIn((self.karthik.pk, self.today), week_off_pairs(
+            {self.karthik.pk}, [self.today], {(self.karthik.pk, self.today): self.branch_b.pk}))
+        ShiftAssignment.objects.filter(employee=self.karthik, shift=new).update(effective_to=self.yesterday)
+        self.assertIn((self.karthik.pk, self.today), week_off_pairs({self.karthik.pk}, [self.today]))
+
     def test_grid_is_scoped_and_maps_existing_attendance(self):
         response = self.get(GRID, self.admin_a, start_date=self.yesterday, end_date=self.today, page=1, page_size=50)
         self.assertEqual(response.status_code, 200, response.content)

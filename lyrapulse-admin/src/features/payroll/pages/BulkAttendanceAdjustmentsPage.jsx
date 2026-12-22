@@ -139,6 +139,8 @@ export function BulkAttendanceAdjustmentsPage() {
         setError('')
         setMessage(`Saved ${result?.saved ?? payload.length} attendance change(s).`)
         queryClient.invalidateQueries({ queryKey: ['bulk-attendance-grid'] })
+        queryClient.invalidateQueries({ queryKey: ['payroll-run'] })
+        queryClient.invalidateQueries({ queryKey: ['payroll-runs'] })
       },
       onError: (saveError) => setError(friendlyError(saveError)),
     })

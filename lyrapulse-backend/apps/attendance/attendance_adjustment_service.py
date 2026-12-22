@@ -18,7 +18,7 @@ from .models import (
 )
 
 
-def week_off_pairs(employee_ids, days):
+def week_off_pairs(employee_ids, days, branch_by_day=None):
     days = list(days)
     if not employee_ids or not days:
         return set()
@@ -26,22 +26,58 @@ def week_off_pairs(employee_ids, days):
     assignments = {}
     query = ShiftAssignment.objects.filter(employee_id__in=employee_ids, effective_from__lte=end).filter(
         Q(effective_to__isnull=True) | Q(effective_to__gte=start)
-    ).prefetch_related("week_offs").order_by("employee_id", "-effective_from", "-pk")
+    ).select_related("employee", "shift").prefetch_related("week_offs").order_by("employee_id", "-effective_from", "-pk")
     for assignment in query:
         assignments.setdefault(assignment.employee_id, []).append((
-            assignment.effective_from, assignment.effective_to,
+            assignment.effective_from, assignment.effective_to, assignment.shift.branch_id, assignment.employee.branch_id,
             {week_off.weekday for week_off in assignment.week_offs.all()},
         ))
-    return {
-        (employee_id, day)
-        for employee_id in employee_ids
-        for day in days
-        if any(
-            effective_from <= day and (effective_to is None or effective_to >= day)
-            and day.strftime("%A").upper() in week_offs
-            for effective_from, effective_to, week_offs in assignments.get(employee_id, [])
-        )
-    }
+    result = set()
+    for employee_id in employee_ids:
+        for day in days:
+            key = (employee_id, day)
+            candidates = assignments.get(employee_id, ())
+            branch_id = (branch_by_day or {}).get(key, candidates[0][3] if candidates else None)
+            # Match the attendance engine's latest effective assignment for the branch.
+            selected = next((item for item in candidates if item[0] <= day
+                             and (item[1] is None or item[1] >= day) and item[2] == branch_id), None)
+            if selected and day.strftime("%A").upper() in selected[4]:
+                result.add(key)
+    return result
+
+
+def attendance_sessions_by_work_date(employee_ids, start, end, assignments=None):
+    """Group sessions using the existing report convention for overnight shifts."""
+    grouped = defaultdict(list)
+    rows = Attendance.objects.filter(
+        employee_id__in=employee_ids, attendance_date__range=(start - dt.timedelta(days=1), end + dt.timedelta(days=1))
+    ).prefetch_related("actions").order_by("attendance_date", "check_in_at", "pk")
+    if assignments is None:
+        assignments = ShiftAssignment.objects.filter(
+            employee_id__in=employee_ids, effective_from__lte=end,
+        ).filter(Q(effective_to__isnull=True) | Q(effective_to__gte=start - dt.timedelta(days=1))).select_related(
+            "shift"
+        ).order_by("employee_id", "-effective_from", "-pk")
+    by_employee = defaultdict(list)
+    for assignment in assignments:
+        by_employee[assignment.employee_id].append(assignment)
+    for row in rows:
+        work_date = row.attendance_date
+        if row.check_in_at:
+            previous_day = work_date - dt.timedelta(days=1)
+            local_in = timezone.localtime(row.check_in_at)
+            if local_in.date() == work_date:
+                for assignment in by_employee.get(row.employee_id, ()):
+                    if assignment.shift.branch_id != row.branch_id or assignment.effective_from > previous_day or (assignment.effective_to and assignment.effective_to < previous_day):
+                        continue
+                    revision = assignment.shift.schedule_for(previous_day)
+                    schedule = next((day for day in revision.days.all() if day.weekday == previous_day.strftime("%A").upper()), None) if revision else None
+                    if schedule and schedule.is_working and schedule.ends_next_day and local_in.time() <= schedule.end_time:
+                        work_date = previous_day
+                    break
+        if start <= work_date <= end:
+            grouped[(row.employee_id, work_date)].append(row)
+    return grouped
 
 
 def _scoped_employees(user):
@@ -175,7 +211,7 @@ def _is_full_shift(employee, attendance_date, sessions, schedule):
     return (_working_seconds(sessions) or 0) >= expected
 
 
-def apply_attendance_classifications(rows, adjustments, week_offs):
+def apply_attendance_classifications(rows, adjustments, week_offs, inputs=None):
     """Set the same shift-aware classification for Attendance Master and reports."""
     rows = list(rows)
     if not rows:
@@ -183,8 +219,8 @@ def apply_attendance_classifications(rows, adjustments, week_offs):
     employee_ids = {row.employee.pk for row in rows}
     dates = [row.attendance_date for row in rows]
     start, end = min(dates), max(dates)
-    assignments_by_employee = defaultdict(list)
-    assignments = ShiftAssignment.objects.filter(
+    assignments_by_employee = inputs.assignments if inputs else defaultdict(list)
+    assignments = [] if inputs else ShiftAssignment.objects.filter(
         employee_id__in=employee_ids, effective_from__lte=end,
     ).filter(Q(effective_to__isnull=True) | Q(effective_to__gte=start)).select_related("shift").order_by(
         "employee_id", "-effective_from", "-pk",
@@ -192,10 +228,10 @@ def apply_attendance_classifications(rows, adjustments, week_offs):
     for assignment in assignments:
         assignments_by_employee[assignment.employee_id].append(assignment)
     shift_ids = {item.shift_id for items in assignments_by_employee.values() for item in items}
-    revisions_by_shift = defaultdict(list)
-    for revision in ShiftScheduleRevision.objects.filter(
+    revisions_by_shift = inputs.revisions if inputs else defaultdict(list)
+    for revision in ([] if inputs else ShiftScheduleRevision.objects.filter(
         shift_id__in=shift_ids, effective_from__lte=end,
-    ).prefetch_related("days").order_by("shift_id", "effective_from", "pk"):
+    ).prefetch_related("days").order_by("shift_id", "effective_from", "pk")):
         revisions_by_shift[revision.shift_id].append(revision)
 
     for row in rows:
@@ -203,7 +239,9 @@ def apply_attendance_classifications(rows, adjustments, week_offs):
         adjustment = adjustments.get(key)
         schedule = _schedule_for_day(
             row.employee, row.attendance_date,
-            assignments=assignments_by_employee.get(row.employee.pk, []), revisions=revisions_by_shift,
+            assignments=[a for a in assignments_by_employee.get(row.employee.pk, [])
+                         if a.effective_from <= row.attendance_date and (not a.effective_to or a.effective_to >= row.attendance_date)],
+            revisions=revisions_by_shift,
         )
         full_shift = _is_full_shift(row.employee, row.attendance_date, row.sessions, schedule)
         if full_shift and adjustment in (None, "A"):
@@ -227,15 +265,14 @@ def get_attendance_log(user, *, employee_id, branch_id, start_date, end_date, se
             employee=employee, branch_id=branch_id, attendance_date__range=(start_date, end_date)
         ).exists():
             raise NotFound("Employee attendance not found in this branch.")
-    sessions = list(Attendance.objects.filter(
-        employee=employee, attendance_date__range=(start_date, end_date)
-    ).select_related("branch").prefetch_related("actions").order_by("attendance_date", "check_in_at", "pk"))
+    by_day = attendance_sessions_by_work_date([employee.pk], start_date, end_date)
+    sessions = [session for rows in by_day.values() for session in rows]
     adjustments = {
         item.attendance_date: item
         for item in AttendanceAdjustment.objects.filter(employee=employee, attendance_date__range=(start_date, end_date))
     }
-    audits = list(AttendancePunchAudit.objects.filter(
-        employee=employee, attendance_date__range=(start_date, end_date)
+    audits = list(AttendancePunchAudit.objects.filter(employee=employee).filter(
+        Q(attendance_date__range=(start_date, end_date)) | Q(attendance_id__in=[s.pk for s in sessions])
     ).select_related("actor").order_by("changed_at", "pk"))
     audits_by_attendance = {}
     for audit in audits:
@@ -259,24 +296,16 @@ def get_attendance_log(user, *, employee_id, branch_id, start_date, end_date, se
             "changed_at": _iso(item.changed_at),
             "reason": item.reason,
         })
-    by_day = {}
-    for session in sessions:
-        by_day.setdefault(session.attendance_date, []).append(session)
     dates = [start_date + dt.timedelta(days=offset) for offset in range((end_date - start_date).days + 1)]
-    week_offs = week_off_pairs({employee.pk}, dates)
-    from .calculation_service import calculate_attendance_day, attendance_status_display
+    from .calculation_service import calculate_attendance_range, attendance_status_display
+    calculations = calculate_attendance_range([employee], start_date, end_date, sessions=by_day)
 
     can_edit = user.role == user.Role.SUPERADMIN or user.has_perm("employees.change_employee")
     output = []
     for day in dates:
-        day_sessions = by_day.get(day, [])
+        day_sessions = by_day.get((employee.pk, day), [])
         adjustment = adjustments.get(day)
-        calculation = calculate_attendance_day(
-            employee, day, day_sessions,
-            branch_id=day_sessions[0].branch_id if day_sessions else employee.branch_id,
-            adjustment=adjustment.code if adjustment else None,
-            week_off=(employee.pk, day) in week_offs,
-        )
+        calculation = calculations[(employee.pk, day)]
         code = calculation.primary_status
         first, last = _effective_first_last(day_sessions)
         work_seconds = _working_seconds(day_sessions)
@@ -454,9 +483,7 @@ def apply_attendance_adjustments(actor, changes):
             employee_id__in=employee_ids, attendance_date__in=dates,
         )
     }
-    present_keys = set(Attendance.objects.filter(
-        employee_id__in=employee_ids, attendance_date__in=dates,
-    ).values_list("employee_id", "attendance_date"))
+    present_keys = set(attendance_sessions_by_work_date(employee_ids, min(dates), max(dates)))
     week_offs = week_off_pairs(employee_ids, dates)
     changed = 0
     for item in changes:
@@ -467,7 +494,10 @@ def apply_attendance_adjustments(actor, changes):
             else AttendanceAdjustment.Code.WEEK_OFF if key in week_offs
             else AttendanceAdjustment.Code.ABSENT
         )
-        if old_code == item["code"]:
+        # The grid displays A when there is no punch or weekly off, even if the
+        # daily engine has no schedule to classify. Persist an explicit A so
+        # reports and payroll can distinguish it from that display fallback.
+        if old_code == item["code"] and (adjustment is not None or item["code"] != "A"):
             continue
         if adjustment:
             adjustment.code = item["code"]

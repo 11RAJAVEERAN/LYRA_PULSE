@@ -3,12 +3,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Alert, Box, Button, Card, CardContent, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle,
   FormControl, FormControlLabel, Grid, IconButton, InputAdornment, InputLabel, Menu, MenuItem, Popover, Select,
-  Pagination, Stack, Switch, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField,
+  Paper, Stack, Switch, Table, TableBody, TableCell, TableContainer, TableHead, TablePagination, TableRow, TextField,
   Tooltip, Typography,
 } from '@mui/material'
 import {
-  ArrowDownward, ArrowUpward, FilterList, InfoOutlined, MoreVert, Tune, VisibilityOutlined,
+  InfoOutlined, MoreVert, Tune,
 } from '@mui/icons-material'
+import { ArrowDown, ArrowUp, ArrowUpDown, CalendarDays, Funnel } from 'lucide-react'
+import { headCellSx } from '../../employees/components/ColumnHeader'
+import { DEFAULT_ROWS_PER_PAGE, ROWS_PER_PAGE_OPTIONS } from '../../employees/employeeColumns'
 import { PageHeader } from '../../../components/common/PageHeader'
 import { branchesApi } from '../../branches/api/branchesApi'
 import { payrollApi } from '../api/payrollApi'
@@ -23,11 +26,11 @@ const formatColumnValue = (key, value) => {
 }
 const warningBlocks = (warning) => typeof warning === 'object' ? Boolean(warning.blocking) : String(warning).startsWith('BLOCKING:')
 const warningKey = (warning) => typeof warning === 'object' ? `${warning.code}:${warning.affected_field}:${(warning.dates || []).join(',')}` : warning
+const localDateIso = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 const getMonthRange = (date = new Date()) => {
   const year = date.getFullYear()
   const month = String(date.getMonth() + 1).padStart(2, '0')
-  const lastDay = new Date(year, date.getMonth() + 1, 0).getDate()
-  return { start: `${year}-${month}-01`, end: `${year}-${month}-${String(lastDay).padStart(2, '0')}` }
+  return { start: `${year}-${month}-01`, end: localDateIso(date) }
 }
 const daysInRange = (start, end) => {
   if (!start || !end) return 0
@@ -38,6 +41,22 @@ const errorText = (error) => {
   if (data?.errors) return Object.entries(data.errors).map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join(' ') : value}`).join(' · ')
   if (data && typeof data === 'object') return Object.entries(data).map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join(' ') : value}`).join(' · ')
   return error?.message || 'Request failed.'
+}
+
+// Same header / row look as the Employees table.
+const headIconSx = (active) => ({ p: 0.5, color: active ? 'secondary.main' : 'text.secondary', bgcolor: active ? 'secondary.light' : 'transparent', opacity: active ? 1 : 0.55, '&:hover': { opacity: 1 } })
+const headTitleSx = { minWidth: 0, p: 0, color: 'inherit', font: 'inherit', textTransform: 'none' }
+const rowSx = {
+  height: 64,
+  '& td': { py: 1.25, px: 1.5, fontSize: '0.875rem', verticalAlign: 'middle', whiteSpace: 'nowrap' },
+  '&:hover td.pinned': { backgroundImage: (theme) => `linear-gradient(${theme.palette.action.hover}, ${theme.palette.action.hover})` },
+}
+const pinnedSx = (left, width) => ({ position: 'sticky', left, width, minWidth: width, maxWidth: width })
+const secondarySx = { display: 'block', lineHeight: 1.3, fontVariantNumeric: 'tabular-nums' }
+const primarySx = { fontWeight: 600, color: 'text.primary', lineHeight: 1.35 }
+const sortIcon = (sort, field) => {
+  const Icon = sort.field !== field ? ArrowUpDown : sort.direction === 'asc' ? ArrowUp : ArrowDown
+  return <Icon size={15} aria-hidden="true" />
 }
 
 const payrollColumns = [
@@ -88,7 +107,7 @@ export function PayrollProcessingPage() {
   const [previewCriteria, setPreviewCriteria] = useState(null)
   const [employee, setEmployee] = useState(null)
   const [page, setPage] = useState(0)
-  const [pageSize, setPageSize] = useState(10)
+  const [pageSize, setPageSize] = useState(DEFAULT_ROWS_PER_PAGE)
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState({ field: 'employee_name', direction: 'asc' })
   const [filterAnchor, setFilterAnchor] = useState(null)
@@ -99,11 +118,12 @@ export function PayrollProcessingPage() {
   const [adjustmentForm, setAdjustmentForm] = useState({ kind: 'EARNING', component_name: '', amount: '', reason: '' })
   const [notice, setNotice] = useState('')
 
-  const periodValid = Boolean(startDate && endDate && startDate >= '2000-01-01' && daysInRange(startDate, endDate) > 0)
+  const today = localDateIso()
+  const periodValid = Boolean(startDate && endDate && startDate >= '2000-01-01' && endDate <= today && daysInRange(startDate, endDate) > 0)
   const groupsQuery = useQuery({ queryKey: ['payroll-groups-active'], queryFn: () => payrollApi.groups({ status: 'active', page_size: 100 }) })
   const branchesQuery = useQuery({ queryKey: ['payroll-run-branches'], queryFn: () => branchesApi.list({ status: 'active', page_size: 100 }) })
-  const runsQuery = useQuery({ queryKey: ['payroll-runs', startDate, endDate, branchId], queryFn: () => payrollApi.runs({ start_date: startDate, end_date: endDate, ...(branchId ? { branch: branchId } : {}), page_size: 100 }), enabled: periodValid })
-  const runQuery = useQuery({ queryKey: ['payroll-run', runId], queryFn: () => payrollApi.run(runId), enabled: Boolean(runId) })
+  const runsQuery = useQuery({ queryKey: ['payroll-runs', startDate, endDate, branchId], queryFn: () => payrollApi.runs({ start_date: startDate, end_date: endDate, ...(branchId ? { branch: branchId } : {}), page_size: 100 }), enabled: periodValid, staleTime: 0, refetchOnWindowFocus: true })
+  const runQuery = useQuery({ queryKey: ['payroll-run', runId], queryFn: () => payrollApi.run(runId), enabled: Boolean(runId), staleTime: 0, refetchOnWindowFocus: true })
   const eligibleQuery = useQuery({
     queryKey: ['payroll-eligible-employees', previewCriteria],
     queryFn: () => payrollApi.eligibleEmployees(previewCriteria),
@@ -177,6 +197,7 @@ export function PayrollProcessingPage() {
     localStorage.setItem('lyra-pulse-payroll-columns', JSON.stringify(next))
   }
   const visiblePayrollColumns = payrollColumns.filter((column) => visibleColumns.includes(column.key))
+  const safePage = Math.min(page, Math.max(0, Math.ceil(records.length / pageSize) - 1))
   const action = (mutation, disabled) => (event) => { setActionsAnchor(null); if (!disabled && run) mutation.mutate(run.id); event?.stopPropagation() }
 
   return <>
@@ -184,12 +205,12 @@ export function PayrollProcessingPage() {
     {error ? <Alert severity="error" sx={{ mb: 1.5 }}>{errorText(error)}</Alert> : null}
     {notice ? <Alert severity="info" onClose={() => setNotice('')} sx={{ mb: 1.5 }}>{notice}</Alert> : null}
 
-    <Card variant="outlined" sx={{ borderRadius: 1.5, overflow: 'hidden' }}>
-      <CardContent sx={{ px: 2, py: 1.5, '&:last-child': { pb: 1.5 } }}>
+    <Card sx={{ mb: 2 }}>
+      <CardContent sx={{ p: { xs: 1.5, sm: 2 }, '&:last-child': { pb: { xs: 1.5, sm: 2 } } }}>
         <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={2} sx={{ mb: 1.5 }}>
-          <Typography fontWeight={600}>Monthly Payroll</Typography>
+          <Typography variant="h6" component="h2" sx={{ color: 'text.primary', whiteSpace: 'nowrap' }}>Monthly Payroll</Typography>
           <Typography variant="caption" color="text.secondary" sx={{ textAlign: 'right' }}>
-            <b>Note:</b> Underlined column titles open their settings. Attendance rules are managed in Attendance Rules.
+            <b>Note:</b> Click a column title to open its settings. Attendance rules are managed in Attendance Rules.
           </Typography>
         </Stack>
         <Grid container spacing={1.5} alignItems="center">
@@ -197,11 +218,12 @@ export function PayrollProcessingPage() {
             {groups.filter((item) => item.payroll_type === 'MONTHLY_COMPLIANCE').map((item) => <MenuItem key={item.id} value={String(item.id)}>{item.name}</MenuItem>)}
             {groups.filter((item) => item.payroll_type !== 'MONTHLY_COMPLIANCE').map((item) => <MenuItem key={item.id} value={String(item.id)}>{item.name}</MenuItem>)}
           </Select></FormControl></Grid>
-          <Grid size={{ xs: 12, md: 4.1 }}><Stack direction="row" alignItems="center" spacing={1}>
-            <TextField fullWidth size="small" type="date" label="From date" InputLabelProps={{ shrink: true }} value={startDate} onChange={(event) => { setStartDate(event.target.value); setRunId(''); setPreviewCriteria(null) }} />
+          <Grid size={{ xs: 12, md: 4.1 }}><Box sx={{ height: 40, display: 'flex', alignItems: 'center', gap: 1, px: 1.25, border: 1, borderColor: 'divider', borderRadius: '7px', '& input': { width: '100%', minWidth: 0, border: 0, outline: 0, color: 'text.primary', bgcolor: 'transparent', font: 'inherit' } }}>
+            <CalendarDays size={17} aria-hidden="true" />
+            <input type="date" aria-label="From date" min="2000-01-01" max={endDate || today} value={startDate} onChange={(event) => { setStartDate(event.target.value); setRunId(''); setPreviewCriteria(null) }} />
             <Typography variant="body2">→</Typography>
-            <TextField fullWidth size="small" type="date" label="To date" InputLabelProps={{ shrink: true }} value={endDate} onChange={(event) => { setEndDate(event.target.value); setRunId(''); setPreviewCriteria(null) }} />
-          </Stack></Grid>
+            <input type="date" aria-label="To date" min={startDate} max={today} value={endDate} onChange={(event) => { setEndDate(event.target.value); setRunId(''); setPreviewCriteria(null) }} />
+          </Box></Grid>
           <Grid size={{ xs: 4, md: 0.7 }}><Typography variant="body2" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>{daysInRange(startDate, endDate)} Days</Typography></Grid>
           <Grid size={{ xs: 8, md: 1.3 }}><Button fullWidth variant="contained" disabled={!periodValid || !selectedGroupId || busy || runsQuery.isLoading} onClick={selectSearchRun}>Search</Button></Grid>
           <Grid size={{ xs: 12, md: 2 }}><FormControl fullWidth size="small"><InputLabel>Branch</InputLabel><Select label="Branch" value={branchId} onChange={(event) => { setBranchId(event.target.value); setRunId(''); setPreviewCriteria(null) }}><MenuItem value="">All branches</MenuItem>{unwrapList(branchesQuery.data).map((branch) => <MenuItem key={branch.id} value={String(branch.id)}>{branch.name}</MenuItem>)}</Select></FormControl></Grid>
@@ -211,7 +233,7 @@ export function PayrollProcessingPage() {
               {!run ? <MenuItem disabled={!canCreateRun} onClick={() => createMutation.mutate()}>Create payroll run</MenuItem> : null}
               {run ? <MenuItem disabled={busy || run.status === 'FINALIZED'} onClick={action(calculateMutation, busy || run.status === 'FINALIZED')}>{run.revision ? 'Recalculate' : 'Calculate payroll'}</MenuItem> : null}
               {run ? <MenuItem disabled={busy || run.status !== 'CALCULATED'} onClick={action(reviewMutation, busy || run.status !== 'CALCULATED')}>Submit for review</MenuItem> : null}
-              {run ? <MenuItem disabled={busy || run.status !== 'UNDER_REVIEW'} onClick={action(finalizeMutation, busy || run.status !== 'UNDER_REVIEW')}>Finalize payroll</MenuItem> : null}
+              {run ? <MenuItem disabled={busy || run.status !== 'UNDER_REVIEW' || run.attendance_stale} onClick={action(finalizeMutation, busy || run.status !== 'UNDER_REVIEW' || run.attendance_stale)}>Finalize payroll</MenuItem> : null}
               <MenuItem onClick={() => { saveVisibleColumns(defaultVisible); setActionsAnchor(null) }}>Reset columns</MenuItem>
             </Menu>
           </Grid>
@@ -220,76 +242,85 @@ export function PayrollProcessingPage() {
           <b>Note:</b> Finalized payroll periods cannot be selected again. Corrections require a separate revision workflow.
         </Typography>
       </CardContent>
+    </Card>
 
+    <Paper variant="outlined" sx={{ overflow: 'hidden', minWidth: 0, maxWidth: '100%' }}>
       {groupsQuery.isLoading || branchesQuery.isLoading || runsQuery.isLoading || (runId && runQuery.isLoading)
         ? <Box sx={{ display: 'grid', placeItems: 'center', p: 5 }}><CircularProgress size={28} /></Box>
         : null}
       {!groupsQuery.isLoading && !groups.length ? <Alert severity="info" sx={{ m: 2 }}>Create and assign a Payroll Group before starting a payroll run.</Alert> : null}
+      {run?.attendance_stale ? <Alert severity="warning" sx={{ mx: 2, mb: 1 }}>Attendance changed after this payroll was calculated. An authorized payroll processor must choose Actions → Recalculate before finalization.</Alert> : null}
       {run?.records?.some((record) => record.warnings?.length) ? <Alert severity="warning" sx={{ mx: 2, mb: 1 }}>Review each employee's warning details. Blocking items must be resolved before finalization; non-blocking items require review.</Alert> : null}
 
       {run || previewCriteria ? <>
-        <TableContainer sx={{ maxHeight: 470, overflow: 'auto', borderTop: 1, borderColor: 'divider' }}>
-          <Table stickyHeader size="small" sx={{ minWidth: 3400, tableLayout: 'fixed', '& .MuiTableCell-root': { borderColor: '#cbd5df', height: 62, py: 1, fontSize: 13, whiteSpace: 'nowrap', overflow: 'visible' }, '& .MuiTableHead-root .MuiTableCell-root': { height: 48, bgcolor: '#edf5fc', whiteSpace: 'nowrap', color: '#0f2c50' } }}>
+        <TableContainer sx={{ border: 0, borderRadius: 0, maxHeight: 'min(690px, max(calc(100vh - 300px), 448px))', '& .MuiTableHead-root .MuiTableCell-head': { position: 'sticky', top: 0, zIndex: 2 }, '& .MuiTableHead-root .MuiTableCell-head.pinned': { zIndex: 3 } }}>
+          <Table aria-label="Payroll" size="small" sx={{ width: 'max-content', minWidth: '100%' }}>
             <TableHead><TableRow>
-              <TableCell sx={{ width: 250, position: 'sticky', left: 0, zIndex: 5, bgcolor: '#edf5fc !important' }}>
+              <TableCell className="pinned" sx={{ ...headCellSx, ...pinnedSx(0, 220) }}>
                 <Stack direction="row" alignItems="center" spacing={0.25}>
-                  <Button size="small" onClick={() => toggleSort('employee_name')} sx={{ minWidth: 0, color: 'inherit', textTransform: 'none', p: 0, textDecoration: 'underline' }}>Employee</Button>
-                  <IconButton size="small" onClick={() => toggleSort('employee_name')} aria-label="Sort employees">{sort.direction === 'asc' ? <ArrowUpward fontSize="inherit" /> : <ArrowDownward fontSize="inherit" />}</IconButton>
-                  <IconButton size="small" onClick={(event) => setFilterAnchor(event.currentTarget)} aria-label="Filter employees"><FilterList fontSize="inherit" /></IconButton>
+                  <Box component="span" sx={{ mr: 0.75 }}>Employee</Box>
+                  <IconButton size="small" sx={headIconSx(sort.field === 'employee_name')} onClick={() => toggleSort('employee_name')} aria-label="Sort employees">{sortIcon(sort, 'employee_name')}</IconButton>
+                  <Box aria-hidden="true" sx={{ width: '1px', height: 14, bgcolor: 'divider' }} />
+                  <IconButton size="small" sx={headIconSx(Boolean(search))} onClick={(event) => setFilterAnchor(event.currentTarget)} aria-label="Filter employees"><Funnel size={15} aria-hidden="true" /></IconButton>
                 </Stack>
               </TableCell>
-              <TableCell sx={{ width: 250, position: 'sticky', left: 250, zIndex: 5, bgcolor: '#edf5fc !important' }}>
-                <Button size="small" onClick={() => toggleSort('designation')} sx={{ minWidth: 0, color: 'inherit', textTransform: 'none', p: 0, textDecoration: 'underline' }}>Roles</Button>
-                <IconButton size="small" onClick={() => toggleSort('designation')} aria-label="Sort roles">{sort.direction === 'asc' ? <ArrowUpward fontSize="inherit" /> : <ArrowDownward fontSize="inherit" />}</IconButton>
-                <Tooltip title="Department is shown under the designation"><IconButton size="small" aria-label="Roles column information"><FilterList fontSize="inherit" /></IconButton></Tooltip>
+              <TableCell className="pinned" sx={{ ...headCellSx, ...pinnedSx(220, 210) }}>
+                <Stack direction="row" alignItems="center" spacing={0.25}>
+                  <Box component="span" sx={{ mr: 0.75 }}>Roles</Box>
+                  <IconButton size="small" sx={headIconSx(sort.field === 'designation')} onClick={() => toggleSort('designation')} aria-label="Sort roles">{sortIcon(sort, 'designation')}</IconButton>
+                </Stack>
               </TableCell>
-              {visiblePayrollColumns.map((column) => <TableCell key={column.key} sx={{ width: column.width }}>
-                <Stack direction="row" spacing={0.25} alignItems="center">
-                  <Button size="small" onClick={() => setColumnSettings(column)} sx={{ minWidth: 0, color: 'inherit', textTransform: 'none', p: 0, fontWeight: 500, textDecoration: 'underline' }}>{column.label}</Button>
+              {visiblePayrollColumns.map((column) => <TableCell key={column.key} sx={{ ...headCellSx, minWidth: column.width }}>
+                <Stack direction="row" spacing={0.5} alignItems="center">
+                  <Button size="small" onClick={() => setColumnSettings(column)} sx={headTitleSx}>{column.label}</Button>
                   {column.info ? <Tooltip title={column.info}><InfoOutlined sx={{ fontSize: 15, color: 'text.secondary' }} /></Tooltip> : null}
                   {column.adjustment ? <Tooltip title="Click a row value to view or request an approved adjustment"><Tune sx={{ fontSize: 14, color: 'text.secondary' }} /></Tooltip> : null}
                 </Stack>
               </TableCell>)}
-              <TableCell sx={{ width: 80, textAlign: 'center' }}>Preview</TableCell>
+              <TableCell align="right" sx={headCellSx}>Actions</TableCell>
             </TableRow></TableHead>
             <TableBody>
-              {records.slice(page * pageSize, page * pageSize + pageSize).map((record, index) => <TableRow key={record.id} hover sx={{ bgcolor: index % 2 ? '#fafbfd' : '#fff' }}>
-                <TableCell sx={{ width: 250, position: 'sticky', left: 0, zIndex: 2, bgcolor: index % 2 ? '#fafbfd' : '#fff' }}>
-                  <Button onClick={() => setEmployee(record)} sx={{ display: 'block', textAlign: 'left', textTransform: 'none', color: 'text.primary', p: 0, minWidth: 0 }}>
-                    <Typography fontSize={13} fontWeight={600} noWrap>{record.employee_name}</Typography><Typography variant="caption" color="text.secondary">{record.employee_code}</Typography>
-                  </Button>
-                  {record.warnings?.length ? <Chip size="small" color={record.warnings.some(warningBlocks) ? 'error' : 'warning'} label={`${record.warnings.length} warnings`} sx={{ height: 20, mt: 0.25 }} /> : null}
+              {records.slice(safePage * pageSize, safePage * pageSize + pageSize).map((record) => <TableRow key={record.id} hover sx={rowSx}>
+                <TableCell className="pinned" sx={{ ...pinnedSx(0, 220), zIndex: 1, bgcolor: 'background.paper' }}>
+                  <Typography variant="body2" sx={primarySx} noWrap>{record.employee_name}</Typography>
+                  <Stack direction="row" alignItems="center" spacing={0.75}>
+                    <Typography variant="caption" color="text.secondary" sx={secondarySx}>{record.employee_code}</Typography>
+                    {record.warnings?.length ? <Chip size="small" variant="outlined" label={`${record.warnings.length} warnings`} sx={{ height: 18, fontSize: '0.6875rem', color: 'text.secondary', borderColor: 'divider' }} /> : null}
+                  </Stack>
                 </TableCell>
-                <TableCell sx={{ width: 250, position: 'sticky', left: 250, zIndex: 2, bgcolor: index % 2 ? '#fafbfd' : '#fff' }}>
-                  <Typography fontSize={13} fontWeight={600} noWrap>{record.designation || '—'}</Typography><Typography variant="caption" color="text.secondary" noWrap>{record.department || '—'}</Typography>
+                <TableCell className="pinned" sx={{ ...pinnedSx(220, 210), zIndex: 1, bgcolor: 'background.paper' }}>
+                  <Typography variant="body2" sx={{ color: 'text.primary', lineHeight: 1.35 }} noWrap>{record.designation || '—'}</Typography>
+                  <Typography variant="caption" color="text.secondary" sx={secondarySx} noWrap>{record.department || '—'}</Typography>
                 </TableCell>
                 {visiblePayrollColumns.map((column) => {
                   const value = column.value(record)
-                  return <TableCell key={column.key} sx={{ bgcolor: column.tone === 'paid' ? '#effaf4' : column.tone === 'unpaid' ? '#fff3f3' : undefined }}>
-                    {column.adjustment && run?.status === 'UNDER_REVIEW' ? <Button size="small" onClick={() => setEmployee(record)} sx={{ minWidth: 0, p: 0, textDecoration: 'underline', color: 'inherit', textTransform: 'none' }}>{formatColumnValue(column.key, value)}</Button> : column.text ? (value || '—') : formatColumnValue(column.key, value)}
+                  return <TableCell key={column.key}>
+                    {column.adjustment && run?.status === 'UNDER_REVIEW' ? <Button size="small" onClick={() => setEmployee(record)} sx={{ minWidth: 0, p: 0 }}>{formatColumnValue(column.key, value)}</Button> : column.text ? (value || '—') : formatColumnValue(column.key, value)}
                   </TableCell>
                 })}
-                <TableCell align="center"><Tooltip title="Preview payroll breakdown"><IconButton size="small" onClick={() => setEmployee(record)} aria-label={`Preview ${record.employee_name}`}><VisibilityOutlined fontSize="small" /></IconButton></Tooltip></TableCell>
+                <TableCell align="right"><Button size="small" onClick={() => setEmployee(record)} aria-label={`View ${record.employee_name}`}>View</Button></TableCell>
               </TableRow>)}
               {!records.length ? <TableRow><TableCell colSpan={visiblePayrollColumns.length + 3} align="center" sx={{ py: 6, color: 'text.secondary' }}>{eligibleQuery.isLoading ? 'Loading group employees…' : 'No active employees are assigned to this payroll group for the selected branch.'}</TableCell></TableRow> : null}
             </TableBody>
           </Table>
         </TableContainer>
-        <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ px: 2, minHeight: 58, borderTop: 1, borderColor: 'divider' }}>
-          <Typography variant="body2" color="text.secondary">Showing {records.length ? `${page * pageSize + 1}–${Math.min((page + 1) * pageSize, records.length)} of ${records.length}` : '0'} Results</Typography>
-          <Stack direction="row" alignItems="center" spacing={1}>
-            <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>Rows per page</Typography>
-            <FormControl size="small" sx={{ minWidth: 82 }}><Select value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(0) }}>{[10, 25, 50].map((size) => <MenuItem key={size} value={size}>{size}</MenuItem>)}</Select></FormControl>
-            <Button size="small" variant="outlined" disabled={page === 0} onClick={() => setPage((value) => Math.max(0, value - 1))}>Previous</Button>
-            <Pagination count={Math.max(1, Math.ceil(records.length / pageSize))} page={page + 1} onChange={(_, value) => setPage(value - 1)} size="small" siblingCount={0} boundaryCount={1} hidePrevButton hideNextButton color="primary" />
-            <Button size="small" variant="outlined" disabled={(page + 1) * pageSize >= records.length} onClick={() => setPage((value) => value + 1)}>Next</Button>
-          </Stack>
-        </Stack>
+        <TablePagination
+          component="div"
+          count={records.length}
+          page={safePage}
+          onPageChange={(_event, next) => setPage(next)}
+          rowsPerPage={pageSize}
+          onRowsPerPageChange={(event) => { setPageSize(Number(event.target.value)); setPage(0) }}
+          rowsPerPageOptions={ROWS_PER_PAGE_OPTIONS}
+          labelRowsPerPage="Rows"
+          sx={{ borderTop: '1px solid', borderColor: 'divider', '& .MuiTablePagination-toolbar': { minHeight: 52, alignItems: 'center' }, '& .MuiTablePagination-selectLabel, & .MuiTablePagination-displayedRows': { m: 0 } }}
+          slotProps={{ select: { inputProps: { 'aria-label': 'Rows per page' } } }}
+        />
       </> : <Box sx={{ minHeight: 170, display: 'grid', placeItems: 'center', borderTop: 1, borderColor: 'divider' }}><Typography color="text.secondary">Select a group and period, then choose Search.</Typography></Box>}
-    </Card>
+    </Paper>
 
     <Popover open={Boolean(filterAnchor)} anchorEl={filterAnchor} onClose={() => setFilterAnchor(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}>
-      <Box sx={{ p: 1.5, width: 280 }}><TextField autoFocus fullWidth size="small" label="Filter employees" placeholder="Name or employee ID" value={search} onChange={(event) => { setSearch(event.target.value); setPage(0) }} InputProps={{ endAdornment: <InputAdornment position="end"><FilterList fontSize="small" /></InputAdornment> }} /></Box>
+      <Box sx={{ p: 1.5, width: 280 }}><TextField autoFocus fullWidth size="small" label="Filter employees" placeholder="Name or employee ID" value={search} onChange={(event) => { setSearch(event.target.value); setPage(0) }} InputProps={{ endAdornment: <InputAdornment position="end"><Funnel size={15} aria-hidden="true" /></InputAdornment> }} /></Box>
     </Popover>
 
     <Dialog open={Boolean(columnSettings)} onClose={() => setColumnSettings(null)} fullWidth maxWidth="xs">
@@ -305,8 +336,8 @@ export function PayrollProcessingPage() {
       <DialogTitle sx={{ pb: 1 }}>Preview · {selectedRecord?.employee_name}<Typography variant="body2" color="text.secondary">{selectedRecord?.employee_code} · {selectedRecord?.designation || '—'} · {selectedRecord?.department || '—'}</Typography></DialogTitle>
       <DialogContent dividers>{selectedRecord ? <Stack spacing={2}>
         {selectedRecord.warnings?.length ? <Stack spacing={1}>{selectedRecord.warnings.map((warning) => {
-          if (typeof warning !== 'object') return <Alert key={warning} severity={warningBlocks(warning) ? 'error' : 'warning'}>{warning}</Alert>
-          return <Alert key={warningKey(warning)} severity={warning.blocking ? 'error' : 'warning'}>
+          if (typeof warning !== 'object') return <Alert key={warning} severity="warning">{warning}</Alert>
+          return <Alert key={warningKey(warning)} severity="warning">
             <Typography fontWeight={700}>{warning.code} · {warning.description}</Typography>
             <Typography variant="body2"><b>Field:</b> {warning.affected_field} · <b>Reason:</b> {warning.reason}</Typography>
             <Typography variant="body2"><b>Resolution:</b> {warning.resolution}{warning.dates?.length ? ` · Dates: ${warning.dates.join(', ')}` : ''}</Typography>

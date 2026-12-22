@@ -168,7 +168,7 @@ def audit(policy, actor, action, *, version=None, before=None, after=None, reaso
     )
 
 
-def resolve_policy_for_date(employee, work_date: date, *, branch_id=None, shift_id=None):
+def resolve_policy_for_date(employee, work_date: date, *, branch_id=None, shift_id=None, preloaded_versions=None, assignment_resolved=False, branch_organization_id=None):
     """Return the most specific published policy version active on the employee's work date."""
     branch_id = branch_id or employee.branch_id
     if not branch_id:
@@ -178,7 +178,7 @@ def resolve_policy_for_date(employee, work_date: date, *, branch_id=None, shift_
     if shift_id:
         targets.append((AttendancePolicy.Scope.EMPLOYEE, employee.pk))
         targets.append((AttendancePolicy.Scope.SHIFT, shift_id))
-    else:
+    elif not assignment_resolved:
         assignment = (ShiftAssignment.objects.filter(
             employee=employee, shift__branch_id=branch_id, effective_from__lte=work_date,
         ).filter(Q(effective_to__isnull=True) | Q(effective_to__gte=work_date))
@@ -190,11 +190,30 @@ def resolve_policy_for_date(employee, work_date: date, *, branch_id=None, shift_
         targets.append((AttendancePolicy.Scope.EMPLOYEE, employee.pk))
     targets.append((AttendancePolicy.Scope.BRANCH, branch_id))
     from apps.branches.models import Branch
-    branch = Branch.objects.select_related("organization").filter(pk=branch_id).first()
-    if branch and branch.organization_id:
-        targets.append((AttendancePolicy.Scope.ORGANIZATION, branch.organization_id))
+    if preloaded_versions is not None:
+        if branch_organization_id:
+            targets.append((AttendancePolicy.Scope.ORGANIZATION, branch_organization_id))
+    else:
+        branch = Branch.objects.select_related("organization").filter(pk=branch_id).first()
+        if branch and branch.organization_id:
+            targets.append((AttendancePolicy.Scope.ORGANIZATION, branch.organization_id))
 
     for scope, target_id in targets:
+        if preloaded_versions is not None:
+            for version in preloaded_versions:
+                policy = version.policy
+                if (policy.organization_id != employee.branch.organization_id or policy.scope != scope
+                    or version.effective_from > work_date or (version.effective_to and version.effective_to < work_date)
+                    or (policy.archived_at and policy.archived_at < work_date)):
+                    continue
+                if scope == AttendancePolicy.Scope.BRANCH and policy.branch_id != target_id:
+                    continue
+                if scope == AttendancePolicy.Scope.SHIFT and policy.shift_id != target_id:
+                    continue
+                if scope == AttendancePolicy.Scope.EMPLOYEE and policy.employee_id != target_id:
+                    continue
+                return {"policy": policy, "version": version, "scope": scope, "work_date": work_date}
+            continue
         policies = AttendancePolicy.objects.filter(organization_id=employee.branch.organization_id, scope=scope)
         if scope == AttendancePolicy.Scope.BRANCH:
             policies = policies.filter(branch_id=target_id)

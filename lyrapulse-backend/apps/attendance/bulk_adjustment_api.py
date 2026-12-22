@@ -19,7 +19,8 @@ from apps.common.responses import success_response
 from apps.employees.models import Employee
 
 from .attendance_adjustment_service import apply_attendance_adjustments, week_off_pairs as _week_off_pairs
-from .models import Attendance, AttendanceAdjustment
+from .models import AttendanceAdjustment
+from .calculation_service import calculate_attendance_range
 
 MAX_GRID_DAYS = 31
 MAX_PAGE_SIZE = 100
@@ -88,13 +89,12 @@ def _scoped_employees(user, branch=None):
 
 
 def _payload_for_employees(employees, start, end):
+    employees = list(employees)
     employee_ids = [employee.pk for employee in employees]
-    attendances = Attendance.objects.filter(employee_id__in=employee_ids, attendance_date__range=(start, end)).order_by("check_in_at", "pk")
-    present = { (row.employee_id, row.attendance_date) for row in attendances }
+    calculations = calculate_attendance_range(employees, start, end)
     adjustments = AttendanceAdjustment.objects.filter(employee_id__in=employee_ids, attendance_date__range=(start, end))
     adjusted = {(row.employee_id, row.attendance_date): row for row in adjustments}
     dates = [start + dt.timedelta(days=offset) for offset in range((end - start).days + 1)]
-    week_offs = _week_off_pairs(employee_ids, dates)
     rows = []
     for employee in employees:
         cells = []
@@ -103,10 +103,7 @@ def _payload_for_employees(employees, start, end):
                 cells.append({"date": day.isoformat(), "code": None, "adjusted": False, "editable": False})
                 continue
             adjustment = adjusted.get((employee.pk, day))
-            is_present = (employee.pk, day) in present
-            is_week_off = (employee.pk, day) in week_offs
-            default_code = AttendanceAdjustment.Code.FULL_DAY if is_present else AttendanceAdjustment.Code.WEEK_OFF if is_week_off else AttendanceAdjustment.Code.ABSENT
-            code = adjustment.code if adjustment else default_code
+            code = calculations[(employee.pk, day)].bulk_display_code
             cells.append({"date": day.isoformat(), "code": code, "adjusted": adjustment is not None, "editable": True})
         rows.append({
             "employee_id": employee.pk,

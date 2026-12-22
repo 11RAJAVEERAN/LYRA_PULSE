@@ -2,6 +2,9 @@
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta, timezone as dt_timezone
 from decimal import Decimal, ROUND_FLOOR
+from collections import defaultdict
+
+from django.db.models import Prefetch, Q
 
 from django.utils import timezone
 
@@ -76,9 +79,13 @@ class AttendanceCalculation:
     holiday_worked: bool
     holiday_overtime_eligible: bool
     comp_off_eligible: bool
+    bulk_display_code: str
+    manual_adjustment_code: str | None
 
     def as_dict(self):
         data = asdict(self)
+        data.pop("bulk_display_code")
+        data.pop("manual_adjustment_code")
         data["review_reasons"] = list(self.review_reasons)
         data["primary_status_display"] = attendance_status_display(self.primary_status)
         return data
@@ -164,7 +171,92 @@ def _threshold_seconds(policy_version, prefix, scheduled_seconds):
     return int((Decimal(scheduled_seconds) * Decimal(value) / 100).to_integral_value(rounding=ROUND_FLOOR))
 
 
-def calculate_attendance_day(employee, work_date, sessions, *, branch_id=None, adjustment=None, week_off=False, actual_breaks=None):
+class DailyAttendanceInputs:
+    """Request-local inputs for the same daily classifier used by single-day calls."""
+
+    def __init__(self, employees, start, end, sessions=None):
+        from apps.branches.models import Branch
+        from apps.leaves.models import LeaveRequest
+        from apps.shifts.models import ShiftAssignment, ShiftScheduleRevision
+        from .attendance_adjustment_service import attendance_sessions_by_work_date
+        from .models import AttendancePolicy, AttendancePolicyVersion, Holiday
+
+        self.employees = {employee.pk: employee for employee in employees}
+        ids = list(self.employees)
+        org_ids = {employee.branch.organization_id for employee in employees if employee.branch_id}
+        revisions = ShiftScheduleRevision.objects.prefetch_related("days")
+        assignments = list(ShiftAssignment.objects.filter(
+            employee_id__in=ids, effective_from__lte=end,
+        ).filter(Q(effective_to__isnull=True) | Q(effective_to__gte=start - timedelta(days=1)))
+          .select_related("shift").prefetch_related(
+              "week_offs", Prefetch("shift__schedule_revisions", queryset=revisions, to_attr="_prefetched_schedule_revisions"),
+          ).order_by("employee_id", "-effective_from", "-pk"))
+        self.assignments = defaultdict(list)
+        self.revisions = {}
+        for item in assignments:
+            self.assignments[item.employee_id].append(item)
+            self.revisions[item.shift_id] = item.shift._prefetched_schedule_revisions
+        self.sessions = sessions if sessions is not None else attendance_sessions_by_work_date(ids, start, end, assignments=assignments)
+        self.adjustments = {(item.employee_id, item.attendance_date): item.code for item in
+                            AttendanceAdjustment.objects.filter(employee_id__in=ids, attendance_date__range=(start, end))}
+        self.leaves = defaultdict(list)
+        for item in LeaveRequest.objects.filter(employee_id__in=ids, start_date__lte=end, end_date__gte=start).order_by("-applied_at", "-pk"):
+            self.leaves[item.employee_id].append(item)
+        self.holidays = defaultdict(list)
+        for item in Holiday.objects.filter(organization_id__in=org_ids, holiday_date__range=(start, end)).order_by("-branch_id"):
+            self.holidays[(item.organization_id, item.holiday_date)].append(item)
+        self.versions = list(AttendancePolicyVersion.objects.filter(
+            policy__organization_id__in=org_ids, status=AttendancePolicyVersion.Status.PUBLISHED,
+            policy__status__in=(AttendancePolicy.Status.PUBLISHED, AttendancePolicy.Status.ARCHIVED),
+            effective_from__lte=end,
+        ).filter(Q(effective_to__isnull=True) | Q(effective_to__gte=start))
+          .select_related("policy").prefetch_related("breaks").order_by("-effective_from", "-version"))
+        branch_ids = {employee.branch_id for employee in employees if employee.branch_id}
+        branch_ids.update(session.branch_id for rows in self.sessions.values() for session in rows)
+        self.branch_orgs = dict(Branch.objects.filter(pk__in=branch_ids).values_list("pk", "organization_id"))
+
+    def assignment(self, employee_id, day, branch_id):
+        return next((item for item in self.assignments[employee_id]
+                     if item.shift.branch_id == branch_id and item.effective_from <= day
+                     and (item.effective_to is None or item.effective_to >= day)), None)
+
+    def leave(self, employee_id, day):
+        matches = [item for item in self.leaves[employee_id] if item.start_date <= day <= item.end_date]
+        return _select_daily_leave(matches)
+
+    def holiday(self, employee, day, branch_id):
+        return next((item for item in self.holidays[(employee.branch.organization_id, day)]
+                     if item.branch_id is None or item.branch_id == branch_id), None)
+
+
+def _select_daily_leave(ordered_leaves):
+    from apps.leaves.models import LeaveRequest
+    latest = next(iter(ordered_leaves), None)
+    if latest and latest.status == LeaveRequest.Status.PENDING:
+        return next((item for item in ordered_leaves if item.status == LeaveRequest.Status.APPROVED), latest)
+    return latest
+
+
+def calculate_attendance_range(employees, start, end, sessions=None):
+    employees = list(employees)
+    if not employees or end < start:
+        return {}
+    inputs = DailyAttendanceInputs(employees, start, end, sessions=sessions)
+    result = {}
+    for employee in employees:
+        for offset in range((end - start).days + 1):
+            day = start + timedelta(days=offset)
+            sessions = inputs.sessions.get((employee.pk, day), [])
+            branch_id = sessions[0].branch_id if sessions else employee.branch_id
+            assignment = inputs.assignment(employee.pk, day, branch_id)
+            week_off = bool(assignment and any(item.weekday == day.strftime("%A").upper() for item in assignment.week_offs.all()))
+            result[(employee.pk, day)] = calculate_attendance_day(
+                employee, day, sessions, branch_id=branch_id, week_off=week_off, inputs=inputs,
+            )
+    return result
+
+
+def calculate_attendance_day(employee, work_date, sessions, *, branch_id=None, adjustment=None, week_off=None, actual_breaks=None, inputs=None):
     """Calculate once per employee/date and pass this result to all attendance report views.
 
     Actual work is the sum of completed punch sessions. Session gaps are already excluded;
@@ -175,17 +267,24 @@ def calculate_attendance_day(employee, work_date, sessions, *, branch_id=None, a
     """
     sessions = list(sessions or [])
     branch_id = branch_id or next((s.branch_id for s in sessions if getattr(s, "branch_id", None)), None) or employee.branch_id
-    assignment = (ShiftAssignment.objects.filter(employee=employee, effective_from__lte=work_date)
+    assignment = inputs.assignment(employee.pk, work_date, branch_id) if inputs else (ShiftAssignment.objects.filter(employee=employee, effective_from__lte=work_date)
                   .filter(__import__("django.db.models", fromlist=["Q"]).Q(effective_to__isnull=True) | __import__("django.db.models", fromlist=["Q"]).Q(effective_to__gte=work_date))
                   .filter(shift__branch_id=branch_id).select_related("shift").order_by("-effective_from", "-pk").first()) if branch_id else None
+    if week_off is None:
+        week_off = bool(assignment and any(item.weekday == work_date.strftime("%A").upper() for item in assignment.week_offs.all()))
     shift = assignment.shift if assignment else None
-    schedule = shift.schedule_for(work_date).days.filter(weekday=work_date.strftime("%A").upper()).first() if shift and shift.schedule_for(work_date) else None
-    resolved = resolve_policy_for_date(employee, work_date, branch_id=branch_id, shift_id=shift.pk if shift else None)
+    revision = shift.schedule_for(work_date) if shift else None
+    schedule = (next((d for d in revision.days.all() if d.weekday == work_date.strftime("%A").upper()), None)
+                if inputs and revision else revision.days.filter(weekday=work_date.strftime("%A").upper()).first() if revision else None)
+    resolved = resolve_policy_for_date(employee, work_date, branch_id=branch_id, shift_id=shift.pk if shift else None,
+        **({"preloaded_versions": inputs.versions, "assignment_resolved": True,
+            "branch_organization_id": inputs.branch_orgs.get(branch_id)} if inputs else {}))
     version = resolved["version"] if resolved else None
     start = _aware(work_date, schedule.start_time) if schedule and schedule.is_working else None
     end = _aware(work_date + timedelta(days=1 if schedule and schedule.ends_next_day else 0), schedule.end_time) if schedule and schedule.is_working else None
     gross = _duration_seconds(start, end) if start and end else None
-    breaks = list(version.breaks.filter(is_active=True).filter(__import__("django.db.models", fromlist=["Q"]).Q(shift=shift) | __import__("django.db.models", fromlist=["Q"]).Q(shift__isnull=True))) if version else []
+    breaks = ([b for b in version.breaks.all() if b.is_active and (b.shift_id is None or b.shift_id == (shift.pk if shift else None))]
+              if inputs else list(version.breaks.filter(is_active=True).filter(Q(shift=shift) | Q(shift__isnull=True)))) if version else []
     # Shift-specific definitions replace policy-wide definitions for that shift.
     if shift and any(item.shift_id == shift.pk for item in breaks):
         breaks = [item for item in breaks if item.shift_id == shift.pk]
@@ -238,16 +337,18 @@ def calculate_attendance_day(employee, work_date, sessions, *, branch_id=None, a
         reasons.append("MISSING_PUNCH")
     if overlapping_sessions:
         reasons.append("OVERLAPPING_PUNCH_SESSIONS")
-    if adjustment is None:
+    if inputs:
+        adjustment = inputs.adjustments.get((employee.pk, work_date))
+    elif adjustment is None:
         adjustment = AttendanceAdjustment.objects.filter(employee=employee, attendance_date=work_date).values_list("code", flat=True).first()
 
     from apps.leaves.models import LeaveRequest
-    leave = LeaveRequest.objects.filter(
+    leave = inputs.leave(employee.pk, work_date) if inputs else _select_daily_leave(list(LeaveRequest.objects.filter(
         employee=employee, start_date__lte=work_date, end_date__gte=work_date,
-    ).order_by("-applied_at", "-pk").first()
+    ).order_by("-applied_at", "-pk")))
     approved_leave = leave if leave and leave.status == LeaveRequest.Status.APPROVED else None
     from .models import Holiday
-    holiday = Holiday.objects.filter(organization_id=employee.branch.organization_id, holiday_date=work_date).filter(
+    holiday = inputs.holiday(employee, work_date, branch_id) if inputs else Holiday.objects.filter(organization_id=employee.branch.organization_id, holiday_date=work_date).filter(
         __import__("django.db.models", fromlist=["Q"]).Q(branch__isnull=True)
         | __import__("django.db.models", fromlist=["Q"]).Q(branch_id=branch_id)
     ).order_by("-branch_id").first()
@@ -261,7 +362,7 @@ def calculate_attendance_day(employee, work_date, sessions, *, branch_id=None, a
         legacy_row = SimpleNamespace(employee=employee, attendance_date=work_date, sessions=sessions)
         key = (employee.pk, work_date)
         apply_attendance_classifications(
-            [legacy_row], {key: adjustment} if adjustment else {}, {key} if week_off else set(),
+            [legacy_row], {key: adjustment} if adjustment else {}, {key} if week_off else set(), inputs=inputs,
         )
         return adjustment or legacy_row.classification
 
@@ -342,4 +443,6 @@ def calculate_attendance_day(employee, work_date, sessions, *, branch_id=None, a
         leave.duration if leave else None, leave_conflict,
         holiday.pk if holiday else None, holiday.name if holiday else None, holiday.kind if holiday else None,
         bool(holiday and sessions), bool(holiday and holiday.overtime_eligible), bool(holiday and holiday.comp_off_eligible),
+        adjustment or ("FD" if sessions else "WO" if week_off else "A"),
+        adjustment,
     )

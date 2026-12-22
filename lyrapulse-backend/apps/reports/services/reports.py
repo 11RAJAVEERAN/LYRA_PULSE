@@ -9,8 +9,8 @@ from django.utils import timezone
 from apps.accounts.scope import scope_queryset
 from apps.attendance import admin_services as attendance_services
 from apps.attendance.admin_serializers import employee_name
-from apps.attendance.bulk_adjustment_api import _week_off_pairs
-from apps.attendance.models import Attendance, AttendanceAdjustment
+from apps.attendance.attendance_adjustment_service import attendance_sessions_by_work_date
+from apps.attendance.models import Attendance
 from apps.employees.models import Employee
 from apps.shifts.models import ShiftAssignment
 
@@ -120,53 +120,13 @@ def _employee_payload(employee):
 
 
 def _attendance_map(employee_ids, filters):
-    grouped = defaultdict(list)
-    rows = (Attendance.objects.filter(
-        employee_id__in=employee_ids, attendance_date__range=(filters.start - dt.timedelta(days=1), filters.end + dt.timedelta(days=1))
-    ).prefetch_related("actions").order_by("attendance_date", "check_in_at", "pk"))
-    assignments = defaultdict(list)
-    for assignment in ShiftAssignment.objects.filter(
-        employee_id__in=employee_ids, effective_from__lte=filters.end,
-    ).filter(Q(effective_to__isnull=True) | Q(effective_to__gte=filters.start - dt.timedelta(days=1))).select_related("shift").order_by("employee_id", "-effective_from", "-pk"):
-        assignments[assignment.employee_id].append(assignment)
-    for row in rows:
-        work_date = row.attendance_date
-        if row.check_in_at:
-            previous_day = work_date - dt.timedelta(days=1)
-            local_in = timezone.localtime(row.check_in_at)
-            if local_in.date() == work_date:
-                for assignment in assignments.get(row.employee_id, ()):
-                    if assignment.shift.branch_id != row.branch_id or assignment.effective_from > previous_day or (assignment.effective_to and assignment.effective_to < previous_day):
-                        continue
-                    revision = assignment.shift.schedule_for(previous_day)
-                    schedule = revision.days.filter(weekday=previous_day.strftime("%A").upper()).first() if revision else None
-                    if schedule and schedule.is_working and schedule.ends_next_day and local_in.time() <= schedule.end_time:
-                        work_date = previous_day
-                    break
-        grouped[(row.employee_id, work_date)].append(row)
-    return grouped
+    return attendance_sessions_by_work_date(employee_ids, filters.start, filters.end)
 
 
 def _central_calculations(employees, dates, attendance):
     """Calculate each employee/date once; all report shapes read the same result map."""
-    from apps.attendance.calculation_service import calculate_attendance_day
-    employee_ids = [employee.pk for employee in employees]
-    adjustments = AttendanceAdjustment.objects.filter(
-        employee_id__in=employee_ids, attendance_date__in=dates,
-    ).values_list("employee_id", "attendance_date", "code") if employee_ids else []
-    adjusted = {(employee_id, day): code for employee_id, day, code in adjustments}
-    week_offs = _week_off_pairs(employee_ids, dates)
-    result = {}
-    for employee in employees:
-        for day in dates:
-            sessions = attendance.get((employee.pk, day), [])
-            branch_id = sessions[0].branch_id if sessions else employee.branch_id
-            key = (employee.pk, day)
-            result[key] = calculate_attendance_day(
-                employee, day, sessions, branch_id=branch_id,
-                adjustment=adjusted.get(key), week_off=key in week_offs,
-            )
-    return result
+    from apps.attendance.calculation_service import calculate_attendance_range
+    return calculate_attendance_range(employees, min(dates), max(dates), sessions=attendance) if dates else {}
 
 
 def _first_last_punches(sessions):
@@ -244,21 +204,12 @@ def _attach_master_classifications(rows):
     for row in rows:
         row.sessions = mapped.get((row.employee.pk, row.attendance_date), [])
         row.attendance = row.sessions[-1] if row.sessions else None
-    employee_ids = {row.employee.pk for row in rows}
-    dates = {row.attendance_date for row in rows}
-    adjustments = AttendanceAdjustment.objects.filter(
-        employee_id__in=employee_ids, attendance_date__in=dates
-    ).values_list("employee_id", "attendance_date", "code")
-    adjusted = {(employee_id, day): code for employee_id, day, code in adjustments}
-    week_offs = _week_off_pairs(employee_ids, dates)
-    from apps.attendance.calculation_service import calculate_attendance_day
+    from apps.attendance.calculation_service import calculate_attendance_range
+    employees = list({row.employee.pk: row.employee for row in rows}.values())
+    calculations = calculate_attendance_range(employees, min(row.attendance_date for row in rows),
+                                              max(row.attendance_date for row in rows), sessions=mapped)
     for row in rows:
-        row.calculation = calculate_attendance_day(
-            row.employee, row.attendance_date, row.sessions,
-            branch_id=(row.attendance.branch_id if row.attendance else row.employee.branch_id),
-            adjustment=adjusted.get((row.employee.pk, row.attendance_date)),
-            week_off=(row.employee.pk, row.attendance_date) in week_offs,
-        )
+        row.calculation = calculations[(row.employee.pk, row.attendance_date)]
 
 
 def _report_rows(report, user, filters, paginate=True):
@@ -464,11 +415,6 @@ def _report_rows(report, user, filters, paginate=True):
 
     if report == "muster":
         dates = report_dates(filters)
-        adjustments = AttendanceAdjustment.objects.filter(
-            employee_id__in=employee_ids, attendance_date__range=(filters.start, filters.end)
-        ).values_list("employee_id", "attendance_date", "code") if employee_ids else []
-        adjusted = {(employee_id, day): code for employee_id, day, code in adjustments}
-        week_offs = _week_off_pairs(employee_ids, dates)
         output = []
         for employee in employees:
             statuses, full, half, absent, week_off, exception_days, leave = [], 0, 0, 0, 0, 0, 0
@@ -486,7 +432,7 @@ def _report_rows(report, user, filters, paginate=True):
                     "AUTO_CLASSIFICATION_DISABLED", "MINIMUM_WORK_NOT_MET", "SCHEDULE_UNAVAILABLE",
                     "ATTENDANCE_CONFLICT", "LEAVE_CONFLICT",
                 }
-                leave += calculation.leave_status == "APPROVED"
+                leave += code == "L" or calculation.leave_status == "APPROVED"
             holiday_days = sum(bool(calculations[(employee.pk, day)].holiday_id) for day in dates)
             output.append({**payloads[employee.pk], "full_days": full, "half_days": half,
                 "absent_days": absent, "week_off_days": week_off,

@@ -17,6 +17,49 @@ BASE = "/api/v1/reports/"
 
 
 class ReportsApiTests(AdminAttendanceTestCase):
+    def test_manual_bulk_codes_are_reflected_in_muster_totals(self):
+        from apps.attendance.attendance_adjustment_service import apply_attendance_adjustments
+        start = self.today - dt.timedelta(days=4)
+        codes = ["FD", "HD", "A", "WO", "L"]
+        apply_attendance_adjustments(self.admin_all, [
+            {"employee_id": self.karthik.pk, "attendance_date": start + dt.timedelta(days=i), "code": code}
+            for i, code in enumerate(codes)
+        ])
+        response = self.get(f"{BASE}muster/", start_date=start, end_date=self.today, branch=self.branch_a.pk)
+        self.assertEqual(response.status_code, 200, response.content)
+        row = next(item for item in response.json()["data"]["results"] if item["employee_code"] == self.karthik.employee_code)
+        self.assertEqual(row["values"], codes)
+        self.assertEqual((row["full_days"], row["half_days"], row["absent_days"],
+                          row["week_off_days"], row["leave_days"]), (1, 1, 1, 1, 1))
+
+    def test_muster_counts_displayed_week_off_for_nonworking_schedule_and_manual_adjustment(self):
+        shift = Shift.objects.create(branch=self.branch_a, name="Nonworking schedule")
+        ShiftAssignment.objects.create(employee=self.karthik, shift=shift, effective_from=self.today)
+        revision = ShiftScheduleRevision.objects.create(shift=shift, effective_from=self.today)
+        ShiftDaySchedule.objects.create(revision=revision, weekday=self.today.strftime("%A").upper(), is_working=False)
+        AttendanceAdjustment.objects.create(employee=self.arun, attendance_date=self.today, code="WO", updated_by=self.superadmin)
+        response = self.get(f"{BASE}muster/", start_date=self.today, end_date=self.today, branch=self.branch_a.pk)
+        self.assertEqual(response.status_code, 200, response.content)
+        rows = {row["employee_code"]: row for row in response.json()["data"]["results"]}
+        self.assertEqual((rows[self.karthik.employee_code]["values"], rows[self.karthik.employee_code]["week_off_days"]), (["WO"], 1))
+        self.assertEqual((rows[self.arun.employee_code]["values"], rows[self.arun.employee_code]["week_off_days"]), (["WO"], 1))
+
+    def test_overnight_punch_is_reported_on_effective_shift_date(self):
+        from apps.attendance.models import Attendance
+        from django.utils import timezone
+        shift = Shift.objects.create(branch=self.branch_a, name="Night report")
+        ShiftAssignment.objects.create(employee=self.karthik, shift=shift, effective_from=self.yesterday)
+        revision = ShiftScheduleRevision.objects.create(shift=shift, effective_from=self.yesterday)
+        ShiftDaySchedule.objects.create(revision=revision, weekday=self.yesterday.strftime("%A").upper(),
+            is_working=True, start_time=dt.time(22), end_time=dt.time(6), ends_next_day=True)
+        Attendance.objects.create(employee=self.karthik, branch=self.branch_a, attendance_date=self.today,
+            check_in_at=timezone.make_aware(dt.datetime.combine(self.today, dt.time(2))),
+            check_out_at=timezone.make_aware(dt.datetime.combine(self.today, dt.time(6))))
+        response = self.get(f"{BASE}muster/", start_date=self.yesterday, end_date=self.yesterday, branch=self.branch_a.pk)
+        self.assertEqual(response.status_code, 200, response.content)
+        row = next(item for item in response.json()["data"]["results"] if item["employee_code"] == self.karthik.employee_code)
+        self.assertEqual((row["values"], row["full_days"]), (["FD"], 1))
+
     def test_report_durations_use_hours_and_minutes_without_late_labels(self):
         self.assertEqual(_format_minutes(719), "11h 59m")
         self.assertEqual(_format_minutes(432), "7h 12m")
