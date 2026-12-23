@@ -1,55 +1,63 @@
-import { Box, MenuItem, TextField } from '@mui/material'
+import { Box, Button, Card, Chip, Stack, Typography } from '@mui/material'
 import { SearchInput } from '../../../components/common/SearchInput'
 
 const STATUS_OPTIONS = [
-  { value: '', label: 'All Status' },
   { value: 'present', label: 'Present' },
   { value: 'absent', label: 'Absent' },
 ]
 
-function FilterSelect({ label, value, onChange, allLabel, options, disabled }) {
-  return (
-    <TextField
-      select size="small" value={value} onChange={(event) => onChange(event.target.value)}
-      disabled={disabled} sx={{ minWidth: 168 }}
-      slotProps={{ htmlInput: { 'aria-label': label }, select: { displayEmpty: true } }}
-    >
-      <MenuItem value="">{allLabel}</MenuItem>
-      {options.map((option) => (
-        <MenuItem key={option.id} value={String(option.id)}>{option.name}</MenuItem>
-      ))}
-    </TextField>
-  )
+const FILTER_LABELS = { branch: 'Branch', department: 'Department', designation: 'Designation', status: 'Status' }
+
+const toOptions = (items, parentKey, parents) => {
+  const parentNames = new Map((parents ?? []).map((item) => [String(item.id), item.name]))
+  return items.map((item) => ({ value: String(item.id), label: item.name, sublabel: parentNames.get(String(item[parentKey])) }))
 }
 
-export function AttendanceFilters({ search, onSearch, filters, onFilter, options, optionsLoading }) {
+// Choices for the column-header funnels. Departments follow the chosen branch, designations the chosen department.
+export function attendanceFilterOptions(filters, options) {
   const departments = filters.branch
     ? options.departments.filter((item) => String(item.branch) === filters.branch)
     : options.departments
   const designations = filters.department
     ? options.designations.filter((item) => String(item.department) === filters.department)
     : options.designations
-  // A single branch needs no selector; the backend already scopes results to the user's branches.
+  // A single branch needs no filter; the backend already scopes results to the user's branches.
   const showBranch = options.branches.length > 1
 
+  return {
+    branch: showBranch ? toOptions(options.branches) : undefined,
+    department: toOptions(departments, 'branch', showBranch ? options.branches : []),
+    designation: toOptions(designations, 'department', options.departments),
+    status: STATUS_OPTIONS,
+  }
+}
+
+// Toolbar card, laid out like the Employees page: record count, search and the active-filter chips.
+export function AttendanceFilters({ total, loading, search, onSearch, filters, onFilter, onClear, filterOptions }) {
+  const active = Object.keys(FILTER_LABELS).filter((key) => filters[key])
+  const describe = (key) => filterOptions[key]?.find((option) => option.value === filters[key])?.label ?? filters[key]
+
   return (
-    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, p: 2 }}>
-      <Box sx={{ flex: '1 1 260px', minWidth: 220, maxWidth: 420 }}>
-        <SearchInput value={search} onChange={onSearch} placeholder="Search by employee name or ID..." label="Search attendance by employee name or ID" />
+    <Card sx={{ mb: 2 }}>
+      <Box sx={{ p: { xs: 1.5, sm: 2 } }}>
+        <Stack direction={{ xs: 'column', md: 'row' }} sx={{ gap: 1.5, alignItems: { md: 'center' }, justifyContent: 'space-between' }}>
+          <Typography variant="h6" component="h2" sx={{ color: 'text.primary', whiteSpace: 'nowrap' }}>
+            <Box component="span" sx={{ color: 'secondary.main', fontVariantNumeric: 'tabular-nums' }}>{loading ? '…' : total}</Box>
+            {' '}Attendance Records
+          </Typography>
+          <Box sx={{ width: { xs: '100%', sm: 320 }, maxWidth: '100%' }}>
+            <SearchInput value={search} onChange={onSearch} placeholder="Search by employee name or ID..." label="Search attendance by employee name or ID" />
+          </Box>
+        </Stack>
+        {active.length > 0 ? (
+          <Stack direction="row" sx={{ gap: 1, mt: 1.5, flexWrap: 'wrap', alignItems: 'center' }} aria-label="Active filters">
+            {active.map((key) => (
+              <Chip key={key} size="small" color="info" variant="outlined" label={`${FILTER_LABELS[key]}: ${describe(key)}`} onDelete={() => onFilter({ [key]: '' })} />
+            ))}
+            <Button size="small" onClick={onClear}>Clear filters</Button>
+          </Stack>
+        ) : null}
       </Box>
-      {showBranch ? (
-        <FilterSelect label="Filter by branch" value={filters.branch} onChange={(value) => onFilter({ branch: value })} allLabel="All Branches" options={options.branches} disabled={optionsLoading} />
-      ) : null}
-      <FilterSelect label="Filter by department" value={filters.department} onChange={(value) => onFilter({ department: value })} allLabel="All Departments" options={departments} disabled={optionsLoading} />
-      <FilterSelect label="Filter by designation" value={filters.designation} onChange={(value) => onFilter({ designation: value })} allLabel="All Designations" options={designations} disabled={optionsLoading} />
-      <TextField
-        select size="small" value={filters.status} onChange={(event) => onFilter({ status: event.target.value })}
-        sx={{ minWidth: 140 }} slotProps={{ htmlInput: { 'aria-label': 'Filter by status' }, select: { displayEmpty: true } }}
-      >
-        {STATUS_OPTIONS.map((option) => (
-          <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>
-        ))}
-      </TextField>
-    </Box>
+    </Card>
   )
 }

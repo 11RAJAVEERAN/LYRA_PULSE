@@ -5,7 +5,7 @@ import { ErrorState } from '../../../components/common/ErrorState'
 import { PageHeader } from '../../../components/common/PageHeader'
 import { PAGE_SIZE_OPTIONS, DEFAULT_PAGE_SIZE } from '../api/attendanceApi'
 import { AttendanceDetailDrawer } from '../components/AttendanceDetailDrawer'
-import { AttendanceFilters } from '../components/AttendanceFilters'
+import { AttendanceFilters, attendanceFilterOptions } from '../components/AttendanceFilters'
 import { AttendancePeriodControls } from '../components/AttendancePeriodControls'
 import { AttendanceSummaryCards } from '../components/AttendanceSummaryCards'
 import { AttendanceTable } from '../components/AttendanceTable'
@@ -27,17 +27,21 @@ export function AttendancePage() {
   const [selection, setSelection] = useState(null)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [exportError, setExportError] = useState('')
+  const [sort, setSort] = useState(null) // { id, dir } — null keeps the API's default order
 
   const debouncedSearch = useDebouncedValue(search, 400)
 
   // Every filter/date/page-size change falls back to page 1 without an extra effect or a wasted request.
-  const filterKey = JSON.stringify([range, debouncedSearch, filters, pageSize])
+  const filterKey = JSON.stringify([range, debouncedSearch, filters, sort, pageSize])
   const [pageState, setPageState] = useState({ key: filterKey, page: 1 })
   const page = pageState.key === filterKey ? pageState.page : 1
 
   const queryState = useMemo(
-    () => ({ range: { start: range.start, end: range.end }, filters: { ...filters, search: debouncedSearch } }),
-    [range, filters, debouncedSearch],
+    () => ({
+      range: { start: range.start, end: range.end },
+      filters: { ...filters, search: debouncedSearch, ordering: sort ? `${sort.dir === 'desc' ? '-' : ''}${sort.id}` : '' },
+    }),
+    [range, filters, debouncedSearch, sort],
   )
 
   const summary = useAttendanceSummary(queryState)
@@ -58,6 +62,12 @@ export function AttendancePage() {
     if ('department' in patch) next.designation = ''
     return next
   })
+
+  // Click cycle per column, as on the Employees page: ascending -> descending -> default order.
+  const changeSort = (id) => setSort((current) => (current?.id !== id ? { id, dir: 'asc' } : current.dir === 'asc' ? { id, dir: 'desc' } : null))
+  const clearFilters = () => setFilters(EMPTY_FILTERS)
+  const clearAll = () => { setSearch(''); clearFilters() }
+  const filterOptions = attendanceFilterOptions(filters, optionsQuery.data ?? EMPTY_OPTIONS)
 
   const openRow = (row) => {
     setSelection({ employeeId: row.employee.id, date: row.attendance_date, row })
@@ -89,11 +99,12 @@ export function AttendancePage() {
         <AttendanceSummaryCards summary={summary.data} loading={summary.isLoading} range={range} />
       )}
 
+      <AttendanceFilters
+        total={total} loading={list.isLoading} search={search} onSearch={setSearch}
+        filters={filters} onFilter={changeFilter} onClear={clearFilters} filterOptions={filterOptions}
+      />
+
       <Paper variant="outlined" sx={{ overflow: 'hidden', minWidth: 0, maxWidth: '100%' }}>
-        <AttendanceFilters
-          search={search} onSearch={setSearch} filters={filters} onFilter={changeFilter}
-          options={optionsQuery.data ?? EMPTY_OPTIONS} optionsLoading={optionsQuery.isLoading}
-        />
         <Box sx={{ height: 3 }}>{list.isPlaceholderData ? <LinearProgress aria-label="Updating attendance" /> : null}</Box>
 
         {list.isError && !list.data ? (
@@ -105,10 +116,15 @@ export function AttendancePage() {
             compact
             title={filtersActive ? 'No employees match the selected filters' : 'No attendance records found'}
             description={filtersActive ? 'Try changing or clearing the filters.' : 'There are no attendance records for the selected period.'}
+            actionLabel={filtersActive ? 'Clear search and filters' : undefined}
+            onAction={filtersActive ? clearAll : undefined}
           />
         ) : (
           <Box sx={{ opacity: list.isPlaceholderData ? 0.6 : 1, transition: 'opacity 120ms' }}>
-            <AttendanceTable rows={rows} loading={list.isLoading} showDate={range.start !== range.end} onOpen={openRow} />
+            <AttendanceTable
+              rows={rows} loading={list.isLoading} showDate={range.start !== range.end} onOpen={openRow}
+              sort={sort} onSort={changeSort} filters={filters} onFilter={changeFilter} filterOptions={filterOptions}
+            />
           </Box>
         )}
 
@@ -117,7 +133,6 @@ export function AttendancePage() {
           onPageChange={(_event, nextPage) => setPageState({ key: filterKey, page: nextPage + 1 })}
           onRowsPerPageChange={(event) => setPageSize(Number(event.target.value))}
           labelRowsPerPage="Rows"
-          labelDisplayedRows={({ from, to, count }) => `Showing ${from}–${to} of ${count} records`}
           sx={{ borderTop: '1px solid', borderColor: 'divider', '& .MuiTablePagination-toolbar': { minHeight: 52, alignItems: 'center' }, '& .MuiTablePagination-selectLabel, & .MuiTablePagination-displayedRows': { m: 0 } }}
           slotProps={{ select: { inputProps: { 'aria-label': 'Rows per page' } } }}
         />

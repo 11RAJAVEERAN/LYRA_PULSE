@@ -1,8 +1,8 @@
-import { Avatar, Box, IconButton, Skeleton, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tooltip, Typography } from '@mui/material'
-import { BadgeCheck, MapPinOff, EllipsisVertical } from 'lucide-react'
+import { Box, Button, Skeleton, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from '@mui/material'
+import { BadgeCheck, MapPinOff } from 'lucide-react'
 import { StatusChip } from '../../../components/common/StatusChip'
-import { NO_VALUE, formatDate, formatTime, initials } from '../utils/format'
-import { headCellSx } from '../../employees/components/ColumnHeader'
+import { NO_VALUE, formatDate, formatTime } from '../utils/format'
+import { ColumnHeader, headCellSx } from '../../employees/components/ColumnHeader'
 
 const cellSx = { py: 1.25 }
 
@@ -37,28 +37,47 @@ function SkeletonRows({ columns }) {
   ))
 }
 
-export function AttendanceTable({ rows, loading, showDate, onOpen }) {
-  const columnCount = showDate ? 10 : 9
+// `sortKey` is the backend `ordering` value; `filter` names the query filter the column's funnel controls.
+const COLUMNS = [
+  { id: 'employee', label: 'Employee', sortKey: 'employee_name' },
+  { id: 'date', label: 'Date', sortKey: 'attendance_date', rangeOnly: true },
+  { id: 'branch', label: 'Branch', filter: 'branch' },
+  { id: 'department', label: 'Department', filter: 'department' },
+  { id: 'designation', label: 'Designation', sortKey: 'designation', filter: 'designation' },
+  { id: 'check_in', label: 'Check In', sortKey: 'check_in' },
+  { id: 'check_out', label: 'Check Out', sortKey: 'check_out' },
+  { id: 'working_hours', label: 'Working Hours' },
+  { id: 'status', label: 'Status', filter: 'status' },
+]
+
+export function AttendanceTable({ rows, loading, showDate, onOpen, sort, onSort, filters, onFilter, filterOptions }) {
+  const columns = COLUMNS.filter((column) => showDate || !column.rangeOnly)
 
   return (
-    <TableContainer sx={{ border: 0, borderRadius: 0, maxHeight: 'max(calc(100vh - 300px), 448px)', '& .MuiTableHead-root .MuiTableCell-head': { position: 'sticky', top: 0, zIndex: 2 } }}>
+    <TableContainer sx={{ border: 0, borderRadius: 0, maxHeight: 'min(690px, max(calc(100vh - 300px), 448px))', '& .MuiTableHead-root .MuiTableCell-head': { position: 'sticky', top: 0, zIndex: 2 } }}>
       <Table size="small" sx={{ minWidth: 900, '& .MuiTableBody-root .MuiTableRow-root': { height: 64, '& > .MuiTableCell-root': { py: 1.25, px: 1.5, fontSize: '0.875rem', verticalAlign: 'middle', whiteSpace: 'nowrap' } } }} aria-label="Attendance records">
         <TableHead>
           <TableRow>
-            <TableCell sx={headCellSx}>Employee</TableCell>
-            {showDate ? <TableCell sx={headCellSx}>Date</TableCell> : null}
-            <TableCell sx={headCellSx}>Branch</TableCell>
-            <TableCell sx={headCellSx}>Department</TableCell>
-            <TableCell sx={headCellSx}>Designation</TableCell>
-            <TableCell sx={headCellSx}>Check In</TableCell>
-            <TableCell sx={headCellSx}>Check Out</TableCell>
-            <TableCell sx={headCellSx}>Working Hours</TableCell>
-            <TableCell sx={headCellSx}>Status</TableCell>
+            {columns.map((column) => {
+              const options = column.filter ? filterOptions[column.filter] : undefined
+              return (
+                <ColumnHeader
+                  key={column.id}
+                  column={{ id: column.sortKey ?? column.id, label: column.label, sort: Boolean(column.sortKey), filter: options ? 'select' : null, single: true }}
+                  sort={sort}
+                  onSort={onSort}
+                  filterId={column.filter}
+                  filterValue={column.filter && filters[column.filter] ? [filters[column.filter]] : undefined}
+                  onFilterChange={(key, value) => onFilter({ [key]: value?.[0] ?? '' })}
+                  options={options}
+                />
+              )
+            })}
             <TableCell align="right" sx={headCellSx}>Actions</TableCell>
           </TableRow>
         </TableHead>
         <TableBody>
-          {loading ? <SkeletonRows columns={columnCount} /> : rows.map((row) => {
+          {loading ? <SkeletonRows columns={columns.length + 1} /> : rows.map((row) => {
             const { employee } = row
             return (
               <TableRow
@@ -66,13 +85,10 @@ export function AttendanceTable({ rows, loading, showDate, onOpen }) {
                 sx={{ cursor: 'pointer' }}
               >
                 <TableCell sx={cellSx}>
-                  <Stack direction="row" sx={{ alignItems: 'center', gap: 1.25 }}>
-                    <Avatar src={employee.profile_photo ?? undefined} alt="" sx={{ width: 34, height: 34 }}>{initials(employee.name)}</Avatar>
-                    <Box sx={{ minWidth: 0 }}>
-                      <Typography variant="body2" sx={{ fontWeight: 600, color: 'text.primary', lineHeight: 1.35 }} noWrap>{employee.name}</Typography>
-                      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', lineHeight: 1.3, fontVariantNumeric: 'tabular-nums' }}>{employee.employee_code}</Typography>
-                    </Box>
-                  </Stack>
+                  <Box sx={{ minWidth: 0 }}>
+                    <Typography variant="body2" sx={{ fontWeight: 600, color: 'text.primary', lineHeight: 1.35 }} noWrap>{employee.name}</Typography>
+                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', lineHeight: 1.3, fontVariantNumeric: 'tabular-nums' }}>{employee.employee_code}</Typography>
+                  </Box>
                 </TableCell>
                 {showDate ? <TableCell sx={{ ...cellSx, whiteSpace: 'nowrap' }}>{formatDate(row.attendance_date)}</TableCell> : null}
                 <TableCell sx={cellSx}>{row.branch?.name ?? NO_VALUE}</TableCell>
@@ -83,14 +99,12 @@ export function AttendanceTable({ rows, loading, showDate, onOpen }) {
                 <TableCell sx={cellSx}>{row.working_hours_display ?? NO_VALUE}</TableCell>
                 <TableCell sx={cellSx}><StatusChip label={row.status === 'PRESENT' ? 'Present' : 'Absent'} /></TableCell>
                 <TableCell sx={cellSx} align="right">
-                  <Tooltip title="View attendance details">
-                    <IconButton
-                      size="small" aria-label={`View attendance details for ${employee.name} on ${formatDate(row.attendance_date)}`}
-                      onClick={(event) => { event.stopPropagation(); onOpen(row) }}
-                    >
-                      <EllipsisVertical size={18} aria-hidden="true" />
-                    </IconButton>
-                  </Tooltip>
+                  <Button
+                    size="small" aria-label={`View attendance details for ${employee.name} on ${formatDate(row.attendance_date)}`}
+                    onClick={(event) => { event.stopPropagation(); onOpen(row) }}
+                  >
+                    View
+                  </Button>
                 </TableCell>
               </TableRow>
             )

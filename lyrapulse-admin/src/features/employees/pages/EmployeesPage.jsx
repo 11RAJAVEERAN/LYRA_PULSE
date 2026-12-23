@@ -9,6 +9,7 @@ import { LoadingState } from '../../../components/common/LoadingState'
 import apiClient, { BRANCH_CONTEXT_EVENT } from '../../../services/apiClient'
 import { authService } from '../../../services/authService'
 import { EmployeeDetailsPanel } from '../components/EmployeeDetailsPanel'
+import { EmployeeProfileDrawer } from '../components/EmployeeProfileDrawer'
 import { EditColumnsDrawer } from '../components/EditColumnsDrawer'
 import { EmployeesTable } from '../components/EmployeesTable'
 import {
@@ -271,8 +272,12 @@ export function EmployeesPage() {
 
       <EditColumnsDrawer open={columnsOpen} visibleIds={visibleIds} defaultIds={defaultIds} onSave={handleSaveColumns} onClose={() => setColumnsOpen(false)} />
 
+      {viewOnly && editingId ? (
+        <EmployeeProfileDrawer key={editingId} open={panelOpen} employeeId={editingId} ctx={ctx} onClose={() => setPanelOpen(false)} />
+      ) : null}
+
       <EmployeeDetailsPanel
-        open={panelOpen}
+        open={panelOpen && !viewOnly}
         employeeId={editingId}
         viewOnly={viewOnly}
         rows={rows}

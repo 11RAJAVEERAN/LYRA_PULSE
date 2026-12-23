@@ -3,8 +3,8 @@ import apiClient from '../../../services/apiClient'
 const unwrap = (response) => response.data?.data ?? response.data
 const asList = (data) => (Array.isArray(data) ? data : [])
 
-export const DEFAULT_PAGE_SIZE = 25
-export const PAGE_SIZE_OPTIONS = [25, 50, 100] // backend max_page_size is 100
+export const DEFAULT_PAGE_SIZE = 10
+export const PAGE_SIZE_OPTIONS = [10, 25, 50] // backend max_page_size is 100
 
 // Single source of truth for turning UI state into backend query params. The list, summary and export calls all
 // use it so an export always matches what the table shows. Empty / "all" values are omitted entirely.
@@ -18,6 +18,7 @@ export function buildFilterParams({ range, filters }) {
   if (filters.designation) params.designation = filters.designation
   if (filters.status) params.status = filters.status
   if (search) params.search = search
+  if (filters.ordering) params.ordering = filters.ordering
   return params
 }
 
@@ -25,6 +26,7 @@ export function buildFilterParams({ range, filters }) {
 export function buildSummaryParams(state) {
   const params = buildFilterParams(state)
   delete params.status
+  delete params.ordering
   return params
 }
 

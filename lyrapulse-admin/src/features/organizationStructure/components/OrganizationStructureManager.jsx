@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, FormControl,
-  IconButton, InputLabel, MenuItem, Paper, Select, Snackbar, Stack, Switch, Table,
+  Alert, Box, Button, Card, Chip, Dialog, DialogActions, DialogContent, DialogTitle,
+  MenuItem, Paper, Snackbar, Stack, Switch, Table,
   TableBody, TableCell, TableContainer, TableHead, TablePagination, TableRow, TextField,
-  Tooltip, Typography,
+  Typography,
 } from '@mui/material'
-import { ArrowLeft, Pencil, Plus, Trash2 } from 'lucide-react'
+import { alpha } from '@mui/material/styles'
+import { ArrowLeft, Plus } from 'lucide-react'
 
 
 import { PageHeader } from '../../../components/common/PageHeader'
@@ -18,9 +19,67 @@ import { StatusChip } from '../../../components/common/StatusChip'
 import { authService } from '../../../services/authService'
 import { BRANCH_CONTEXT_EVENT, SELECTED_BRANCH_KEY } from '../../../services/apiClient'
 import { employeesApi } from '../../employees/api/employeesApi'
-import { fullName } from '../../employees/employeeColumns'
+import { ColumnHeader, headCellSx } from '../../employees/components/ColumnHeader'
+import { DEFAULT_ROWS_PER_PAGE, ROWS_PER_PAGE_OPTIONS, fullName, isFilterActive } from '../../employees/employeeColumns'
 
-const PAGE_SIZE_OPTIONS = [10, 25, 50]
+// Same row and pagination styling as the Employees table.
+const bodyRowSx = { height: 64, '& td': { py: 1.25, px: 1.5, fontSize: '0.875rem', verticalAlign: 'middle', whiteSpace: 'nowrap' } }
+const paginationSx = { borderTop: '1px solid', borderColor: 'divider', '& .MuiTablePagination-toolbar': { minHeight: 52, alignItems: 'center' }, '& .MuiTablePagination-selectLabel, & .MuiTablePagination-displayedRows': { m: 0 } }
+
+// Same model as the Reset button on the Attendance Permission page.
+const addButtonSx = (theme) => ({
+  height: 32,
+  px: 1.5,
+  flexShrink: 0,
+  borderRadius: '8px',
+  textTransform: 'none',
+  fontSize: theme.typography.caption.fontSize,
+  fontWeight: 500,
+  '& .MuiButton-startIcon': { mr: 0.75, ml: 0 },
+  color: theme.palette.primary.light,
+  bgcolor: theme.palette.background.paper,
+  borderColor: alpha(theme.palette.primary.light, 0.32),
+  boxShadow: 'none',
+  '&:hover': { borderColor: theme.palette.primary.light, bgcolor: theme.palette.action.selected, boxShadow: 'none' },
+})
+
+// Same model as the toggles on the Attendance Permission page.
+const switchSx = (theme) => ({
+  width: 34,
+  height: 20,
+  p: 0,
+  display: 'flex',
+  '& .MuiSwitch-switchBase': {
+    p: '3px',
+    transitionDuration: '150ms',
+    '&.Mui-checked': {
+      transform: 'translateX(14px)',
+      color: theme.palette.background.paper,
+      '& + .MuiSwitch-track': { backgroundColor: theme.palette.primary.light, opacity: 1, border: 0 },
+    },
+    '&.Mui-disabled': { opacity: 0.55 },
+  },
+  '& .MuiSwitch-thumb': {
+    width: 14,
+    height: 14,
+    boxSizing: 'border-box',
+    backgroundColor: theme.palette.background.paper,
+    boxShadow: theme.shadows[1],
+  },
+  '& .MuiSwitch-track': {
+    borderRadius: 10,
+    backgroundColor: theme.palette.action.disabled,
+    opacity: 1,
+    transition: 'background-color 150ms ease',
+  },
+  '&:hover .MuiSwitch-track': { filter: 'brightness(0.97)' },
+})
+
+const statusText = (row) => (row.is_active ? 'Active' : 'Inactive')
+
+function Secondary({ children }) {
+  return <Typography variant="caption" color="text.secondary" sx={{ display: 'block', lineHeight: 1.3 }}>{children}</Typography>
+}
 
 function currentUserCan(permission) {
   const user = authService.getCurrentUser()
@@ -39,13 +98,11 @@ export function OrganizationStructureManager({ page, api }) {
 
   const queryClient = useQueryClient()
   const [search, setSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState('all')
+  const [filters, setFilters] = useState({})
+  const [sort, setSort] = useState(null)
   const [branchContext, setBranchContext] = useState(() => window.localStorage.getItem(SELECTED_BRANCH_KEY) ?? '')
-  const [parentFilter, setParentFilter] = useState(() => page.initialFilterFromSelectedBranch
-    ? (window.localStorage.getItem(SELECTED_BRANCH_KEY) ?? 'all')
-    : 'all')
   const [pageNumber, setPageNumber] = useState(0)
-  const [rowsPerPage, setRowsPerPage] = useState(10)
+  const [rowsPerPage, setRowsPerPage] = useState(DEFAULT_ROWS_PER_PAGE)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState(null)
   const [loadingDetailId, setLoadingDetailId] = useState(null)
@@ -57,13 +114,8 @@ export function OrganizationStructureManager({ page, api }) {
   const canChange = currentUserCan('employees.change_employee')
   const params = useMemo(() => ({
     include_inactive: true,
-    branch: page.parentField === 'branch'
-      ? (parentFilter === 'all' ? '' : parentFilter || '')
-      : (branchContext || undefined),
-    ...(page.parentField === 'department'
-      ? { department: parentFilter === 'all' ? '' : parentFilter || undefined }
-      : {}),
-  }), [page, parentFilter, branchContext])
+    branch: branchContext || undefined,
+  }), [branchContext])
 
   const rowsQuery = useQuery({
     queryKey: ['org-structure', page.key, params],
@@ -96,19 +148,54 @@ export function OrganizationStructureManager({ page, api }) {
     const syncBranch = (event) => {
       const branchId = event.detail?.branchId ?? ''
       setBranchContext(branchId)
-      setParentFilter(page.initialFilterFromSelectedBranch ? (branchId || 'all') : 'all')
+      setFilters({})
+      setPageNumber(0)
     }
     window.addEventListener(BRANCH_CONTEXT_EVENT, syncBranch)
     return () => window.removeEventListener(BRANCH_CONTEXT_EVENT, syncBranch)
-  }, [page.key, page.initialFilterFromSelectedBranch])
+  }, [page.key])
 
-  const filteredRows = rows.filter((row) => {
-    const matchesSearch = (String(row.name ?? '') + ' ' + String(row[page.secondValue] ?? ''))
-      .toLowerCase().includes(search.trim().toLowerCase())
-    const matchesStatus = statusFilter === 'all' || (statusFilter === 'active' ? row.is_active : !row.is_active)
-    return matchesSearch && matchesStatus
-  })
-  const pageRows = filteredRows.slice(pageNumber * rowsPerPage, (pageNumber + 1) * rowsPerPage)
+  const columns = [
+    { id: 'name', label: `${page.singular} Name`, sort: true, filter: 'text', value: (row) => row.name },
+    { id: 'parent', label: page.secondColumn, sort: true, filter: 'select', value: (row) => row[page.secondValue] },
+    { id: 'count', label: 'Employee Count', sort: true, value: (row) => row.employee_count },
+    { id: 'status', label: 'Status', sort: true, filter: 'select', value: statusText },
+  ]
+  const textOf = (column, row) => String(column.value(row) ?? '')
+  const optionsFor = (column) => [...new Set(rows.map((row) => textOf(column, row)).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b))
+    .map((value) => ({ value, label: value }))
+  const activeFilters = columns.filter((column) => column.filter && isFilterActive(column, filters[column.id]))
+  const needle = search.trim().toLowerCase()
+  const hasNarrowing = Boolean(needle) || activeFilters.length > 0
+  const filteredRows = rows.filter((row) => (
+    `${row.name ?? ''} ${row[page.secondValue] ?? ''}`.toLowerCase().includes(needle)
+    && activeFilters.every((column) => (column.filter === 'select'
+      ? filters[column.id].includes(textOf(column, row))
+      : textOf(column, row).toLowerCase().includes(filters[column.id].trim().toLowerCase())))
+  ))
+  const sortColumn = columns.find((column) => column.id === sort?.id)
+  if (sortColumn) {
+    filteredRows.sort((a, b) => textOf(sortColumn, a).localeCompare(textOf(sortColumn, b), undefined, { numeric: true }) * (sort.dir === 'asc' ? 1 : -1))
+  }
+  const safePage = Math.min(pageNumber, Math.max(0, Math.ceil(filteredRows.length / rowsPerPage) - 1))
+  const pageRows = filteredRows.slice(safePage * rowsPerPage, (safePage + 1) * rowsPerPage)
+  const activeCount = rows.filter((row) => row.is_active).length
+
+  const changeFilter = (id, value) => {
+    setFilters((current) => {
+      const next = { ...current }
+      if (value === undefined) delete next[id]
+      else next[id] = value
+      return next
+    })
+    setPageNumber(0)
+  }
+  const changeSort = (id) => {
+    setSort((current) => (current?.id !== id ? { id, dir: 'asc' } : current.dir === 'asc' ? { id, dir: 'desc' } : null))
+    setPageNumber(0)
+  }
+  const clearAll = () => { setSearch(''); setFilters({}); setPageNumber(0) }
 
   const saveMutation = useMutation({
     mutationFn: async () => {
@@ -165,38 +252,43 @@ export function OrganizationStructureManager({ page, api }) {
 
   return (
     <Box>
-      <PageHeader
-        title={page.title}
-        action={canAdd ? (
-          <Button variant="contained" startIcon={<Plus size={17} />} onClick={openCreate}
-            disabled={parentQuery.isLoading || !parents.some((parent) => parent.is_active)}>
-            Add {page.singular}
-          </Button>
-        ) : null}
-      />
-      <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, mb: 2 }}>
-        <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ md: 'center' }}>
-          <SearchInput value={search} onChange={(value) => { setSearch(value); setPageNumber(0) }}
-            label={'Search ' + page.title.toLowerCase()} placeholder={'Search ' + page.singular.toLowerCase() + ' name'} />
-          <FormControl size="small" sx={{ minWidth: 145 }}>
-            <InputLabel id={page.key + '-status-filter'}>Status</InputLabel>
-            <Select labelId={page.key + '-status-filter'} label="Status" value={statusFilter}
-              onChange={(event) => { setStatusFilter(event.target.value); setPageNumber(0) }}>
-              <MenuItem value="all">All statuses</MenuItem>
-              <MenuItem value="active">Active</MenuItem>
-              <MenuItem value="inactive">Inactive</MenuItem>
-            </Select>
-          </FormControl>
-          <FormControl size="small" sx={{ minWidth: 190 }}>
-            <InputLabel id={page.key + '-parent-filter'}>{page.parentLabel}</InputLabel>
-            <Select labelId={page.key + '-parent-filter'} label={page.parentLabel} value={parentFilter}
-              onChange={(event) => { setParentFilter(event.target.value); setPageNumber(0) }}>
-              <MenuItem value="all">All {page.parentLabel.toLowerCase()}s</MenuItem>
-              {parents.map((parent) => <MenuItem key={parent.id} value={String(parent.id)}>{parent.name}</MenuItem>)}
-            </Select>
-          </FormControl>
-        </Stack>
-      </Paper>
+      <PageHeader title={page.title} />
+
+      <Card sx={{ mb: 2 }}>
+        <Box sx={{ p: { xs: 1.5, sm: 2 } }}>
+          <Stack direction={{ xs: 'column', md: 'row' }} sx={{ gap: 1.5, alignItems: { md: 'center' }, justifyContent: 'space-between' }}>
+            <Typography variant="h6" component="h2" sx={{ color: 'text.primary', whiteSpace: 'nowrap' }}>
+              <Box component="span" sx={{ color: 'secondary.main', fontVariantNumeric: 'tabular-nums' }}>{rowsQuery.isLoading ? '…' : activeCount}</Box>
+              {' '}Active {page.title}
+              {hasNarrowing && !rowsQuery.isLoading ? (
+                <Typography component="span" variant="body2" color="text.secondary" sx={{ ml: 1, fontWeight: 400 }}>· {filteredRows.length} matching</Typography>
+              ) : null}
+            </Typography>
+            <Stack direction={{ xs: 'column', sm: 'row' }} sx={{ gap: 1, alignItems: { sm: 'center' }, minWidth: 0, maxWidth: '100%' }}>
+              <Box sx={{ width: { xs: '100%', sm: 320 }, maxWidth: '100%' }}>
+                <SearchInput value={search} onChange={(value) => { setSearch(value); setPageNumber(0) }}
+                  label={'Search ' + page.title.toLowerCase()} placeholder={'Search ' + page.title.toLowerCase() + '...'} />
+              </Box>
+              {canAdd ? (
+                <Button variant="outlined" startIcon={<Plus size={15} aria-hidden="true" />} onClick={openCreate} sx={addButtonSx}
+                  disabled={parentQuery.isLoading || !parents.some((parent) => parent.is_active)}>
+                  Add {page.singular}
+                </Button>
+              ) : null}
+            </Stack>
+          </Stack>
+          {activeFilters.length > 0 ? (
+            <Stack direction="row" sx={{ gap: 1, mt: 1.5, flexWrap: 'wrap', alignItems: 'center' }} aria-label="Active filters">
+              {activeFilters.map((column) => (
+                <Chip key={column.id} size="small" color="info" variant="outlined"
+                  label={`${column.label}: ${[].concat(filters[column.id]).join(', ')}`}
+                  onDelete={() => changeFilter(column.id, undefined)} />
+              ))}
+              <Button size="small" onClick={() => { setFilters({}); setPageNumber(0) }}>Clear filters</Button>
+            </Stack>
+          ) : null}
+        </Box>
+      </Card>
 
       {rowsQuery.isError ? <ErrorState message={requestError(rowsQuery.error)}
         onRetry={() => rowsQuery.refetch()} retrying={rowsQuery.isFetching} /> : null}
@@ -226,14 +318,14 @@ export function OrganizationStructureManager({ page, api }) {
                 <EmptyState title="No employees found" description={'There are no employees assigned to this ' + page.singular.toLowerCase() + '.'} />
               ) : (
                 <TableContainer sx={{ overflowX: 'auto' }}>
-                  <Table size="small" aria-label={'Employees in ' + employeeDetailsRow.name} sx={{ '& .MuiTableBody-root .MuiTableRow-root': { height: 64, '& > .MuiTableCell-root': { py: 1.25, px: 1.5, fontSize: '0.875rem', verticalAlign: 'middle', whiteSpace: 'nowrap' } } }}>
+                  <Table size="small" aria-label={'Employees in ' + employeeDetailsRow.name} >
                     <TableHead><TableRow>
-                      <TableCell>Employee ID</TableCell>
-                      <TableCell>Employee Name</TableCell>
-                      <TableCell>Employee Tag</TableCell>
+                      <TableCell sx={headCellSx}>Employee ID</TableCell>
+                      <TableCell sx={headCellSx}>Employee Name</TableCell>
+                      <TableCell sx={headCellSx}>Employee Tag</TableCell>
                     </TableRow></TableHead>
                     <TableBody>{employeeQuery.data.map((employee) => (
-                      <TableRow key={employee.id} hover>
+                      <TableRow key={employee.id} hover sx={bodyRowSx}>
                         <TableCell>{employee.employee_code || '—'}</TableCell>
                         <TableCell>{fullName(employee) || '—'}</TableCell>
                         <TableCell><StatusChip label={employee.is_active ? 'Active' : 'Inactive'} /></TableCell>
@@ -244,68 +336,52 @@ export function OrganizationStructureManager({ page, api }) {
               )}
         </Paper>
       ) : null}
-      <Paper variant="outlined" sx={{ overflow: 'hidden' }}>
+      <Paper variant="outlined" sx={{ overflow: 'hidden', minWidth: 0, maxWidth: '100%' }}>
         {rowsQuery.isLoading ? <LoadingState label={'Loading ' + page.title.toLowerCase() + '…'} />
-          : rowsQuery.isError ? <Box sx={{ minHeight: 100 }} />
+          : rowsQuery.isError ? <Box sx={{ minHeight: 96 }} />
             : filteredRows.length === 0 ? (
-              <EmptyState title={'No ' + page.title.toLowerCase() + ' found'}
-                description={search ? 'Try a different search or filter.' : 'Add a ' + page.singular.toLowerCase() + ' to get started.'} />
+              <EmptyState title={hasNarrowing ? 'No matching ' + page.title.toLowerCase() : 'No ' + page.title.toLowerCase() + ' yet'}
+                description={hasNarrowing ? 'Try a different search or clear the filters.' : 'Add a ' + page.singular.toLowerCase() + ' to get started.'}
+                actionLabel={hasNarrowing ? 'Clear search and filters' : undefined}
+                onAction={hasNarrowing ? clearAll : undefined} />
             ) : (
               <>
-                <TableContainer sx={{ overflowX: 'auto', maxHeight: 'max(calc(100vh - 300px), 448px)', '& .MuiTableHead-root .MuiTableCell-head': { position: 'sticky', top: 0, zIndex: 2 } }}>
-                  <Table size="small" aria-label={page.title} sx={{ minWidth: 650, '& .MuiTableBody-root .MuiTableRow-root': { height: 64, '& > .MuiTableCell-root': { py: 1.25, px: 1.5, fontSize: '0.875rem', verticalAlign: 'middle', whiteSpace: 'nowrap' } } }}>
+                <TableContainer sx={{ border: 0, borderRadius: 0, maxHeight: 'min(690px, max(calc(100vh - 300px), 448px))', '& .MuiTableHead-root .MuiTableCell-head': { position: 'sticky', top: 0, zIndex: 2 } }}>
+                  <Table size="small" aria-label={page.title} sx={{ minWidth: 640 }}>
                     <TableHead>
                       <TableRow>
-                        <TableCell width="55">#</TableCell>
-                        <TableCell>{page.singular} Name</TableCell>
-                        <TableCell>{page.secondColumn}</TableCell>
-                        <TableCell align="center">Employee Count</TableCell>
-                        <TableCell>Status</TableCell>
-                        <TableCell align="right">Actions</TableCell>
+                        {columns.map((column) => (
+                          <ColumnHeader key={column.id} column={column} sort={sort} onSort={changeSort}
+                            filterValue={filters[column.id]} onFilterChange={changeFilter}
+                            options={column.filter === 'select' ? optionsFor(column) : undefined} />
+                        ))}
+                        <TableCell align="right" sx={headCellSx}>Actions</TableCell>
                       </TableRow>
                     </TableHead>
                     <TableBody>
-                      {pageRows.map((row, index) => (
-                        <TableRow key={row.id} hover>
-                          <TableCell>{pageNumber * rowsPerPage + index + 1}</TableCell>
-                          <TableCell><Typography variant="body2" fontWeight={600}>{row.name}</Typography></TableCell>
+                      {pageRows.map((row) => (
+                        <TableRow key={row.id} hover sx={bodyRowSx}>
+                          <TableCell><Typography variant="body2" sx={{ fontWeight: 600, color: 'text.primary', lineHeight: 1.35 }}>{row.name}</Typography></TableCell>
                           <TableCell>
                             {row[page.secondValue] || '—'}
-                            {page.showBranchUnderParent && row.branch_name ? (
-                              <Typography variant="caption" display="block" color="text.secondary">{row.branch_name}</Typography>
-                            ) : null}
+                            {page.showBranchUnderParent && row.branch_name ? <Secondary>{row.branch_name}</Secondary> : null}
                           </TableCell>
-                          <TableCell align="center">
-                            <Button size="small" onClick={() => openEmployeeList(row)}
-                              aria-label={'View ' + row.employee_count + ' employees in ' + row.name}>
-                              {row.employee_count}
-                            </Button>
-                          </TableCell>
-                          <TableCell><StatusChip label={row.is_active ? 'Active' : 'Inactive'} /></TableCell>
+                          <TableCell>{row.employee_count}</TableCell>
+                          <TableCell><StatusChip label={statusText(row)} /></TableCell>
                           <TableCell align="right">
+                            <Button size="small" onClick={() => openEmployeeList(row)} aria-label={'View employees in ' + row.name}>View</Button>
                             {canChange ? (
-                              <Tooltip title={'Edit ' + page.singular.toLowerCase()}>
-                                <IconButton size="small" aria-label={'Edit ' + row.name}
-                                  onClick={() => openEdit(row)} disabled={loadingDetailId === row.id}>
-                                  <Pencil size={16} />
-                                </IconButton>
-                              </Tooltip>
-                            ) : null}
-                            {canChange ? (
-                              <Tooltip title={row.is_active ? 'Deactivate' : 'Activate'}>
-                                <Switch size="small" checked={row.is_active}
+                              <>
+                                <Button size="small" aria-label={'Edit ' + row.name} onClick={() => openEdit(row)} disabled={loadingDetailId === row.id}>Edit</Button>
+                                <Box component="span" sx={{ display: 'inline-flex', verticalAlign: 'middle', mx: 1 }}>
+                                  <Switch size="small" sx={switchSx} checked={row.is_active}
                                   onChange={(_, value) => statusMutation.mutate({ row, is_active: value })}
                                   disabled={statusMutation.isPending}
-                                  inputProps={{ 'aria-label': (row.is_active ? 'Deactivate ' : 'Activate ') + row.name }} />
-                              </Tooltip>
-                            ) : null}
-                            {canChange ? (
-                              <Tooltip title={'Delete ' + page.singular.toLowerCase()}>
-                                <IconButton size="small" color="error" aria-label={'Delete ' + row.name}
-                                  onClick={() => { deleteMutation.reset(); setDeleting(row) }}>
-                                  <Trash2 size={16} />
-                                </IconButton>
-                              </Tooltip>
+                                  slotProps={{ input: { 'aria-label': (row.is_active ? 'Deactivate ' : 'Activate ') + row.name } }} />
+                                </Box>
+                                <Button size="small" color="error" aria-label={'Delete ' + row.name}
+                                  onClick={() => { deleteMutation.reset(); setDeleting(row) }}>Delete</Button>
+                              </>
                             ) : null}
                           </TableCell>
                         </TableRow>
@@ -313,10 +389,11 @@ export function OrganizationStructureManager({ page, api }) {
                     </TableBody>
                   </Table>
                 </TableContainer>
-                <TablePagination component="div" count={filteredRows.length} page={pageNumber}
+                <TablePagination component="div" count={filteredRows.length} page={safePage}
                   onPageChange={(_, next) => setPageNumber(next)} rowsPerPage={rowsPerPage}
                   onRowsPerPageChange={(event) => { setRowsPerPage(Number(event.target.value)); setPageNumber(0) }}
-                  rowsPerPageOptions={PAGE_SIZE_OPTIONS} labelRowsPerPage="Rows" />
+                  rowsPerPageOptions={ROWS_PER_PAGE_OPTIONS} labelRowsPerPage="Rows" sx={paginationSx}
+                  slotProps={{ select: { inputProps: { 'aria-label': 'Rows per page' } } }} />
               </>
             )}
       </Paper>

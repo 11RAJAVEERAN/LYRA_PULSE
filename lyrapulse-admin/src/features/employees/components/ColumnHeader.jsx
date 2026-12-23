@@ -52,7 +52,11 @@ function OptionList({ column, options, draft, setDraft }) {
   const selectedVisible = visibleValues.filter((value) => draft.includes(value)).length
   const allSelected = visible.length > 0 && selectedVisible === visible.length
 
-  const toggle = (value) => setDraft(draft.includes(value) ? draft.filter((item) => item !== value) : [...draft, value])
+  // `column.single` is for server-side filters that accept one value: picking an option replaces the previous one.
+  const toggle = (value) => {
+    if (draft.includes(value)) setDraft(draft.filter((item) => item !== value))
+    else setDraft(column.single ? [value] : [...draft, value])
+  }
   const toggleAll = () => setDraft(allSelected ? draft.filter((value) => !visibleValues.includes(value)) : [...new Set([...draft, ...visibleValues])])
 
   return (
@@ -65,11 +69,13 @@ function OptionList({ column, options, draft, setDraft }) {
           <Typography variant="body2" color="text.secondary" sx={{ px: 2, py: 1.5 }}>No options</Typography>
         ) : (
           <>
-            <FormControlLabel
-              sx={{ display: 'flex', mx: 0, pl: 1, pr: 1.5, '&:hover': { bgcolor: 'action.hover' } }}
-              control={<Checkbox size="small" checked={allSelected} indeterminate={selectedVisible > 0 && !allSelected} onChange={toggleAll} />}
-              label={<Typography variant="body2" sx={{ fontWeight: 600 }}>Select All</Typography>}
-            />
+            {column.single ? null : (
+              <FormControlLabel
+                sx={{ display: 'flex', mx: 0, pl: 1, pr: 1.5, '&:hover': { bgcolor: 'action.hover' } }}
+                control={<Checkbox size="small" checked={allSelected} indeterminate={selectedVisible > 0 && !allSelected} onChange={toggleAll} />}
+                label={<Typography variant="body2" sx={{ fontWeight: 600 }}>Select All</Typography>}
+              />
+            )}
             {visible.map((option) => (
               <FormControlLabel
                 key={option.value}
