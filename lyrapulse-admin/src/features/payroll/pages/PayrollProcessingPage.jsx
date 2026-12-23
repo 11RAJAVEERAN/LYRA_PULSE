@@ -9,7 +9,7 @@ import {
 import {
   InfoOutlined, MoreVert, Tune,
 } from '@mui/icons-material'
-import { ArrowDown, ArrowUp, ArrowUpDown, CalendarDays, Funnel } from 'lucide-react'
+import { ArrowDown, ArrowRight, ArrowUp, ArrowUpDown, Building2, CalendarDays, Funnel, Search } from 'lucide-react'
 import { headCellSx } from '../../employees/components/ColumnHeader'
 import { DEFAULT_ROWS_PER_PAGE, ROWS_PER_PAGE_OPTIONS } from '../../employees/employeeColumns'
 import { PageHeader } from '../../../components/common/PageHeader'
@@ -186,7 +186,7 @@ export function PayrollProcessingPage() {
       if (!matching || ['DRAFT', 'PROCESSING', 'CALCULATED'].includes(payrollRun.status)) {
         await calculateMutation.mutateAsync(payrollRun.id)
       }
-      setNotice('Payroll values are loaded from the backend. Review warnings before continuing.')
+      setNotice('')
     } catch (requestError) {
       setNotice(`Could not load payroll values: ${errorText(requestError)}`)
     }
@@ -198,51 +198,65 @@ export function PayrollProcessingPage() {
   }
   const visiblePayrollColumns = payrollColumns.filter((column) => visibleColumns.includes(column.key))
   const safePage = Math.min(page, Math.max(0, Math.ceil(records.length / pageSize) - 1))
+  const warnedRecord = run?.records?.find((record) => record.warnings?.length)
   const action = (mutation, disabled) => (event) => { setActionsAnchor(null); if (!disabled && run) mutation.mutate(run.id); event?.stopPropagation() }
 
+  const dateField = (label, value, min, max, setValue) => (
+    <Box sx={{ position: 'relative', height: 40, display: 'flex', alignItems: 'center', gap: 1, px: 1.25, border: 1, borderColor: 'divider', borderRadius: '7px',
+      '& input': { width: '100%', minWidth: 0, border: 0, outline: 0, color: 'text.primary', bgcolor: 'transparent', font: 'inherit' },
+      '& input::-webkit-calendar-picker-indicator': { position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer' },
+      '&:focus-within': { borderColor: 'primary.main' } }}>
+      <CalendarDays size={17} aria-hidden="true" />
+      <input type="date" aria-label={label} min={min} max={max} value={value} onChange={(event) => { setValue(event.target.value); setRunId(''); setPreviewCriteria(null) }} />
+    </Box>
+  )
+  const field = (label, control) => <>
+    <Typography variant="body2" sx={{ fontWeight: 600, mb: 0.75 }}>{label}</Typography>
+    {control}
+  </>
+
   return <>
-    <PageHeader title="Monthly Payroll" subtitle="Review attendance, earnings, deductions and employer contributions for the selected payroll period." />
+    <Box sx={{ borderBottom: '1px solid', borderColor: 'divider', mb: 2, '& > header': { mb: 2 } }}>
+      <PageHeader
+        title="Monthly Payroll"
+        subtitle="Payroll processing and employee salary review"
+        action={<Button variant="outlined" endIcon={<MoreVert />} onClick={(event) => setActionsAnchor(event.currentTarget)}>Actions</Button>}
+      />
+    </Box>
+    <Menu anchorEl={actionsAnchor} open={Boolean(actionsAnchor)} onClose={() => setActionsAnchor(null)}>
+      {!run ? <MenuItem disabled={!canCreateRun} onClick={() => createMutation.mutate()}>Create payroll run</MenuItem> : null}
+      {run ? <MenuItem disabled={busy || run.status === 'FINALIZED'} onClick={action(calculateMutation, busy || run.status === 'FINALIZED')}>{run.revision ? 'Recalculate' : 'Calculate payroll'}</MenuItem> : null}
+      {run ? <MenuItem disabled={busy || run.status !== 'CALCULATED'} onClick={action(reviewMutation, busy || run.status !== 'CALCULATED')}>Submit for review</MenuItem> : null}
+      {run ? <MenuItem disabled={busy || run.status !== 'UNDER_REVIEW' || run.attendance_stale} onClick={action(finalizeMutation, busy || run.status !== 'UNDER_REVIEW' || run.attendance_stale)}>Finalize payroll</MenuItem> : null}
+      <MenuItem onClick={() => { saveVisibleColumns(defaultVisible); setActionsAnchor(null) }}>Reset columns</MenuItem>
+    </Menu>
+
     {error ? <Alert severity="error" sx={{ mb: 1.5 }}>{errorText(error)}</Alert> : null}
     {notice ? <Alert severity="info" onClose={() => setNotice('')} sx={{ mb: 1.5 }}>{notice}</Alert> : null}
 
     <Card sx={{ mb: 2 }}>
-      <CardContent sx={{ p: { xs: 1.5, sm: 2 }, '&:last-child': { pb: { xs: 1.5, sm: 2 } } }}>
-        <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={2} sx={{ mb: 1.5 }}>
-          <Typography variant="h6" component="h2" sx={{ color: 'text.primary', whiteSpace: 'nowrap' }}>Monthly Payroll</Typography>
-          <Typography variant="caption" color="text.secondary" sx={{ textAlign: 'right' }}>
-            <b>Note:</b> Click a column title to open its settings. Attendance rules are managed in Attendance Rules.
-          </Typography>
-        </Stack>
-        <Grid container spacing={1.5} alignItems="center">
-          <Grid size={{ xs: 12, md: 2.1 }}><FormControl fullWidth size="small"><InputLabel>Payroll Group</InputLabel><Select label="Payroll Group" value={selectedGroupId} onChange={(event) => { setGroupId(event.target.value); setRunId(''); setPreviewCriteria(null) }}>
+      <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
+        <Grid container spacing={2} alignItems="flex-end">
+          <Grid size={{ xs: 12, md: 2.8 }}>{field('Payroll Group', <FormControl fullWidth size="small"><Select displayEmpty inputProps={{ 'aria-label': 'Payroll Group' }} value={selectedGroupId} onChange={(event) => { setGroupId(event.target.value); setRunId(''); setPreviewCriteria(null) }}>
             {groups.filter((item) => item.payroll_type === 'MONTHLY_COMPLIANCE').map((item) => <MenuItem key={item.id} value={String(item.id)}>{item.name}</MenuItem>)}
             {groups.filter((item) => item.payroll_type !== 'MONTHLY_COMPLIANCE').map((item) => <MenuItem key={item.id} value={String(item.id)}>{item.name}</MenuItem>)}
-          </Select></FormControl></Grid>
-          <Grid size={{ xs: 12, md: 4.1 }}><Box sx={{ height: 40, display: 'flex', alignItems: 'center', gap: 1, px: 1.25, border: 1, borderColor: 'divider', borderRadius: '7px', '& input': { width: '100%', minWidth: 0, border: 0, outline: 0, color: 'text.primary', bgcolor: 'transparent', font: 'inherit' } }}>
-            <CalendarDays size={17} aria-hidden="true" />
-            <input type="date" aria-label="From date" min="2000-01-01" max={endDate || today} value={startDate} onChange={(event) => { setStartDate(event.target.value); setRunId(''); setPreviewCriteria(null) }} />
-            <Typography variant="body2">→</Typography>
-            <input type="date" aria-label="To date" min={startDate} max={today} value={endDate} onChange={(event) => { setEndDate(event.target.value); setRunId(''); setPreviewCriteria(null) }} />
-          </Box></Grid>
-          <Grid size={{ xs: 4, md: 0.7 }}><Typography variant="body2" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>{daysInRange(startDate, endDate)} Days</Typography></Grid>
-          <Grid size={{ xs: 8, md: 1.3 }}><Button fullWidth variant="contained" disabled={!periodValid || !selectedGroupId || busy || runsQuery.isLoading} onClick={selectSearchRun}>Search</Button></Grid>
-          <Grid size={{ xs: 12, md: 2 }}><FormControl fullWidth size="small"><InputLabel>Branch</InputLabel><Select label="Branch" value={branchId} onChange={(event) => { setBranchId(event.target.value); setRunId(''); setPreviewCriteria(null) }}><MenuItem value="">All branches</MenuItem>{unwrapList(branchesQuery.data).map((branch) => <MenuItem key={branch.id} value={String(branch.id)}>{branch.name}</MenuItem>)}</Select></FormControl></Grid>
-          <Grid size={{ xs: 12, md: 1.8 }} sx={{ textAlign: { md: 'right' } }}>
-            <Button variant="outlined" endIcon={<MoreVert />} onClick={(event) => setActionsAnchor(event.currentTarget)}>Actions</Button>
-            <Menu anchorEl={actionsAnchor} open={Boolean(actionsAnchor)} onClose={() => setActionsAnchor(null)}>
-              {!run ? <MenuItem disabled={!canCreateRun} onClick={() => createMutation.mutate()}>Create payroll run</MenuItem> : null}
-              {run ? <MenuItem disabled={busy || run.status === 'FINALIZED'} onClick={action(calculateMutation, busy || run.status === 'FINALIZED')}>{run.revision ? 'Recalculate' : 'Calculate payroll'}</MenuItem> : null}
-              {run ? <MenuItem disabled={busy || run.status !== 'CALCULATED'} onClick={action(reviewMutation, busy || run.status !== 'CALCULATED')}>Submit for review</MenuItem> : null}
-              {run ? <MenuItem disabled={busy || run.status !== 'UNDER_REVIEW' || run.attendance_stale} onClick={action(finalizeMutation, busy || run.status !== 'UNDER_REVIEW' || run.attendance_stale)}>Finalize payroll</MenuItem> : null}
-              <MenuItem onClick={() => { saveVisibleColumns(defaultVisible); setActionsAnchor(null) }}>Reset columns</MenuItem>
-            </Menu>
-          </Grid>
+          </Select></FormControl>)}</Grid>
+          <Grid size={{ xs: 6, md: 2.3 }}>{field('From Date', dateField('From date', startDate, '2000-01-01', endDate || today, setStartDate))}</Grid>
+          <Grid size={{ xs: 6, md: 2.3 }}>{field('To Date', dateField('To date', endDate, startDate, today, setEndDate))}</Grid>
+          <Grid size={{ xs: 12, md: 2.8 }}>{field('Branch', <FormControl fullWidth size="small"><Select displayEmpty inputProps={{ 'aria-label': 'Branch' }} value={branchId} startAdornment={<InputAdornment position="start"><Building2 size={17} /></InputAdornment>} onChange={(event) => { setBranchId(event.target.value); setRunId(''); setPreviewCriteria(null) }}><MenuItem value="">All branches</MenuItem>{unwrapList(branchesQuery.data).map((branch) => <MenuItem key={branch.id} value={String(branch.id)}>{branch.name}</MenuItem>)}</Select></FormControl>)}</Grid>
+          <Grid size={{ xs: 12, md: 1.8 }}><Button fullWidth variant="contained" startIcon={<Search size={17} />} disabled={!periodValid || !selectedGroupId || busy || runsQuery.isLoading} onClick={selectSearchRun} sx={{ height: 40 }}>Search</Button></Grid>
         </Grid>
-        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.25 }}>
-          <b>Note:</b> Finalized payroll periods cannot be selected again. Corrections require a separate revision workflow.
-        </Typography>
+        <Stack direction="row" alignItems="center" spacing={1} sx={{ mt: 1.5, color: 'primary.main' }}>
+          <CalendarDays size={17} aria-hidden="true" />
+          <Typography variant="body2" sx={{ fontWeight: 600 }}>{daysInRange(startDate, endDate)} Days</Typography>
+        </Stack>
       </CardContent>
     </Card>
+
+    {warnedRecord ? <Alert severity="warning" sx={{ mb: 2, alignItems: 'center' }}
+      action={<Button size="small" endIcon={<ArrowRight size={15} />} onClick={() => setEmployee(warnedRecord)}>View Details</Button>}>
+      Review each employee's warning details. Please review before finalization.
+    </Alert> : null}
 
     <Paper variant="outlined" sx={{ overflow: 'hidden', minWidth: 0, maxWidth: '100%' }}>
       {groupsQuery.isLoading || branchesQuery.isLoading || runsQuery.isLoading || (runId && runQuery.isLoading)
@@ -250,7 +264,6 @@ export function PayrollProcessingPage() {
         : null}
       {!groupsQuery.isLoading && !groups.length ? <Alert severity="info" sx={{ m: 2 }}>Create and assign a Payroll Group before starting a payroll run.</Alert> : null}
       {run?.attendance_stale ? <Alert severity="warning" sx={{ mx: 2, mb: 1 }}>Attendance changed after this payroll was calculated. An authorized payroll processor must choose Actions → Recalculate before finalization.</Alert> : null}
-      {run?.records?.some((record) => record.warnings?.length) ? <Alert severity="warning" sx={{ mx: 2, mb: 1 }}>Review each employee's warning details. Blocking items must be resolved before finalization; non-blocking items require review.</Alert> : null}
 
       {run || previewCriteria ? <>
         <TableContainer sx={{ border: 0, borderRadius: 0, maxHeight: 'min(690px, max(calc(100vh - 300px), 448px))', '& .MuiTableHead-root .MuiTableCell-head': { position: 'sticky', top: 0, zIndex: 2 }, '& .MuiTableHead-root .MuiTableCell-head.pinned': { zIndex: 3 } }}>
