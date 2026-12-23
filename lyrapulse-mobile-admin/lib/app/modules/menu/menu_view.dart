@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -6,6 +7,7 @@ import '../../core/theme/app_dimensions.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../routes/app_routes.dart';
 import 'menu_controller.dart';
+import 'admin_profile_view.dart';
 import '../employee_management/employee_management_routes.dart';
 
 class MoreView extends GetView<MoreController> {
@@ -32,8 +34,6 @@ class MoreView extends GetView<MoreController> {
             const SizedBox(height: 12),
             _orgCard(),
             const SizedBox(height: 12),
-            // _referCard(),
-            // const SizedBox(height: 24),
             _sectionLabel('ORGANIZATION'),
             const SizedBox(height: 10),
             _group([
@@ -43,25 +43,35 @@ class MoreView extends GetView<MoreController> {
                 'View and manage employees',
                 () => Get.toNamed(EmployeeManagementRoutes.employees),
               ),
-              _Item(Icons.business_rounded, 'Branches', 'Manage your branches',
-                  () => Get.toNamed(Routes.branches)),
               _Item(
-                  Icons.apartment_rounded,
-                  'Departments',
-                  'Teams and departments',
-                  () => Get.toNamed(Routes.departments)),
+                Icons.business_rounded,
+                'Branches',
+                'Manage your branches',
+                () => Get.toNamed(Routes.branches),
+              ),
               _Item(
-                  Icons.badge_rounded,
-                  'Designations',
-                  'Roles and designations',
-                  () => Get.toNamed(Routes.designations)),
+                Icons.apartment_rounded,
+                'Departments',
+                'Teams and departments',
+                () => Get.toNamed(Routes.departments),
+              ),
+              _Item(
+                Icons.badge_rounded,
+                'Designations',
+                'Roles and designations',
+                () => Get.toNamed(Routes.designations),
+              ),
             ]),
             const SizedBox(height: 24),
             _sectionLabel('ATTENDANCE'),
             const SizedBox(height: 10),
             _group([
-              _Item(Icons.access_time_filled_rounded, 'Shifts',
-                  'Plan employee shifts', () => Get.toNamed(Routes.shifts)),
+              _Item(
+                Icons.access_time_filled_rounded,
+                'Shifts',
+                'Plan employee shifts',
+                () => Get.toNamed(Routes.shifts),
+              ),
             ]),
           ],
         ),
@@ -73,25 +83,34 @@ class MoreView extends GetView<MoreController> {
     return Row(
       children: [
         Expanded(
-          child: Text('Menu',
-              style: AppTextStyles.headline.copyWith(
-                fontSize: AppTextStyles.size25,
-                color: AppColors.textPrimary,
-              )),
+          child: Text(
+            'Menu',
+            style: AppTextStyles.headline.copyWith(
+              fontSize: AppTextStyles.size25,
+              color: AppColors.textPrimary,
+            ),
+          ),
         ),
         OutlinedButton.icon(
           onPressed: () => _showLogoutConfirmation(context),
           icon: const Icon(Icons.logout_rounded, size: 20),
           label: Text(
             'Logout',
-            style: AppTextStyles.label.copyWith(fontSize: AppTextStyles.size12),
+            style: AppTextStyles.label.copyWith(
+              fontSize: AppTextStyles.size12,
+            ),
           ),
           style: OutlinedButton.styleFrom(
             foregroundColor: AppColors.danger,
             backgroundColor: AppColors.danger.withValues(alpha: 0.06),
-            side: BorderSide(color: AppColors.danger.withValues(alpha: 0.35)),
+            side: BorderSide(
+              color: AppColors.danger.withValues(alpha: 0.35),
+            ),
             shape: const StadiumBorder(),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 12,
+            ),
           ),
         ),
       ],
@@ -118,7 +137,11 @@ class MoreView extends GetView<MoreController> {
   Widget _profileCard() {
     return InkWell(
       borderRadius: BorderRadius.circular(20),
-      onTap: () {}, // view profile route inga podunga
+      onTap: () {
+        Get.to(
+          () => AdminProfileView(controller: controller),
+        );
+      },
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: _cardDeco,
@@ -132,45 +155,66 @@ class MoreView extends GetView<MoreController> {
                 color: AppColors.primary,
                 borderRadius: BorderRadius.circular(16),
               ),
-              child: Obx(() => Text(
-                    controller.initials,
-                    style: AppTextStyles.title.copyWith(
-                        fontSize: AppTextStyles.size14,
-                        color: AppColors.surface),
-                  )),
+              child: Obx(
+                () => Text(
+                  controller.initials,
+                  style: AppTextStyles.title.copyWith(
+                    fontSize: AppTextStyles.size14,
+                    color: AppColors.surface,
+                  ),
+                ),
+              ),
             ),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Obx(() => Text(controller.name.toUpperCase(),
+                  Obx(
+                    () => Text(
+                      controller.name.toUpperCase(),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.title
-                          .copyWith(fontSize: AppTextStyles.size14))),
+                      style: AppTextStyles.title.copyWith(
+                        fontSize: AppTextStyles.size14,
+                      ),
+                    ),
+                  ),
                   const SizedBox(height: 4),
-                  Obx(() => Row(
-                        children: [
-                          if (controller.idText.isNotEmpty) ...[
-                            Text('ID: ${controller.idText}',
-                                style: AppTextStyles.bodySmall
-                                    .copyWith(fontSize: AppTextStyles.size11)),
-                            Text('  ·  ',
-                                style: AppTextStyles.bodySmall
-                                    .copyWith(fontSize: AppTextStyles.size11)),
-                          ],
-                          Text('View profile',
-                              style: AppTextStyles.label.copyWith(
-                                fontSize: AppTextStyles.size12,
-                                color: AppColors.primary,
-                              )),
+                  Obx(
+                    () => Row(
+                      children: [
+                        if (controller.idText.isNotEmpty) ...[
+                          Text(
+                            'ID: ${controller.idText}',
+                            style: AppTextStyles.bodySmall.copyWith(
+                              fontSize: AppTextStyles.size11,
+                            ),
+                          ),
+                          Text(
+                            '  ·  ',
+                            style: AppTextStyles.bodySmall.copyWith(
+                              fontSize: AppTextStyles.size11,
+                            ),
+                          ),
                         ],
-                      )),
+                        Text(
+                          'View profile',
+                          style: AppTextStyles.label.copyWith(
+                            fontSize: AppTextStyles.size12,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+            const Icon(
+              Icons.chevron_right_rounded,
+              color: AppColors.muted,
+            ),
           ],
         ),
       ),
@@ -190,110 +234,66 @@ class MoreView extends GetView<MoreController> {
   }
 
   Widget _orgCard() {
-    return Obx(() => InkWell(
-          borderRadius: BorderRadius.circular(20),
-          onTap: controller.toggleOrg,
-          child: Container(
-            padding: const EdgeInsets.all(12),
-            decoration: _cardDeco,
-            child: Row(
-              children: [
-                _iconBox(Icons.apps_rounded),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('ORGANIZATION',
-                          style: AppTextStyles.label.copyWith(
-                            fontSize: AppTextStyles.size12,
-                            letterSpacing: 1.2,
-                            color: AppColors.textSecondary,
-                          )),
-                      const SizedBox(height: 2),
-                      Text(
-                          controller.orgName.isEmpty ? '-' : controller.orgName,
-                          style: AppTextStyles.title
-                              .copyWith(fontSize: AppTextStyles.size14)),
-                    ],
-                  ),
+    return Obx(
+      () => InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: controller.toggleOrg,
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: _cardDeco,
+          child: Row(
+            children: [
+              _iconBox(Icons.apps_rounded),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'ORGANIZATION',
+                      style: AppTextStyles.label.copyWith(
+                        fontSize: AppTextStyles.size12,
+                        letterSpacing: 1.2,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      controller.orgName.isEmpty
+                          ? '-'
+                          : controller.orgName,
+                      style: AppTextStyles.title.copyWith(
+                        fontSize: AppTextStyles.size14,
+                      ),
+                    ),
+                  ],
                 ),
-                AnimatedRotation(
-                  turns: controller.orgExpanded.value ? 0.5 : 0,
-                  duration: const Duration(milliseconds: 200),
-                  child: const Icon(Icons.keyboard_arrow_down_rounded,
-                      color: AppColors.muted),
+              ),
+              AnimatedRotation(
+                turns: controller.orgExpanded.value ? 0.5 : 0,
+                duration: const Duration(milliseconds: 200),
+                child: const Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  color: AppColors.muted,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ));
+        ),
+      ),
+    );
   }
-
-  // Widget _referCard() {
-  //   return InkWell(
-  //     borderRadius: BorderRadius.circular(20),
-  //     onTap: () {}, // refer & earn route inga podunga
-  //     child: Container(
-  //       padding: const EdgeInsets.all(14),
-  //       decoration: BoxDecoration(
-  //         borderRadius: BorderRadius.circular(20),
-  //         gradient: LinearGradient(
-  //           colors: [AppColors.primary, AppColors.primary.withOpacity(0.85)],
-  //           begin: Alignment.centerLeft,
-  //           end: Alignment.centerRight,
-  //         ),
-  //         boxShadow: [
-  //           BoxShadow(
-  //               color: AppColors.primary.withOpacity(0.25),
-  //               blurRadius: 16,
-  //               offset: const Offset(0, 6)),
-  //         ],
-  //       ),
-  //       child: Row(
-  //         children: [
-  //           Container(
-  //             width: 52,
-  //             height: 52,
-  //             decoration: BoxDecoration(
-  //               color: AppColors.surface.withOpacity(0.2),
-  //               borderRadius: BorderRadius.circular(14),
-  //             ),
-  //             child:
-  //                 const Icon(Icons.card_giftcard_rounded, color: AppColors.surface),
-  //           ),
-  //           const SizedBox(width: 14),
-  //           Expanded(
-  //             child: Column(
-  //               crossAxisAlignment: CrossAxisAlignment.start,
-  //               children: [
-  //                 Text('Refer & Earn',
-  //                     style: AppTextStyles.title
-  //                         .copyWith(fontSize: AppTextStyles.size14, color: AppColors.surface)),
-  //                 const SizedBox(height: 2),
-  //                 Text('Invite businesses & earn cashback',
-  //                     style: AppTextStyles.bodySmall.copyWith(
-  //                       fontSize: AppTextStyles.size11,
-  //                       color: AppColors.surface.withOpacity(0.9),
-  //                     )),
-  //               ],
-  //             ),
-  //           ),
-  //           const Icon(Icons.chevron_right_rounded, color: AppColors.surface),
-  //         ],
-  //       ),
-  //     ),
-  //   );
-  // }
 
   Widget _sectionLabel(String text) => Padding(
         padding: const EdgeInsets.only(left: 6),
-        child: Text(text,
-            style: AppTextStyles.label.copyWith(
-              fontSize: AppTextStyles.size12,
-              letterSpacing: 1.4,
-              color: AppColors.textSecondary,
-            )),
+        child: Text(
+          text,
+          style: AppTextStyles.label.copyWith(
+            fontSize: AppTextStyles.size12,
+            letterSpacing: 1.4,
+            color: AppColors.textSecondary,
+          ),
+        ),
       );
 
   Widget _group(List<_Item> items) {
@@ -306,8 +306,10 @@ class MoreView extends GetView<MoreController> {
             InkWell(
               onTap: items[i].onTap,
               child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 14,
+                ),
                 child: Row(
                   children: [
                     _iconBox(items[i].icon, size: 46),
@@ -316,18 +318,26 @@ class MoreView extends GetView<MoreController> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(items[i].title,
-                              style: AppTextStyles.title
-                                  .copyWith(fontSize: AppTextStyles.size14)),
+                          Text(
+                            items[i].title,
+                            style: AppTextStyles.title.copyWith(
+                              fontSize: AppTextStyles.size14,
+                            ),
+                          ),
                           const SizedBox(height: 2),
-                          Text(items[i].subtitle,
-                              style: AppTextStyles.bodySmall
-                                  .copyWith(fontSize: AppTextStyles.size11)),
+                          Text(
+                            items[i].subtitle,
+                            style: AppTextStyles.bodySmall.copyWith(
+                              fontSize: AppTextStyles.size11,
+                            ),
+                          ),
                         ],
                       ),
                     ),
-                    const Icon(Icons.chevron_right_rounded,
-                        color: AppColors.muted),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      color: AppColors.muted,
+                    ),
                   ],
                 ),
               ),
@@ -350,6 +360,7 @@ class _LogoutConfirmationSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     return Obx(() {
       final isLoggingOut = controller.isLoggingOut.value;
+
       return PopScope(
         canPop: !isLoggingOut,
         child: SafeArea(
@@ -359,7 +370,9 @@ class _LogoutConfirmationSheet extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
             decoration: const BoxDecoration(
               color: AppColors.surface,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+              borderRadius: BorderRadius.vertical(
+                top: Radius.circular(28),
+              ),
             ),
             child: SingleChildScrollView(
               child: Column(
@@ -438,13 +451,18 @@ class _LogoutConfirmationSheet extends StatelessWidget {
                             borderRadius: BorderRadius.circular(14),
                           ),
                         ),
-                        child: Text('Cancel',
-                            style: AppTextStyles.button.copyWith(
-                              color: AppColors.primaryBlue,
-                            )),
+                        child: Text(
+                          'Cancel',
+                          style: AppTextStyles.button.copyWith(
+                            color: AppColors.primaryBlue,
+                          ),
+                        ),
                       );
+
                       final logoutButton = ElevatedButton(
-                        onPressed: isLoggingOut ? null : controller.logout,
+                        onPressed: isLoggingOut
+                            ? null
+                            : controller.logout,
                         style: ElevatedButton.styleFrom(
                           foregroundColor: AppColors.surface,
                           backgroundColor: AppColors.error,
@@ -490,6 +508,7 @@ class _LogoutConfirmationSheet extends StatelessWidget {
                           ],
                         );
                       }
+
                       return Row(
                         children: [
                           Expanded(child: cancelButton),
@@ -519,6 +538,7 @@ class _LoggedInAccountCard extends StatelessWidget {
     return Obx(() {
       final name = controller.name.trim();
       final email = controller.email.trim();
+
       return Container(
         width: double.infinity,
         padding: const EdgeInsets.all(14),
@@ -576,5 +596,6 @@ class _Item {
   final String title;
   final String subtitle;
   final VoidCallback onTap;
+
   _Item(this.icon, this.title, this.subtitle, this.onTap);
 }
