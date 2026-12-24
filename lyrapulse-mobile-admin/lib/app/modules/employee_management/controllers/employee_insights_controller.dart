@@ -27,6 +27,7 @@ class EmployeeInsightsController extends GetxController {
   final attendanceLog = Rxn<Map<String, dynamic>>();
   final selectedDate = Rxn<DateTime>();
   final selectedDayDetails = <String, dynamic>{}.obs;
+  final selectedFullDaySchedule = Rxn<_ScheduledFullDayHours>();
   final isRegularizationLoading = false.obs;
   final isAttendanceActionBusy = false.obs;
   final attendanceActionError = ''.obs;
@@ -63,6 +64,12 @@ class EmployeeInsightsController extends GetxController {
 
   int? assignedShiftDurationSecondsFor(DateTime date) =>
       _workdayForDate(date)?.requiredSeconds;
+
+  int? get selectedFullDayWorkingSeconds =>
+      selectedFullDaySchedule.value?.workingSeconds;
+
+  int? get selectedFullDayBreakSeconds =>
+      selectedFullDaySchedule.value?.breakSeconds;
 
   String get nextPunchAction {
     final sessions = selectedAttendanceDay?.sessions ?? const [];
@@ -276,26 +283,6 @@ class EmployeeInsightsController extends GetxController {
           'Shift details did not include schedule history.',
         );
       }
-      for (final revision
-          in (detail['schedule_history'] as List).whereType<Map>()) {
-        final days = revision['days'];
-        if (days is! List) continue;
-        for (final day in days.whereType<Map>()) {
-          if (day['is_working'] != true) continue;
-          final missingFields = <String>[
-            if ((_asSeconds(day['scheduled_working_seconds']) ?? 0) <= 0)
-              'scheduled_working_seconds',
-            if (_shiftDateTime(DateTime(2000), day['end_time']) == null)
-              'end_time',
-          ];
-          if (missingFields.isNotEmpty) {
-            throw FormatException(
-              'Shift API response is missing ${missingFields.join(' and ')}; '
-              'attendance status cannot be calculated safely.',
-            );
-          }
-        }
-      }
       schedules[shiftId] = detail;
     }
 
@@ -306,6 +293,7 @@ class EmployeeInsightsController extends GetxController {
   void openRegularization(DateTime date) {
     selectedDate.value = DateTime(date.year, date.month, date.day);
     selectedDayDetails.clear();
+    selectedFullDaySchedule.value = null;
     attendanceActionError.value = '';
     attendanceActionMessage.value = '';
     isRegularizationLoading.value = true;
@@ -322,6 +310,7 @@ class EmployeeInsightsController extends GetxController {
       isRegularizationLoading.value = false;
       return;
     }
+    selectedFullDaySchedule.value = null;
     if (DateTime(date.year, date.month, date.day).isAfter(DateTime(
         DateTime.now().year, DateTime.now().month, DateTime.now().day))) {
       selectedDayDetails.clear();
@@ -338,6 +327,9 @@ class EmployeeInsightsController extends GetxController {
       final details = _unwrapMap(response);
       _ensureEmployeeMatches(details, current.id);
       selectedDayDetails.assignAll(details);
+      if (isSelectedFullDayRegularized) {
+        await _loadSelectedFullDaySchedule(current.id, date);
+      }
     } catch (error) {
       attendanceActionError.value = _errorMessage(
         error,
@@ -352,6 +344,7 @@ class EmployeeInsightsController extends GetxController {
     final selected = DateTime(date.year, date.month, date.day);
     selectedDate.value = selected;
     selectedMonth.value = DateTime(selected.year, selected.month);
+    selectedFullDaySchedule.value = null;
     attendanceActionError.value = '';
     attendanceActionMessage.value = '';
     await refreshAttendance();
@@ -453,6 +446,7 @@ class EmployeeInsightsController extends GetxController {
   }
 
   Future<bool> removeFullDayRegularization() async {
+    if (isAttendanceActionBusy.value) return false;
     if (!canEditSelectedDate) {
       attendanceActionError.value =
           'You do not have permission to change attendance for this date.';
@@ -492,6 +486,12 @@ class EmployeeInsightsController extends GetxController {
     } finally {
       isAttendanceActionBusy.value = false;
     }
+  }
+
+  void reportPunchDeletionUnavailable() {
+    attendanceActionMessage.value = '';
+    attendanceActionError.value =
+        'Punch deletion requires backend API support. No attendance data was changed.';
   }
 
   Future<bool> addAttendancePunch(TimeOfDay time) async {
@@ -668,6 +668,118 @@ class EmployeeInsightsController extends GetxController {
         workedSeconds >= workday.requiredSeconds!;
   }
 
+  Future<void> _loadSelectedFullDaySchedule(
+    int employeeId,
+    DateTime date,
+  ) async {
+    final workday = _workdayForDate(date);
+    if (workday == null ||
+        !workday.isWorking ||
+        workday.shiftId == null ||
+        workday.shiftStart == null ||
+        workday.shiftEnd == null) {
+      return;
+    }
+
+    final workDate = _isoDate(date);
+    final response = await _api.resolveAttendancePolicy(
+      employeeId: employeeId,
+      workDate: workDate,
+    );
+    final policy = _unwrapMap(response);
+    if (int.tryParse('${policy['employee_id']}') != employeeId ||
+        policy['work_date'] != workDate) {
+      throw const FormatException(
+        'The attendance policy response does not match the selected employee and date.',
+      );
+    }
+    if (policy['resolved'] is! bool) {
+      throw const FormatException(
+        'The attendance policy response did not specify whether a policy was resolved.',
+      );
+    }
+
+    final grossSeconds =
+        workday.shiftEnd!.difference(workday.shiftStart!).inSeconds;
+    if (grossSeconds <= 0) return;
+
+    var breakSeconds = workday.scheduledBreakSeconds;
+    var excludedBreakSeconds = breakSeconds;
+    if (policy['resolved'] == true) {
+      final version = policy['version'];
+      if (version is! Map || version['breaks'] is! List) {
+        throw const FormatException(
+          'The resolved attendance policy did not include its break configuration.',
+        );
+      }
+      final rawBreaks = version['breaks'] as List;
+      if (rawBreaks.any((item) => item is! Map)) {
+        throw const FormatException(
+          'The resolved attendance policy contained invalid break data.',
+        );
+      }
+      final activeBreaks = rawBreaks
+          .map((item) => Map<String, dynamic>.from(item as Map))
+          .where((item) => item['is_active'] == true)
+          .toList();
+      final applicableBreaks = <Map<String, dynamic>>[];
+      for (final item in activeBreaks) {
+        final rawShiftId = item['shift_id'];
+        final shiftId = rawShiftId == null ? null : int.tryParse('$rawShiftId');
+        if (rawShiftId != null && shiftId == null) {
+          throw const FormatException(
+            'The resolved attendance policy contained an invalid shift ID.',
+          );
+        }
+        if (shiftId == null || shiftId == workday.shiftId) {
+          applicableBreaks.add(item);
+        }
+      }
+      final shiftBreaks =
+          applicableBreaks.where((item) => item['shift_id'] != null).toList();
+      final selectedBreaks = shiftBreaks.isNotEmpty
+          ? shiftBreaks
+          : applicableBreaks.where((item) => item['shift_id'] == null).toList();
+      if (selectedBreaks.isNotEmpty) {
+        var totalScheduledBreakSeconds = 0;
+        var unpaidBreakSeconds = 0;
+        for (final item in selectedBreaks) {
+          final seconds = _timeDurationSeconds(
+            item['start_time'],
+            item['end_time'],
+          );
+          if (seconds == null || seconds <= 0) {
+            throw const FormatException(
+              'The resolved attendance policy contained invalid break times.',
+            );
+          }
+          totalScheduledBreakSeconds += seconds;
+          switch (item['break_type']) {
+            case 'PAID':
+              break;
+            case 'UNPAID':
+              unpaidBreakSeconds += seconds;
+            default:
+              throw const FormatException(
+                'The resolved attendance policy contained an unsupported break type.',
+              );
+          }
+        }
+        breakSeconds = totalScheduledBreakSeconds;
+        excludedBreakSeconds = unpaidBreakSeconds;
+      }
+    }
+
+    if (excludedBreakSeconds == null) return;
+    final workingSeconds = grossSeconds > excludedBreakSeconds
+        ? grossSeconds - excludedBreakSeconds
+        : 0;
+    selectedFullDaySchedule.value = _ScheduledFullDayHours(
+      workingSeconds: workingSeconds,
+      breakSeconds: breakSeconds,
+    );
+  }
+
   _AssignedWorkday? _workdayForDate(DateTime date) {
     final weekday = _weekdayName(date.weekday);
     Map<String, dynamic>? assignment;
@@ -688,7 +800,13 @@ class EmployeeInsightsController extends GetxController {
         weekOffDays.any((day) => '$day'.toUpperCase() == weekday);
     final shift = assignment['shift'];
     final shiftId = shift is Map ? int.tryParse('${shift['id']}') : null;
-    final detail = shiftId == null ? null : shiftDetails[shiftId];
+    if (shiftId == null || shiftId <= 0) {
+      return _AssignedWorkday(
+        isWorking: false,
+        isWeekOff: isWeekOff,
+      );
+    }
+    final detail = shiftDetails[shiftId];
     final revisions = detail?['schedule_history'];
     if (revisions is! List) {
       return _AssignedWorkday(
@@ -754,17 +872,28 @@ class EmployeeInsightsController extends GetxController {
       return _AssignedWorkday(
         isWorking: true,
         isWeekOff: isWeekOff,
+        shiftId: shiftId,
         shiftStart: start,
       );
     }
 
     final requiredSeconds = _asSeconds(shiftDay['scheduled_working_seconds']);
+    final scheduledBreakSeconds = _scheduledBreakSeconds(
+      date,
+      shiftDay['break_start_time'],
+      shiftDay['break_end_time'],
+      start,
+      shiftEnd,
+      endsNextDay,
+    );
     return _AssignedWorkday(
       isWorking: true,
       isWeekOff: isWeekOff,
+      shiftId: shiftId,
       requiredSeconds: requiredSeconds != null && requiredSeconds > 0
           ? requiredSeconds
           : null,
+      scheduledBreakSeconds: scheduledBreakSeconds,
       shiftStart: start,
       shiftEnd: shiftEnd,
     );
@@ -876,27 +1005,44 @@ class EmployeeInsightsController extends GetxController {
     return null;
   }
 
-  Future<void> openMoreDetail(String key) async {
-    final id = employee.value?.id;
-    if (id == null) {
-      return;
-    }
-    try {
-      if (key == 'shift') {
-        await _api.getShiftHistory(id);
-        Get.snackbar('Manage Shift', 'Shift history loaded.');
-      } else if (key == 'documents') {
-        await _api.getDocuments(id);
-        Get.snackbar('Document Library', 'Employee documents loaded.');
-      } else if (key == 'basic') {
-        Get.dialog(GetAlertDialog(details: employeeDetails));
-      } else {
-        Get.snackbar(key, 'இந்த feature-க்கு API route வழங்கப்படவில்லை.');
-      }
-    } catch (_) {
-      Get.snackbar(key, 'Unable to load this information.');
-    }
+  
+Future<void> openMoreDetail(String key) async {
+  final id = employee.value?.id;
+
+  if (id == null || id <= 0) {
+    Get.snackbar(
+      'Error',
+      'Employee ID not found.',
+    );
+    return;
   }
+
+  if (key == 'basic') {
+    Get.toNamed(
+      EmployeeManagementRoutes.employeeProfile,
+      arguments: id,
+    );
+    return;
+  }
+
+  try {
+    if (key == 'shift') {
+      await _api.getShiftHistory(id);
+      Get.snackbar('Manage Shift', 'Shift history loaded.');
+    } else if (key == 'documents') {
+      await _api.getDocuments(id);
+      Get.snackbar('Document Library', 'Employee documents loaded.');
+    } else {
+      Get.snackbar(
+        key,
+        'இந்த feature-க்கு API route வழங்கப்படவில்லை.',
+      );
+    }
+  } catch (_) {
+    Get.snackbar(key, 'Unable to load this information.');
+  }
+}
+
 
   static Map<String, dynamic> _unwrapMap(dynamic raw) {
     if (raw is Map) {
@@ -957,6 +1103,42 @@ class EmployeeInsightsController extends GetxController {
     return DateTime(date.year, date.month, date.day, hour, minute, second);
   }
 
+  static int? _scheduledBreakSeconds(
+    DateTime date,
+    dynamic breakStartValue,
+    dynamic breakEndValue,
+    DateTime shiftStart,
+    DateTime shiftEnd,
+    bool endsNextDay,
+  ) {
+    if (breakStartValue == null && breakEndValue == null) return 0;
+    if (breakStartValue == null || breakEndValue == null) return null;
+    var breakStart = _shiftDateTime(date, breakStartValue);
+    var breakEnd = _shiftDateTime(date, breakEndValue);
+    if (breakStart == null || breakEnd == null) return null;
+    if (endsNextDay) {
+      if (!breakStart.isAfter(shiftStart)) {
+        breakStart = breakStart.add(const Duration(days: 1));
+      }
+      if (!breakEnd.isAfter(shiftStart)) {
+        breakEnd = breakEnd.add(const Duration(days: 1));
+      }
+    }
+    if (breakStart.isBefore(shiftStart) ||
+        breakEnd.isAfter(shiftEnd) ||
+        !breakEnd.isAfter(breakStart)) {
+      return null;
+    }
+    return breakEnd.difference(breakStart).inSeconds;
+  }
+
+  static int? _timeDurationSeconds(dynamic startValue, dynamic endValue) {
+    final start = _shiftDateTime(DateTime(2000), startValue);
+    final end = _shiftDateTime(DateTime(2000), endValue);
+    if (start == null || end == null || !end.isAfter(start)) return null;
+    return end.difference(start).inSeconds;
+  }
+
   static int? _asSeconds(dynamic value) {
     if (value is num) return value.toInt();
     return value == null ? null : int.tryParse('$value');
@@ -1010,16 +1192,30 @@ class _AssignedWorkday {
   const _AssignedWorkday({
     required this.isWorking,
     required this.isWeekOff,
+    this.shiftId,
     this.requiredSeconds,
+    this.scheduledBreakSeconds,
     this.shiftStart,
     this.shiftEnd,
   });
 
   final bool isWorking;
   final bool isWeekOff;
+  final int? shiftId;
   final int? requiredSeconds;
+  final int? scheduledBreakSeconds;
   final DateTime? shiftStart;
   final DateTime? shiftEnd;
+}
+
+class _ScheduledFullDayHours {
+  const _ScheduledFullDayHours({
+    required this.workingSeconds,
+    required this.breakSeconds,
+  });
+
+  final int workingSeconds;
+  final int? breakSeconds;
 }
 
 class GetAlertDialog extends StatelessWidget {

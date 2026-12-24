@@ -46,17 +46,22 @@ class _EmployeeManagementApiFake extends EmployeeManagementApi {
       };
 
   @override
-  Future<dynamic> getBranches() async => {'data': []};
+  Future<dynamic> getBranches({bool includeInactive = false}) async =>
+      {'data': []};
 
   @override
-  Future<dynamic> getDepartments() async => {'data': []};
+  Future<dynamic> getDepartments({bool includeInactive = false}) async =>
+      {'data': []};
 
   @override
-  Future<dynamic> getDesignations() async => {'data': []};
+  Future<dynamic> getDesignations({bool includeInactive = false}) async =>
+      {'data': []};
 
   @override
-  Future<dynamic> getEmployeeTypes() async => {'data': []};
+  Future<dynamic> getEmployeeTypes({bool includeInactive = false}) async =>
+      {'data': []};
 
   @override
-  Future<dynamic> getPayrollGroups() async => {'data': []};
+  Future<dynamic> getPayrollGroups({bool includeInactive = false}) async =>
+      {'data': []};
 }

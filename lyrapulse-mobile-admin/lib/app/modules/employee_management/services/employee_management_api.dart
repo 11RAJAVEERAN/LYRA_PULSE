@@ -22,28 +22,54 @@ class EmployeeManagementApi {
     return response.data;
   }
 
-  Future<dynamic> getBranches() async {
-    final response = await _dio.get(ApiEndpoints.branches);
+  Future<dynamic> getBranches({bool includeInactive = false}) async {
+    final response = await _dio.get(
+      ApiEndpoints.branches,
+      queryParameters: _optionQuery(includeInactive),
+    );
     return response.data;
   }
 
-  Future<dynamic> getDepartments() async {
-    final response = await _dio.get(ApiEndpoints.departments);
+  Future<dynamic> getDepartments({bool includeInactive = false}) async {
+    final response = await _dio.get(
+      ApiEndpoints.departments,
+      queryParameters: _optionQuery(includeInactive),
+    );
     return response.data;
   }
 
-  Future<dynamic> getDesignations() async {
-    final response = await _dio.get(ApiEndpoints.designations);
+  Future<dynamic> getDesignations({bool includeInactive = false}) async {
+    final response = await _dio.get(
+      ApiEndpoints.designations,
+      queryParameters: _optionQuery(includeInactive),
+    );
     return response.data;
   }
 
-  Future<dynamic> getEmployeeTypes() async {
-    final response = await _dio.get(ApiEndpoints.employeeTypes);
+  Future<dynamic> getEmployeeTypes({bool includeInactive = false}) async {
+    final response = await _dio.get(
+      ApiEndpoints.employeeTypes,
+      queryParameters: _optionQuery(includeInactive),
+    );
     return response.data;
   }
 
-  Future<dynamic> getPayrollGroups() async {
-    final response = await _dio.get(ApiEndpoints.payrollGroups);
+  Future<dynamic> getPayrollGroups({bool includeInactive = false}) async {
+    final response = await _dio.get(
+      ApiEndpoints.payrollGroups,
+      queryParameters: _optionQuery(includeInactive),
+    );
+    return response.data;
+  }
+
+  Future<dynamic> updateEmployee(
+    int employeeId,
+    Map<String, dynamic> body,
+  ) async {
+    final response = await _dio.patch(
+      ApiEndpoints.employee(employeeId),
+      data: body,
+    );
     return response.data;
   }
 
@@ -86,6 +112,20 @@ class EmployeeManagementApi {
     final response = await _dio.get(
       '${ApiEndpoints.attendanceAdmin}$employeeId/',
       queryParameters: date == null ? null : {'date': date},
+    );
+    return response.data;
+  }
+
+  Future<dynamic> resolveAttendancePolicy({
+    required int employeeId,
+    required String workDate,
+  }) async {
+    final response = await _dio.get(
+      ApiEndpoints.attendancePolicyResolve,
+      queryParameters: {
+        'employee_id': employeeId,
+        'work_date': workDate,
+      },
     );
     return response.data;
   }
@@ -210,4 +250,7 @@ class EmployeeManagementApi {
     final response = await _dio.get('/api/v1/employees/$employeeId/documents/');
     return response.data;
   }
+
+  Map<String, String>? _optionQuery(bool includeInactive) =>
+      includeInactive ? {'include_inactive': 'true'} : null;
 }

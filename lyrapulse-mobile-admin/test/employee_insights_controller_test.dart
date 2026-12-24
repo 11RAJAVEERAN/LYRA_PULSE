@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lyra_admin/app/modules/employee_management/controllers/employee_insights_controller.dart';
@@ -296,6 +298,247 @@ void main() {
     expect(controller.assignedShiftDurationSecondsFor(date), 8 * 60 * 60);
   });
 
+  test('Full Day hours use the assigned shift and legacy unpaid break',
+      () async {
+    final date = DateTime.now().subtract(const Duration(days: 1));
+    final api = _configuredApi(
+      date: date,
+      workedSeconds: null,
+      checkIn: _dateTime(date, 9),
+      checkOut: null,
+      scheduledSeconds: 12 * 60 * 60,
+      shiftStart: '09:00:00',
+      shiftEnd: '17:00:00',
+    );
+    final log = api.attendanceLogResponse['data'] as Map;
+    final dayJson = log['dates'][0] as Map;
+    dayJson
+      ..['classification'] = 'FD'
+      ..['classification_display'] = 'Full Day'
+      ..['adjusted'] = true;
+    final shiftDay = api.shiftDetailsById[7]['data']['schedule_history'][0]
+        ['days'][0] as Map;
+    shiftDay
+      ..['end_time'] = '18:00:00'
+      ..['break_start_time'] = '13:00:00'
+      ..['break_end_time'] = '14:00:00';
+    final controller = EmployeeInsightsController(api)
+      ..employee.value = _employee(42)
+      ..selectedDate.value = date;
+
+    await controller.loadInsights();
+    await controller.loadSelectedDate();
+
+    expect(api.attendancePolicyRequests, [(42, _dateOnly(date))]);
+    expect(controller.selectedFullDayWorkingSeconds, 8 * 60 * 60);
+    expect(controller.selectedFullDayBreakSeconds, 60 * 60);
+  });
+
+  test('Full Day hours follow policy paid and unpaid break rules', () async {
+    final date = DateTime.now().subtract(const Duration(days: 1));
+    final api = _configuredApi(
+      date: date,
+      workedSeconds: null,
+      checkIn: _dateTime(date, 9),
+      checkOut: null,
+      scheduledSeconds: 12 * 60 * 60,
+      shiftStart: '09:00:00',
+      shiftEnd: '17:00:00',
+    );
+    final dayJson = (api.attendanceLogResponse['data']['dates'][0] as Map);
+    dayJson
+      ..['classification'] = 'FD'
+      ..['classification_display'] = 'Full Day'
+      ..['adjusted'] = true;
+    final shiftDay = api.shiftDetailsById[7]['data']['schedule_history'][0]
+        ['days'][0] as Map;
+    shiftDay['end_time'] = '18:00:00';
+    api.attendancePolicyResponse = {
+      'data': {
+        'employee_id': 42,
+        'work_date': _dateOnly(date),
+        'resolved': true,
+        'version': {
+          'breaks': [
+            {
+              'shift_id': 7,
+              'break_type': 'UNPAID',
+              'start_time': '13:00:00',
+              'end_time': '14:00:00',
+              'is_active': true,
+            },
+            {
+              'shift_id': 7,
+              'break_type': 'PAID',
+              'start_time': '10:30:00',
+              'end_time': '10:45:00',
+              'is_active': true,
+            },
+            {
+              'shift_id': null,
+              'break_type': 'UNPAID',
+              'start_time': '12:00:00',
+              'end_time': '14:00:00',
+              'is_active': true,
+            },
+          ],
+        },
+      },
+    };
+    final controller = EmployeeInsightsController(api)
+      ..employee.value = _employee(42)
+      ..selectedDate.value = date;
+
+    await controller.loadInsights();
+    await controller.loadSelectedDate();
+
+    expect(controller.selectedFullDayWorkingSeconds, 8 * 60 * 60);
+    expect(controller.selectedFullDayBreakSeconds, 75 * 60);
+  });
+
+  test('Full Day hours use the historical assignment for its selected date',
+      () async {
+    final today = DateTime.now();
+    final date = DateTime(today.year, today.month, today.day - 2);
+    final laterDate = date.add(const Duration(days: 1));
+    final api = _configuredApi(
+      date: date,
+      workedSeconds: null,
+      checkIn: _dateTime(date, 9),
+      checkOut: null,
+      scheduledSeconds: 8 * 60 * 60,
+      shiftStart: '09:00:00',
+      shiftEnd: '17:00:00',
+    );
+    (api.attendanceLogResponse['data']['dates'][0] as Map)
+      ..['classification'] = 'FD'
+      ..['classification_display'] = 'Full Day'
+      ..['adjusted'] = true;
+    api.shiftHistoryResponse = {
+      'data': {
+        'total_pages': 1,
+        'results': [
+          {
+            'effective_from': _dateOnly(laterDate),
+            'effective_to': null,
+            'week_off_days': [],
+            'shift': {'id': 8},
+          },
+          {
+            'effective_from': '2020-01-01',
+            'effective_to': _dateOnly(date),
+            'week_off_days': [],
+            'shift': {'id': 7},
+          },
+        ],
+      },
+    };
+    final weekday = const [
+      'MONDAY',
+      'TUESDAY',
+      'WEDNESDAY',
+      'THURSDAY',
+      'FRIDAY',
+      'SATURDAY',
+      'SUNDAY',
+    ][date.weekday - 1];
+    api.shiftDetailsById[8] = {
+      'data': {
+        'id': 8,
+        'schedule_history': [
+          {
+            'effective_from': '2020-01-01',
+            'days': [
+              {
+                'weekday': weekday,
+                'is_working': true,
+                'start_time': '08:00:00',
+                'end_time': '20:00:00',
+                'ends_next_day': false,
+                'scheduled_working_seconds': 12 * 60 * 60,
+              },
+            ],
+          },
+        ],
+      },
+    };
+    final controller = EmployeeInsightsController(api)
+      ..employee.value = _employee(42)
+      ..selectedDate.value = date;
+
+    await controller.loadInsights();
+    await controller.loadSelectedDate();
+
+    expect(controller.selectedFullDayWorkingSeconds, 8 * 60 * 60);
+    expect(controller.selectedFullDayBreakSeconds, 0);
+  });
+
+  test('Full Day hours calculate an overnight shift and legacy break',
+      () async {
+    final today = DateTime.now();
+    final date = DateTime(today.year, today.month, today.day - 1);
+    final api = _configuredApi(
+      date: date,
+      workedSeconds: null,
+      checkIn: _dateTime(date, 22),
+      checkOut: null,
+      scheduledSeconds: 7 * 60 * 60 + 30 * 60,
+      shiftStart: '22:00:00',
+      shiftEnd: '06:00:00',
+    );
+    (api.attendanceLogResponse['data']['dates'][0] as Map)
+      ..['classification'] = 'FD'
+      ..['classification_display'] = 'Full Day'
+      ..['adjusted'] = true;
+    final shiftDay = api.shiftDetailsById[7]['data']['schedule_history'][0]
+        ['days'][0] as Map;
+    shiftDay
+      ..['ends_next_day'] = true
+      ..['break_start_time'] = '02:00:00'
+      ..['break_end_time'] = '02:30:00';
+    final controller = EmployeeInsightsController(api)
+      ..employee.value = _employee(42)
+      ..selectedDate.value = date;
+
+    await controller.loadInsights();
+    await controller.loadSelectedDate();
+
+    expect(controller.selectedFullDayWorkingSeconds, 7 * 60 * 60 + 30 * 60);
+    expect(controller.selectedFullDayBreakSeconds, 30 * 60);
+  });
+
+  test('Full Day hours are unavailable when assigned shift times are missing',
+      () async {
+    final date = DateTime.now().subtract(const Duration(days: 1));
+    final api = _configuredApi(
+      date: date,
+      workedSeconds: 12 * 60 * 60,
+      checkIn: _dateTime(date, 9),
+      checkOut: _dateTime(date, 21),
+      scheduledSeconds: 12 * 60 * 60,
+      shiftStart: '09:00:00',
+      shiftEnd: '21:00:00',
+    );
+    (api.attendanceLogResponse['data']['dates'][0] as Map)
+      ..['classification'] = 'FD'
+      ..['classification_display'] = 'Full Day'
+      ..['adjusted'] = true;
+    final shiftDay = api.shiftDetailsById[7]['data']['schedule_history'][0]
+        ['days'][0] as Map;
+    shiftDay.remove('start_time');
+    shiftDay.remove('end_time');
+    final controller = EmployeeInsightsController(api)
+      ..employee.value = _employee(42)
+      ..selectedDate.value = date;
+
+    await controller.loadInsights();
+    await controller.loadSelectedDate();
+
+    expect(controller.selectedFullDayWorkingSeconds, isNull);
+    expect(controller.selectedFullDayBreakSeconds, isNull);
+    expect(controller.attendanceActionError.value, isEmpty);
+  });
+
   test('Full Day action uses adjustment API and refreshes date details',
       () async {
     final date = DateTime.now().subtract(const Duration(days: 1));
@@ -366,6 +609,129 @@ void main() {
     );
   });
 
+  test('removing Full Day restores Absent when there were no punches',
+      () async {
+    final date = DateTime.now().subtract(const Duration(days: 1));
+    final api = _configuredApi(
+      date: date,
+      workedSeconds: null,
+      checkIn: _dateTime(date, 9),
+      checkOut: null,
+      scheduledSeconds: 8 * 60 * 60,
+      shiftStart: '09:00:00',
+      shiftEnd: '17:00:00',
+    );
+    final log = api.attendanceLogResponse['data'] as Map;
+    log['can_edit'] = true;
+    final dayJson = log['dates'][0] as Map;
+    dayJson
+      ..['editable'] = true
+      ..['classification'] = 'FD'
+      ..['classification_display'] = 'Full Day'
+      ..['adjusted'] = true
+      ..['first_punch_at'] = null
+      ..['last_punch_at'] = null
+      ..['sessions'] = [];
+    final controller = EmployeeInsightsController(api)
+      ..employee.value = _employee(42)
+      ..selectedDate.value = date;
+
+    await controller.loadInsights();
+    expect(controller.isSelectedFullDayRegularized, isTrue);
+
+    final removed = await controller.removeFullDayRegularization();
+
+    expect(removed, isTrue);
+    expect(controller.isSelectedFullDayRegularized, isFalse);
+    expect(controller.selectedAttendanceDay!.status, 'absent');
+    expect(controller.selectedAttendanceDay!.hasCheckIn, isFalse);
+    expect(controller.selectedDayDetails['sessions'], isEmpty);
+    expect(api.attendanceDetailRequests, contains((42, _dateOnly(date))));
+    expect(controller.attendanceActionMessage.value, isNotEmpty);
+  });
+
+  test('failed Full Day delete keeps the card state and displays API error',
+      () async {
+    final date = DateTime.now().subtract(const Duration(days: 1));
+    final api = _configuredApi(
+      date: date,
+      workedSeconds: 5 * 60 * 60,
+      checkIn: _dateTime(date, 9),
+      checkOut: _dateTime(date, 14),
+      scheduledSeconds: 8 * 60 * 60,
+      shiftStart: '09:00:00',
+      shiftEnd: '17:00:00',
+    );
+    final log = api.attendanceLogResponse['data'] as Map;
+    log['can_edit'] = true;
+    final dayJson = log['dates'][0] as Map;
+    dayJson
+      ..['editable'] = true
+      ..['classification'] = 'FD'
+      ..['classification_display'] = 'Full Day'
+      ..['adjusted'] = true;
+    api.fullDayDeleteError = DioException(
+      requestOptions: RequestOptions(path: '/attendance/admin/42/adjustments/'),
+      response: Response<dynamic>(
+        requestOptions:
+            RequestOptions(path: '/attendance/admin/42/adjustments/'),
+        statusCode: 404,
+        data: {'detail': 'No Full Day regularization exists for this date.'},
+      ),
+    );
+    final controller = EmployeeInsightsController(api)
+      ..employee.value = _employee(42)
+      ..selectedDate.value = date;
+
+    await controller.loadInsights();
+    final removed = await controller.removeFullDayRegularization();
+
+    expect(removed, isFalse);
+    expect(controller.isSelectedFullDayRegularized, isTrue);
+    expect(
+      controller.attendanceActionError.value,
+      'No Full Day regularization exists for this date.',
+    );
+    expect(controller.attendanceActionMessage.value, isEmpty);
+  });
+
+  test('does not send another Full Day delete while one is in flight',
+      () async {
+    final date = DateTime.now().subtract(const Duration(days: 1));
+    final api = _configuredApi(
+      date: date,
+      workedSeconds: 5 * 60 * 60,
+      checkIn: _dateTime(date, 9),
+      checkOut: _dateTime(date, 14),
+      scheduledSeconds: 8 * 60 * 60,
+      shiftStart: '09:00:00',
+      shiftEnd: '17:00:00',
+    );
+    final log = api.attendanceLogResponse['data'] as Map;
+    log['can_edit'] = true;
+    final dayJson = log['dates'][0] as Map;
+    dayJson
+      ..['editable'] = true
+      ..['classification'] = 'FD'
+      ..['classification_display'] = 'Full Day'
+      ..['adjusted'] = true;
+    final deleteGate = Completer<void>();
+    api.fullDayDeleteGate = deleteGate;
+    final controller = EmployeeInsightsController(api)
+      ..employee.value = _employee(42)
+      ..selectedDate.value = date;
+
+    await controller.loadInsights();
+    final firstDelete = controller.removeFullDayRegularization();
+
+    expect(controller.isAttendanceActionBusy.value, isTrue);
+    expect(await controller.removeFullDayRegularization(), isFalse);
+    expect(api.fullDayDeleteRequests, [(42, _dateOnly(date))]);
+
+    deleteGate.complete();
+    expect(await firstDelete, isTrue);
+  });
+
   test('Leave action uses the admin leave API and refreshes selected date',
       () async {
     final date = DateTime.now().subtract(const Duration(days: 1));
@@ -413,7 +779,7 @@ void main() {
         'Leave marked for this date.');
   });
 
-  test('reports a missing scheduled-duration API field instead of assuming it',
+  test('calculates hours from shift times when the derived duration is absent',
       () async {
     final date = DateTime.now().subtract(const Duration(days: 1));
     final api = _configuredApi(
@@ -428,15 +794,20 @@ void main() {
     final shiftDay = api.shiftDetailsById[7]['data']['schedule_history'][0]
         ['days'][0] as Map;
     shiftDay.remove('scheduled_working_seconds');
+    (api.attendanceLogResponse['data']['dates'][0] as Map)
+      ..['classification'] = 'FD'
+      ..['classification_display'] = 'Full Day'
+      ..['adjusted'] = true;
     final controller = EmployeeInsightsController(api)
-      ..employee.value = _employee(42);
+      ..employee.value = _employee(42)
+      ..selectedDate.value = date;
 
     await controller.loadInsights();
+    await controller.loadSelectedDate();
 
-    expect(
-      controller.errorMessage.value,
-      contains('scheduled_working_seconds'),
-    );
+    expect(controller.errorMessage.value, isEmpty);
+    expect(controller.selectedFullDayWorkingSeconds, 8 * 60 * 60);
+    expect(controller.selectedFullDayBreakSeconds, 0);
   });
 }
 
@@ -541,8 +912,12 @@ class _EmployeeManagementApi extends EmployeeManagementApi {
   final shiftDetailsById = <int, dynamic>{};
   final attendanceLogEmployeeIds = <int>[];
   final attendanceDetailRequests = <(int, String?)>[];
+  final attendancePolicyRequests = <(int, String)>[];
+  dynamic attendancePolicyResponse;
   final attendanceAdjustmentRequests = <Map<String, dynamic>>[];
   final fullDayDeleteRequests = <(int, String)>[];
+  Completer<void>? fullDayDeleteGate;
+  Object? fullDayDeleteError;
   final leaveMarkRequests = <Map<String, dynamic>>[];
 
   @override
@@ -571,6 +946,22 @@ class _EmployeeManagementApi extends EmployeeManagementApi {
   }
 
   @override
+  Future<dynamic> resolveAttendancePolicy({
+    required int employeeId,
+    required String workDate,
+  }) async {
+    attendancePolicyRequests.add((employeeId, workDate));
+    return attendancePolicyResponse ??
+        {
+          'data': {
+            'employee_id': employeeId,
+            'work_date': workDate,
+            'resolved': false,
+          },
+        };
+  }
+
+  @override
   Future<dynamic> applyAttendanceAdjustment({
     required int employeeId,
     required String attendanceDate,
@@ -596,6 +987,8 @@ class _EmployeeManagementApi extends EmployeeManagementApi {
     required String attendanceDate,
   }) async {
     fullDayDeleteRequests.add((employeeId, attendanceDate));
+    await fullDayDeleteGate?.future;
+    if (fullDayDeleteError != null) throw fullDayDeleteError!;
     final data = attendanceLogResponse['data'] as Map;
     final days = data['dates'] as List;
     final day = days.cast<Map>().firstWhere(

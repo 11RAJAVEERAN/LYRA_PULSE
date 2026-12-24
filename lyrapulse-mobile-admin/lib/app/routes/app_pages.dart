@@ -26,7 +26,12 @@ import '../modules/employee_management/views/employee_list_view.dart';
 import '../modules/employee_management/views/employee_menu_view.dart';
 import '../modules/employee_management/views/regularization_view.dart';
 import '../modules/employee_management/views/add_employee_view.dart';
+import '../modules/employee_management/views/employee_profile_view.dart';
+
+
 import 'app_routes.dart';
+
+
 
 class AppPages {
   static final pages = <GetPage>[
@@ -84,6 +89,11 @@ class AppPages {
       binding: EmployeeManagementBinding(),
     ),
     GetPage(
+  name: EmployeeManagementRoutes.employeeProfile,
+  page: () => const EmployeeProfileView(),
+  binding: EmployeeManagementBinding(),
+),
+    GetPage(
       name: EmployeeManagementRoutes.regularization,
       page: () => const RegularizationView(),
       binding: EmployeeManagementBinding(),
@@ -93,5 +103,7 @@ class AppPages {
       page: () => const AddEmployeeView(),
       binding: EmployeeManagementBinding(),
     ),
+
+    
   ];
 }

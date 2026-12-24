@@ -231,7 +231,7 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
     final text = switch (category) {
       'present' => 'Full day has been marked',
       'half_day' => 'Half day has been marked',
-      'absent' => 'Marked as absent',
+      'absent' => 'Absent',
       _ => status.isEmpty ? 'No attendance record' : status,
     };
     final canEdit = controller.attendanceLog.value?['can_edit'] == true &&
@@ -263,12 +263,12 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
           ),
           if (fullDayRegularized)
             Tooltip(
-              message: 'Remove Full Day regularization',
+              message: 'Remove Full Day attendance',
               child: IconButton(
                 onPressed: canEdit && !controller.isAttendanceActionBusy.value
                     ? () => _confirmRemoveFullDay(context)
                     : null,
-                tooltip: 'Remove Full Day regularization',
+                tooltip: 'Remove Full Day attendance',
                 icon: controller.isAttendanceActionBusy.value
                     ? const SizedBox(
                         width: 20,
@@ -291,16 +291,16 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
     Map<String, dynamic> details,
     AttendanceDayModel? day,
   ) {
-    final selectedDate = controller.selectedDate.value;
-    final workingSeconds = controller.isSelectedFullDayRegularized
-        ? selectedDate == null
-            ? null
-            : controller.assignedShiftDurationSecondsFor(selectedDate)
+    final fullDayRegularized = controller.isSelectedFullDayRegularized;
+    final workingSeconds = fullDayRegularized
+        ? controller.selectedFullDayWorkingSeconds
         : _readInt(details['working_seconds']) ?? day?.workingSeconds;
-    final breakSeconds =
-        _readInt(details['break_seconds']) ?? day?.breakSeconds;
-    final breakDisplay =
-        _readText(details['break_hours_display']) ?? day?.breakHoursDisplay;
+    final breakSeconds = fullDayRegularized
+        ? controller.selectedFullDayBreakSeconds
+        : _readInt(details['break_seconds']) ?? day?.breakSeconds;
+    final breakDisplay = fullDayRegularized
+        ? null
+        : _readText(details['break_hours_display']) ?? day?.breakHoursDisplay;
 
     String two(int v) => v.toString().padLeft(2, '0');
     final hours = workingSeconds == null ? '--' : two(workingSeconds ~/ 3600);
@@ -483,6 +483,7 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
         : day?.sessions ?? const <Map<String, dynamic>>[];
     final canAdd = !controller.isAttendanceActionBusy.value &&
         controller.canEditSelectedDate;
+    final canDelete = controller.canEditSelectedDate;
 
     if (sessions.isEmpty) {
       return _emptyPunchState(context, canAdd);
@@ -528,8 +529,10 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
             children: [
               for (var index = 0; index < sessions.length; index++)
                 _sessionTimelineItem(
+                  context,
                   sessions[index],
                   index == sessions.length - 1,
+                  canDelete,
                 ),
             ],
           ),
@@ -614,8 +617,10 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
   }
 
   Widget _sessionTimelineItem(
+    BuildContext context,
     Map<String, dynamic> session,
     bool isLast,
+    bool canDelete,
   ) {
     final checkIn = _readNestedMap(session['check_in']);
     final checkOut = _readNestedMap(session['check_out']);
@@ -665,18 +670,22 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
                 children: [
                   if (checkInAt != null)
                     _punchRow(
+                      context: context,
                       label: 'Punch In',
                       time: checkInAt,
                       color: AppColors.successDark,
                       icon: Icons.login_rounded,
+                      canDelete: canDelete,
                     ),
                   if (checkOutAt != null) ...[
                     if (checkInAt != null) const SizedBox(height: 12),
                     _punchRow(
+                      context: context,
                       label: 'Punch Out',
                       time: checkOutAt,
                       color: AppColors.error,
                       icon: Icons.logout_rounded,
+                      canDelete: canDelete,
                     ),
                   ],
                   if (source != null || location != null) ...[
@@ -703,10 +712,12 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
   }
 
   Widget _punchRow({
+    required BuildContext context,
     required String label,
     required String time,
     required Color color,
     required IconData icon,
+    required bool canDelete,
   }) {
     final parsed = DateTime.tryParse(time);
     final formattedTime =
@@ -727,6 +738,21 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
             AppTextStyles.label.copyWith(color: AppColors.employeeInk),
           ),
         ),
+        if (canDelete)
+          IconButton(
+            onPressed: controller.isAttendanceActionBusy.value
+                ? null
+                : () => _confirmDeletePunch(context),
+            tooltip: 'Delete $label',
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+            padding: EdgeInsets.zero,
+            icon: const Icon(
+              Icons.delete_outline_rounded,
+              size: 20,
+              color: AppColors.error,
+            ),
+          ),
       ],
     );
   }
@@ -760,26 +786,87 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Remove Full Day?'),
-        content: const Text(
-          'This removes the manual Full Day regularization and restores the '
-          'attendance result from the original punches. Punch records will '
-          'not be deleted.',
+        title: Text(
+          'Remove Full Day?',
+          style: _inter(
+            AppTextStyles.cardTitle.copyWith(color: AppColors.employeeInk),
+          ),
+        ),
+        content: Text(
+          'Are you sure you want to remove the Full Day attendance marking?',
+          style: _inter(
+            AppTextStyles.body.copyWith(color: AppColors.textSecondary),
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
+            child: Text(
+              'Cancel',
+              style: _inter(
+                AppTextStyles.textButton
+                    .copyWith(color: AppColors.textSecondary),
+              ),
+            ),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Remove'),
+            child: Text(
+              'Delete',
+              style: _inter(
+                AppTextStyles.textButton.copyWith(color: AppColors.error),
+              ),
+            ),
           ),
         ],
       ),
     );
     if (confirmed == true) {
       await controller.removeFullDayRegularization();
+    }
+  }
+
+  Future<void> _confirmDeletePunch(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(
+          'Delete Punch?',
+          style: _inter(
+            AppTextStyles.cardTitle.copyWith(color: AppColors.employeeInk),
+          ),
+        ),
+        content: Text(
+          'Are you sure you want to delete this punch?',
+          style: _inter(
+            AppTextStyles.body.copyWith(color: AppColors.textSecondary),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(
+              'Cancel',
+              style: _inter(
+                AppTextStyles.textButton
+                    .copyWith(color: AppColors.textSecondary),
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(
+              'Delete',
+              style: _inter(
+                AppTextStyles.textButton.copyWith(color: AppColors.error),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      controller.reportPunchDeletionUnavailable();
     }
   }
 
