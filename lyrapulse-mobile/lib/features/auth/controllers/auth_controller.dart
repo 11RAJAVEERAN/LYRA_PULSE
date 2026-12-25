@@ -14,6 +14,11 @@ import '../../../data/models/employee_model.dart';
 import '../../../data/repositories/auth_repository.dart';
 
 class AuthController extends GetxController {
+  /// Demo OTP auto-fill: always on in debug, and in other builds only when
+  /// built with --dart-define=SHOW_DEV_OTP=true.
+  static const bool _allowDevOtp =
+      kDebugMode || bool.fromEnvironment('SHOW_DEV_OTP');
+
   final _authRepository = Get.find<AuthRepository>();
   final _secureStorage = Get.find<SecureStorageService>();
   final phoneController = TextEditingController();
@@ -195,7 +200,7 @@ class AuthController extends GetxController {
   // }
 
   void _populateDevOtp(String? devOtp) {
-    if (!kDebugMode || devOtp == null || !RegExp(r'^\d{6}$').hasMatch(devOtp)) {
+    if (!_allowDevOtp || devOtp == null || !RegExp(r'^\d{6}$').hasMatch(devOtp)) {
       return;
     }
     otpController.value = TextEditingValue(
