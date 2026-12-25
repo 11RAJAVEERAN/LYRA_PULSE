@@ -41,6 +41,7 @@ class TodayAttendance {
     this.attendanceDate,
     this.checkInAt,
     this.checkOutAt,
+    this.checkOutDate,
     this.sessions = const [],
   });
 
@@ -48,7 +49,29 @@ class TodayAttendance {
   final DateTime? attendanceDate;
   final DateTime? checkInAt;
   final DateTime? checkOutAt;
+  final String? checkOutDate;
   final List<TodaySession> sessions;
+
+  /// CHECKED_OUT also covers employees without a shift. The existing shift
+  /// assignment response distinguishes a same-day shift from that case.
+  bool canResumeCompletedShift(Map<String, dynamic> assignment) {
+    if (state != AttendanceState.checkedOut || attendanceDate == null) {
+      return false;
+    }
+    final date = attendanceDate!;
+    final day = DateTime(date.year, date.month, date.day);
+    // The server's date avoids treating an overnight checkout as a day shift.
+    if (checkOutDate != date.toIso8601String().substring(0, 10)) return false;
+    final from = DateTime.tryParse(assignment['effective_from']?.toString() ?? '');
+    final to = DateTime.tryParse(assignment['effective_to']?.toString() ?? '');
+    if (from == null || day.isBefore(from) || (to != null && day.isAfter(to))) {
+      return false;
+    }
+    final start = assignment['start_time']?.toString() ?? '';
+    final end = assignment['end_time']?.toString() ?? '';
+    final time = RegExp(r'^([01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?$');
+    return time.hasMatch(start) && time.hasMatch(end) && end.compareTo(start) > 0;
+  }
 
   factory TodayAttendance.fromJson(Map<String, dynamic> json) =>
       TodayAttendance(
@@ -57,6 +80,7 @@ class TodayAttendance {
             DateTime.tryParse(json['attendance_date']?.toString() ?? ''),
         checkInAt: _parseServerTime(json['check_in_at']),
         checkOutAt: _parseServerTime(json['check_out_at']),
+        checkOutDate: json['check_out_at']?.toString().split('T').first,
         sessions:
             (json['sessions'] is List ? json['sessions'] as List : const [])
                 .whereType<Map>()

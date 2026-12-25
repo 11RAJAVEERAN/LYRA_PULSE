@@ -592,8 +592,44 @@ class TodayTests(AttendanceAPITestCase):
         with patch("django.utils.timezone.now", return_value=timezone.make_aware(datetime.combine(today, time(18, 1)), local)):
             self.assertEqual(self.check_out().status_code, 200)
             self.assertEqual(self.today()["state"], "CHECKED_OUT")
-            self.assertEqual(self.error_code(self.check_in()), "ALREADY_CHECKED_OUT")
         self.assertEqual(Attendance.objects.filter(employee=self.employee, attendance_date=today).count(), 2)
+
+    def test_recheck_after_shift_end_preserves_sessions(self):
+        today = timezone.localdate()
+        shift = Shift.objects.create(branch=self.branch, name="Day shift")
+        ShiftAssignment.objects.create(employee=self.employee, shift=shift, effective_from=today)
+        revision = ShiftScheduleRevision.objects.create(shift=shift, effective_from=today)
+        ShiftDaySchedule.objects.create(
+            revision=revision, weekday=today.strftime("%A").upper(), is_working=True,
+            start_time=time(9, 30), end_time=time(17, 30),
+        )
+        local = timezone.get_current_timezone()
+
+        def at(hour, minute=0):
+            return patch("django.utils.timezone.now", return_value=timezone.make_aware(
+                datetime.combine(today, time(hour, minute)), local,
+            ))
+
+        with at(9, 30):
+            self.assertEqual(self.check_in().status_code, 201)
+        with at(17, 30):
+            self.assertEqual(self.check_out().status_code, 200)
+            self.assertEqual(self.today()["state"], "CHECKED_OUT")
+        first = Attendance.objects.get(employee=self.employee, attendance_date=today)
+        first_punches = (first.check_in_at, first.check_out_at)
+        with at(18):
+            self.assertEqual(self.check_in().status_code, 201)
+            self.assertEqual(self.error_code(self.check_in()), "ALREADY_CHECKED_IN")
+        with at(19):
+            self.assertEqual(self.check_out().status_code, 200)
+            self.assertEqual(self.today()["state"], "CHECKED_OUT")
+        with at(20):
+            self.assertEqual(self.check_in().status_code, 201)
+        with at(21):
+            self.assertEqual(self.check_out().status_code, 200)
+        first.refresh_from_db()
+        self.assertEqual((first.check_in_at, first.check_out_at), first_punches)
+        self.assertEqual(Attendance.objects.filter(employee=self.employee, attendance_date=today).count(), 3)
 
     def test_checkout_without_shift_is_final_and_does_not_allow_extra_session(self):
         today = timezone.localdate()

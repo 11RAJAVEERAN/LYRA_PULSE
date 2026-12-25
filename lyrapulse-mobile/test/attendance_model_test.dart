@@ -12,6 +12,31 @@ void main() {
       expect(AttendanceState.checkedIn.allowsCheckOut, isTrue);
     });
 
+    test('resumes completed same-day shifts without treating unassigned or overnight shifts as eligible', () {
+      final today = TodayAttendance.fromJson({
+        'attendance_date': '2026-10-18',
+        'state': 'CHECKED_OUT',
+        'check_out_at': '2026-10-18T17:30:00+05:30',
+      });
+      final assignment = <String, dynamic>{
+        'effective_from': '2026-10-01',
+        'effective_to': null,
+        'start_time': '09:30:00',
+        'end_time': '17:30:00',
+      };
+      expect(today.canResumeCompletedShift(assignment), isTrue);
+      expect(today.canResumeCompletedShift({}), isFalse);
+      final overnight = TodayAttendance.fromJson({
+        'attendance_date': '2026-10-18',
+        'state': 'CHECKED_OUT',
+        'check_out_at': '2026-10-19T06:00:00+05:30',
+      });
+      expect(overnight.canResumeCompletedShift(assignment), isFalse);
+      expect(today.canResumeCompletedShift({...assignment, 'start_time': '22:00:00', 'end_time': '06:00:00'}), isFalse);
+      expect(today.canResumeCompletedShift({...assignment, 'effective_from': '2026-10-19'}), isFalse);
+      expect(TodayAttendance(state: AttendanceState.checkedIn).canResumeCompletedShift(assignment), isFalse);
+    });
+
     test('parses a not-checked-in day', () {
       final today = TodayAttendance.fromJson({
         'attendance_date': '2026-10-18',

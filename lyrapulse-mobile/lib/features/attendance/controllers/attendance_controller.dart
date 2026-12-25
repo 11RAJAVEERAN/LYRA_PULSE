@@ -27,6 +27,7 @@ class AttendanceController extends GetxController {
   // TODAY (source of truth: GET attendance/today/)
   // ---------------------------------------------------------------------------
   final today = Rxn<TodayAttendance>();
+  final _canResumeCompletedShift = false.obs;
   final isLoadingToday = false.obs;
   final todayError = RxnString();
   final profileError = RxnString();
@@ -78,12 +79,11 @@ class AttendanceController extends GetxController {
       _auth.employee.value?.locationAttendanceEnabled ?? false;
 
   AttendanceState? get state => today.value?.state;
-  bool get canCheckIn => state?.allowsCheckIn ?? false;
+  bool get canCheckIn =>
+      (state?.allowsCheckIn ?? false) ||
+      (state == AttendanceState.checkedOut && _canResumeCompletedShift.value);
   bool get canCheckOut => state?.allowsCheckOut ?? false;
-  bool get canAttemptCheckIn =>
-      canCheckIn || (state?.mayNeedCheckInRefresh ?? false);
-  bool get canTriggerAttendanceAction =>
-      canAttemptCheckIn || canCheckOut;
+  bool get canTriggerAttendanceAction => canCheckIn || canCheckOut;
 
   /// Worked time derived from the backend timestamps. Reactive: read inside Obx.
   Duration get workingDuration {
@@ -188,8 +188,20 @@ class AttendanceController extends GetxController {
     isLoadingToday.value = true;
     todayError.value = null;
     profileError.value = null;
-    final todayRequest = _repository.fetchToday().then<void>((value) {
-      if (generation == _refreshGeneration) _applyToday(value);
+    final todayRequest = _repository.fetchToday().then<void>((value) async {
+      if (generation != _refreshGeneration) return;
+      _canResumeCompletedShift.value = false;
+      _applyToday(value);
+      if (value.state == AttendanceState.checkedOut) {
+        try {
+          final assignment = await _repository.fetchCurrentShiftAssignment();
+          if (generation == _refreshGeneration) {
+            _canResumeCompletedShift.value = value.canResumeCompletedShift(assignment);
+          }
+        } on AttendanceFailure {
+          // Keep the completed state until the assignment can be verified.
+        }
+      }
     }, onError: (Object error) {
       if (generation == _refreshGeneration) {
         todayError.value = error is AttendanceFailure
@@ -517,6 +529,7 @@ class AttendanceController extends GetxController {
     _ticker?.cancel();
     _ticker = null;
     today.value = null;
+    _canResumeCompletedShift.value = false;
     todayError.value = null;
     profileError.value = null;
     _refreshGeneration++;

@@ -269,7 +269,12 @@ def check_in(
     ).order_by("-check_out_at", "-pk").first()
     if latest is not None:
         shift_end = _effective_shift_end(employee, today)
-        if shift_end is None or latest.check_out_at >= shift_end:
+        # Only mobile punches may reopen a completed same-day shift.
+        if shift_end is None or (
+            latest.check_out_at >= shift_end and (
+                method != AttendanceEvent.Method.MOBILE_GPS or timezone.localdate(shift_end) != today
+            )
+        ):
             raise AttendanceError("ALREADY_CHECKED_OUT", "Today's attendance is already completed.", 409)
         if now <= latest.check_out_at:
             raise AttendanceError("INVALID_PUNCH_SEQUENCE", "Check-in must be later than the previous check-out.", 409)

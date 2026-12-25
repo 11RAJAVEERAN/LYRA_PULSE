@@ -18,6 +18,11 @@ class AttendanceRepository {
         return TodayAttendance.fromJson(_data(response));
       });
 
+  Future<Map<String, dynamic>> fetchCurrentShiftAssignment() => _guard(() async {
+        final response = await _api.getCurrentEmployeeShiftAssignment();
+        return _data(response);
+      });
+
   Future<AttendanceHistoryPage> fetchHistory({
     required DateTime startDate,
     required DateTime endDate,
