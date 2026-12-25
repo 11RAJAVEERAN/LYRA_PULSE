@@ -13,6 +13,7 @@ export function buildFilterParams({ range, filters }) {
     ? { date: range.start }
     : { start_date: range.start, end_date: range.end }
   const search = filters.search?.trim()
+  if (filters.employee?.length) params.employee = filters.employee.join(',')
   if (filters.branch) params.branch = filters.branch
   if (filters.department) params.department = filters.department
   if (filters.designation) params.designation = filters.designation

@@ -7,8 +7,24 @@ import { useAttendanceDetail } from '../hooks/useAttendanceQueries'
 import { attendanceApi } from '../api/attendanceApi'
 import { attendanceErrorMessage } from '../utils/errors'
 import { todayIso } from '../utils/dateRange'
-import { NO_VALUE, formatAccuracy, formatCoordinate, formatDistance, formatLongDate, formatTime, initials } from '../utils/format'
+import { NO_VALUE, formatAccuracy, formatCoordinate, formatDistance, formatLongDate, formatTime } from '../utils/format'
 import { AttendanceLocationSection } from './AttendanceLocationSection'
+
+// Match the employee profile drawer's surface, section headers and spacing.
+const cardSx = { border: '1px solid', borderColor: 'divider', borderRadius: 1.5, bgcolor: 'background.paper', color: 'text.primary', overflow: 'hidden' }
+const sectionHeaderSx = { px: 2, minHeight: 44, display: 'flex', alignItems: 'center', bgcolor: 'info.light', color: 'primary.main', borderBottom: '1px solid', borderColor: 'divider' }
+const sectionTitleSx = { fontWeight: 600, fontSize: '0.8125rem', letterSpacing: 0 }
+
+function PanelSection({ title, children }) {
+  return (
+    <Box sx={cardSx}>
+      <Box sx={sectionHeaderSx}>
+        <Typography component="h3" sx={sectionTitleSx}>{title}</Typography>
+      </Box>
+      {children}
+    </Box>
+  )
+}
 
 function VerificationLine({ verified }) {
   if (verified === null || verified === undefined) return null
@@ -23,11 +39,11 @@ function VerificationLine({ verified }) {
 
 function CheckCard({ title, data, emptyLabel }) {
   return (
-    <Box sx={{ flex: 1, minWidth: 0, p: 1.5, border: 1, borderColor: 'divider', borderRadius: 1.5 }}>
+    <Box sx={{ flex: 1, minWidth: 0, p: 2, minHeight: 100, border: '1px solid', borderColor: 'divider', borderRadius: 1.5, bgcolor: 'background.paper' }}>
       <Typography variant="caption" color="text.secondary">{title}</Typography>
       {data ? (
         <>
-          <Typography variant="h6" component="p" sx={{ color: 'success.dark', lineHeight: 1.3 }}>{formatTime(data.time)}</Typography>
+          <Typography variant="h6" component="p" sx={{ color: 'primary.main', fontWeight: 600, lineHeight: 1.3 }}>{formatTime(data.time)}</Typography>
           <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>{formatDistance(data.distance_from_branch_m)} from branch</Typography>
           <VerificationLine verified={data.location_verified} />
         </>
@@ -114,83 +130,88 @@ export function AttendanceDetailDrawer({ open, selection, onClose }) {
     <>
       <Drawer
         anchor="right" open={open} onClose={onClose}
-        slotProps={{ paper: { sx: { width: { xs: '100%', sm: 440 }, maxWidth: '100%', bgcolor: 'background.paper', color: 'text.primary', borderLeft: 1, borderColor: 'divider' }, 'aria-label': 'Attendance details' } }}
+        slotProps={{ paper: { sx: { width: { xs: '100%', sm: 600, lg: 680 }, maxWidth: '100%', bgcolor: 'background.paper', color: 'text.primary' }, 'aria-label': 'Attendance details' }, backdrop: { sx: { backgroundColor: 'rgba(15, 23, 42, 0.32)' } } }}
       >
-        <Stack direction="row" sx={{ alignItems: 'center', gap: 1.5, p: 2.5, borderBottom: 1, borderColor: 'divider' }}>
-          <Avatar src={employee?.profile_photo ?? undefined} alt="" sx={{ width: 52, height: 52 }}>{initials(employee?.name)}</Avatar>
-          <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Typography variant="h6" component="h2" noWrap>{employee?.name ?? NO_VALUE}</Typography>
-            <Typography variant="body2" color="text.secondary">{employee?.employee_code}</Typography>
-            {status ? <Box sx={{ mt: 0.5 }}><StatusChip label={status === 'PRESENT' ? 'Present' : 'Absent'} /></Box> : null}
+        <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
+          <Box sx={{ px: 3, py: 1.75, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, borderBottom: '1px solid', borderColor: 'divider' }}>
+            <Typography variant="h4" component="h2" sx={{ color: 'primary.main' }}>Attendance Details</Typography>
+            <IconButton onClick={onClose} size="small" sx={{ color: 'text.secondary' }} aria-label="Close attendance details"><X size={20} /></IconButton>
           </Box>
-          <IconButton onClick={onClose} aria-label="Close attendance details"><X size={20} aria-hidden="true" /></IconButton>
-        </Stack>
 
-        <Box sx={{ flex: 1, overflowY: 'auto', p: 2.5 }}>
-          {query.isError && !detail ? (
-            <ErrorState message={attendanceErrorMessage(query.error)} onRetry={() => query.refetch()} retrying={query.isFetching} />
-          ) : query.isLoading ? (
-            <Stack sx={{ gap: 2 }} aria-busy="true">
-              <Skeleton variant="text" width={180} />
-              <Stack direction="row" sx={{ gap: 1.5 }}><Skeleton variant="rounded" height={92} sx={{ flex: 1 }} /><Skeleton variant="rounded" height={92} sx={{ flex: 1 }} /></Stack>
-              <Skeleton variant="rounded" height={96} />
-              <Skeleton variant="rounded" height={240} />
-            </Stack>
-          ) : detail ? (
-            <Stack sx={{ gap: 2.5 }}>
-              <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
-                <Typography variant="subtitle1" component="h3">{isToday ? "Today's Attendance" : 'Attendance Details'}</Typography>
-                <Typography variant="body2" color="text.secondary">{formatLongDate(detail.attendance_date)}</Typography>
+          <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', bgcolor: 'background.default', p: 2, display: 'flex', flexDirection: 'column', gap: 2, '& > *': { flexShrink: 0 } }}>
+            {query.isError && !detail ? (
+              <ErrorState message={attendanceErrorMessage(query.error)} onRetry={() => query.refetch()} retrying={query.isFetching} />
+            ) : query.isLoading ? (
+              <Stack sx={{ gap: 2 }} aria-busy="true">
+                <Skeleton variant="rounded" height={96} />
+                <Skeleton variant="rounded" height={140} />
+                <Skeleton variant="rounded" height={240} />
               </Stack>
-
-              {!detail.check_in ? (
-                <Box sx={{ py: 4, textAlign: 'center', border: 1, borderStyle: 'dashed', borderColor: 'divider', borderRadius: 1.5 }}>
-                  <Typography variant="subtitle2">Absent</Typography>
-                  <Typography variant="body2" color="text.secondary">No attendance record for this date.</Typography>
+            ) : detail ? (
+              <>
+                <Box sx={{ ...cardSx, display: 'flex', alignItems: 'center', gap: 2, p: 2 }}>
+                  <Avatar src={employee?.profile_photo ?? undefined} alt="" sx={{ width: 72, height: 72, fontSize: '1.5rem', bgcolor: 'info.light', color: 'primary.main' }}>{String(employee?.name ?? '').trim().charAt(0).toUpperCase() || '?'}</Avatar>
+                  <Box sx={{ flex: 1, minWidth: 0 }}>
+                    <Typography variant="h6" component="h3" sx={{ color: 'text.primary', overflowWrap: 'anywhere' }}>{employee?.name ?? NO_VALUE}</Typography>
+                    <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{employee?.employee_code}</Typography>
+                  </Box>
+                  {status ? <StatusChip label={status === 'PRESENT' ? 'Present' : 'Absent'} /> : null}
                 </Box>
-              ) : (
-                <>
-                  <Stack direction="row" sx={{ gap: 1.5 }}>
-                    <CheckCard title="Check In" data={detail.check_in} />
-                    <CheckCard title="Check Out" data={detail.check_out} emptyLabel="Not checked out" />
-                  </Stack>
 
-                  <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', px: 1.5, py: 1, borderRadius: 1.5, bgcolor: 'background.default' }}>
-                    <Stack direction="row" sx={{ alignItems: 'center', gap: 0.75, color: 'text.secondary' }}>
-                      <Clock size={15} aria-hidden="true" />
-                      <Typography variant="body2">Working Hours</Typography>
-                    </Stack>
-                    <Typography variant="subtitle2">{detail.working_hours_display ?? NO_VALUE}</Typography>
-                  </Stack>
+                <PanelSection title={isToday ? "Today's Attendance" : 'Attendance Details'}>
+                  <Box sx={{ p: 2, display: 'grid', gap: 2 }}>
+                    <Typography variant="body2" color="text.secondary">{formatLongDate(detail.attendance_date)}</Typography>
+                    {!detail.check_in ? (
+                      <Box sx={{ py: 3, textAlign: 'center' }}>
+                        <Typography variant="subtitle2">Absent</Typography>
+                        <Typography variant="body2" color="text.secondary">No attendance record for this date.</Typography>
+                      </Box>
+                    ) : (
+                      <>
+                        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' }, gap: 2 }}>
+                          <CheckCard title="Check In" data={detail.check_in} />
+                          <CheckCard title="Check Out" data={detail.check_out} emptyLabel="Not checked out" />
+                        </Box>
+                        <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', minHeight: 44, px: 2, borderRadius: 1.5, bgcolor: 'background.default' }}>
+                          <Stack direction="row" sx={{ alignItems: 'center', gap: 1, color: 'text.secondary' }}>
+                            <Clock size={16} aria-hidden="true" />
+                            <Typography variant="body2">Working Hours</Typography>
+                          </Stack>
+                          <Typography variant="body2" sx={{ fontWeight: 600 }}>{detail.working_hours_display ?? NO_VALUE}</Typography>
+                        </Stack>
+                      </>
+                    )}
+                  </Box>
+                </PanelSection>
 
-                  {Array.isArray(detail.sessions) && detail.sessions.length > 0 ? (
-                    <Box sx={{ p: 1.5, border: 1, borderColor: 'divider', borderRadius: 1.5 }}>
-                      <Typography variant="subtitle2" sx={{ mb: 1 }}>Attendance Sessions ({detail.sessions.length})</Typography>
-                      <Stack divider={<Divider flexItem />}>
-                        {detail.sessions.map((session, index) => (
-                          <Box key={session.id ?? index} sx={{ py: 1 }}>
-                            <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                              Session {index + 1}: {formatTime(session.check_in?.time)} – {formatTime(session.check_out?.time)}
-                            </Typography>
-                            {session.actions?.map((action, actionIndex) => (
-                              <Typography key={`${action.action}-${actionIndex}`} variant="caption" display="block" color="text.secondary">
-                                {action.action.replace('_', ' ')} · {action.method.replace('_', ' ')} · {formatTime(action.occurred_at)}{action.actor_id ? ` · Admin ${action.actor_id}` : ''}
+                {detail.check_in ? (
+                  <>
+                    {Array.isArray(detail.sessions) && detail.sessions.length > 0 ? (
+                      <PanelSection title={'Attendance Sessions (' + detail.sessions.length + ')'}>
+                        <Stack divider={<Divider flexItem />}>
+                          {detail.sessions.map((session, index) => (
+                            <Box key={session.id ?? index} sx={{ px: 2, py: 1.5, minHeight: 44 }}>
+                              <Typography variant="body2" sx={{ fontWeight: 600, color: 'text.primary' }}>
+                                Session {index + 1}: {formatTime(session.check_in?.time)} – {formatTime(session.check_out?.time)}
                               </Typography>
-                            ))}
-                          </Box>
-                        ))}
-                      </Stack>
-                    </Box>
-                  ) : null}
-
-                  <PhotoCard key={`in-${detail.employee.id}-${detail.attendance_date}`} title="Check In Photo" data={detail.check_in} onPreview={setPreview} />
-                  <PhotoCard key={`out-${detail.employee.id}-${detail.attendance_date}`} title="Check Out Photo" data={detail.check_out} emptyLabel="No check-out photo" onPreview={setPreview} />
-                  <Divider />
-                  <AttendanceLocationSection detail={detail} />
-                </>
-              )}
-            </Stack>
-          ) : null}
+                              {session.actions?.map((action, actionIndex) => (
+                                <Typography key={action.action + '-' + actionIndex} variant="caption" component="div" color="text.secondary" sx={{ mt: 0.5 }}>
+                                  {action.action.replace('_', ' ')} · {action.method.replace('_', ' ')} · {formatTime(action.occurred_at)}{action.actor_id ? ' · Admin ' + action.actor_id : ''}
+                                </Typography>
+                              ))}
+                            </Box>
+                          ))}
+                        </Stack>
+                      </PanelSection>
+                    ) : null}
+                    <Box sx={{ ...cardSx, p: 2 }}><PhotoCard title="Check In Photo" data={detail.check_in} onPreview={setPreview} /></Box>
+                    <Box sx={{ ...cardSx, p: 2 }}><PhotoCard title="Check Out Photo" data={detail.check_out} emptyLabel="No check-out photo" onPreview={setPreview} /></Box>
+                    <Box sx={{ ...cardSx, p: 2 }}><AttendanceLocationSection detail={detail} /></Box>
+                  </>
+                ) : null}
+              </>
+            ) : null}
+          </Box>
         </Box>
       </Drawer>
 

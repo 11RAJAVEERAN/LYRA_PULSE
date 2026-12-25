@@ -39,7 +39,7 @@ function SkeletonRows({ columns }) {
 
 // `sortKey` is the backend `ordering` value; `filter` names the query filter the column's funnel controls.
 const COLUMNS = [
-  { id: 'employee', label: 'Employee', sortKey: 'employee_name' },
+  { id: 'employee', label: 'Employee', sortKey: 'employee_name', filter: 'employee' },
   { id: 'date', label: 'Date', sortKey: 'attendance_date', rangeOnly: true },
   { id: 'branch', label: 'Branch', filter: 'branch' },
   { id: 'department', label: 'Department', filter: 'department' },
@@ -63,12 +63,12 @@ export function AttendanceTable({ rows, loading, showDate, onOpen, sort, onSort,
               return (
                 <ColumnHeader
                   key={column.id}
-                  column={{ id: column.sortKey ?? column.id, label: column.label, sort: Boolean(column.sortKey), filter: options ? 'select' : null, single: true }}
+                  column={{ id: column.sortKey ?? column.id, label: column.label, sort: Boolean(column.sortKey), filter: options ? 'select' : null, single: column.filter !== 'employee' }}
                   sort={sort}
                   onSort={onSort}
                   filterId={column.filter}
-                  filterValue={column.filter && filters[column.filter] ? [filters[column.filter]] : undefined}
-                  onFilterChange={(key, value) => onFilter({ [key]: value?.[0] ?? '' })}
+                  filterValue={column.filter === 'employee' ? filters.employee : column.filter && filters[column.filter] ? [filters[column.filter]] : undefined}
+                  onFilterChange={(key, value) => onFilter({ [key]: key === 'employee' ? value ?? [] : value?.[0] ?? '' })}
                   options={options}
                 />
               )

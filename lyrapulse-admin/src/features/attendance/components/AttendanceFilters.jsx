@@ -6,7 +6,7 @@ const STATUS_OPTIONS = [
   { value: 'absent', label: 'Absent' },
 ]
 
-const FILTER_LABELS = { branch: 'Branch', department: 'Department', designation: 'Designation', status: 'Status' }
+const FILTER_LABELS = { employee: 'Employee', branch: 'Branch', department: 'Department', designation: 'Designation', status: 'Status' }
 
 const toOptions = (items, parentKey, parents) => {
   const parentNames = new Map((parents ?? []).map((item) => [String(item.id), item.name]))
@@ -34,8 +34,14 @@ export function attendanceFilterOptions(filters, options) {
 
 // Toolbar card, laid out like the Employees page: record count, search and the active-filter chips.
 export function AttendanceFilters({ total, loading, search, onSearch, filters, onFilter, onClear, filterOptions }) {
-  const active = Object.keys(FILTER_LABELS).filter((key) => filters[key])
-  const describe = (key) => filterOptions[key]?.find((option) => option.value === filters[key])?.label ?? filters[key]
+  const active = Object.keys(FILTER_LABELS).filter((key) => Array.isArray(filters[key]) ? filters[key].length > 0 : Boolean(filters[key]))
+  const describe = (key) => {
+    if (key === 'employee') {
+      const names = filters.employee.map((id) => filterOptions.employee?.find((option) => option.value === id)?.label ?? id)
+      return names.length > 2 ? names.slice(0, 2).join(', ') + ' +' + (names.length - 2) : names.join(', ')
+    }
+    return filterOptions[key]?.find((option) => option.value === filters[key])?.label ?? filters[key]
+  }
 
   return (
     <Card sx={{ mb: 2 }}>

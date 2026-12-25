@@ -7,6 +7,7 @@ from apps.accounts.scope import scope_queryset
 from apps.branches.models import Branch
 from apps.departments.models import Department
 from apps.designations.models import Designation
+from apps.employees.models import Employee
 
 from .admin_services import (
     MAX_RANGE_DAYS, ORDERING_CHOICES, STATUS_FILTER_VALUES, DEFAULT_EXPORT_ORDERING, DEFAULT_LIST_ORDERING,
@@ -35,6 +36,7 @@ class _BaseQuerySerializer(serializers.Serializer):
     branch = serializers.IntegerField(required=False, min_value=1)
     department = serializers.IntegerField(required=False, min_value=1)
     designation = serializers.IntegerField(required=False, min_value=1)
+    employee = serializers.CharField(required=False, allow_blank=True)
     search = serializers.CharField(required=False, allow_blank=True, max_length=100)
 
     # ---- ids must be inside the caller's own scope; out-of-scope and non-existent look identical (no leak) ----
@@ -52,6 +54,21 @@ class _BaseQuerySerializer(serializers.Serializer):
 
     def validate_designation(self, value):
         return self._in_scope(Designation, value, "department__branch", "designation")
+
+    def validate_employee(self, value):
+        if not value:
+            return ()
+        try:
+            ids = tuple(dict.fromkeys(int(part) for part in value.split(",")))
+        except ValueError:
+            raise serializers.ValidationError("Provide comma-separated employee IDs.")
+        if any(pk < 1 for pk in ids):
+            raise serializers.ValidationError("Provide valid employee IDs.")
+        user = self.context["request"].user
+        found = set(scope_queryset(Employee.objects.filter(pk__in=ids), user, "branch").values_list("pk", flat=True))
+        if found != set(ids):
+            raise serializers.ValidationError("Invalid employee selection.")
+        return ids
 
     # ---- date resolution ----
     def validate(self, attrs):
@@ -81,7 +98,7 @@ class _BaseQuerySerializer(serializers.Serializer):
         data = self.validated_data
         return AttendanceFilters(
             branch=data.get("branch"), department=data.get("department"), designation=data.get("designation"),
-            search=data.get("search", "").strip(), **extra,
+            employee_ids=data.get("employee", ()), search=data.get("search", "").strip(), **extra,
         )
 
 
@@ -168,6 +185,14 @@ def _branch_location(branch):
     return {**_brief(branch), "latitude": _number(branch.latitude), "longitude": _number(branch.longitude)}
 
 
+def _display_punch_sessions(sessions):
+    """Select the sessions containing the first check-in and last actual checkout."""
+    first = min(sessions, key=lambda item: item.check_in_at, default=None)
+    completed = (item for item in sessions if item.check_out_at is not None)
+    last = max(completed, key=lambda item: item.check_out_at, default=None)
+    return first, last
+
+
 class _RowSerializer(serializers.Serializer):
     """Base for serializers whose instance is an `AttendanceRow`."""
 
@@ -191,6 +216,7 @@ class AdminAttendanceRowSerializer(_RowSerializer):
         attendance, seconds = row.attendance, total_working_seconds(row.sessions)
         break_seconds = total_break_seconds(row.sessions)
         first_punch, last_punch = attendance_first_last_punches(row.sessions)
+        first, last = _display_punch_sessions(row.sessions or ([attendance] if attendance else []))
         return {
             "employee": self._employee(row),
             "branch": _brief(row.employee.branch),
@@ -203,17 +229,17 @@ class AdminAttendanceRowSerializer(_RowSerializer):
             "classification_display": attendance_classification_label(getattr(row, "classification", None)),
             "state": attendance.state.value if attendance else Attendance.State.NOT_CHECKED_IN.value,
             "has_check_in": attendance is not None,
-            "has_check_out": attendance is not None and attendance.check_out_at is not None,
-            "check_in_at": _when(attendance.check_in_at) if attendance else None,
-            "check_out_at": _when(attendance.check_out_at) if attendance else None,
+            "has_check_out": last is not None,
+            "check_in_at": _when(first.check_in_at) if first else None,
+            "check_out_at": _when(last.check_out_at) if last else None,
             "working_seconds": seconds,
             "working_hours_display": format_duration(seconds),
             "first_punch_at": _when(first_punch),
             "last_punch_at": _when(last_punch),
             "total_break_seconds": break_seconds,
             "break_hours_display": format_duration(break_seconds),
-            "check_in_location_verified": attendance.check_in_location_verified if attendance else None,
-            "check_out_location_verified": attendance.check_out_location_verified if attendance else None,
+            "check_in_location_verified": first.check_in_location_verified if first else None,
+            "check_out_location_verified": last.check_out_location_verified if last else None,
             "session_count": len(row.sessions),
             "sessions": [{"id": item.pk, "check_in_at": _when(item.check_in_at), "check_out_at": _when(item.check_out_at), "source": item.source, "actions": [{"action": action.action, "method": action.method, "occurred_at": _when(action.occurred_at)} for action in item.actions.all()], "working_seconds": working_seconds(item)} for item in row.sessions],
         }
@@ -251,6 +277,7 @@ class AdminAttendanceDetailSerializer(_RowSerializer):
     def to_representation(self, row):
         sessions = row.sessions or ([row.attendance] if row.attendance else [])
         attendance, seconds = row.attendance, total_working_seconds(sessions)
+        first, last = _display_punch_sessions(sessions)
         break_seconds = total_break_seconds(sessions)
         employee = row.employee
         return {
@@ -264,8 +291,8 @@ class AdminAttendanceDetailSerializer(_RowSerializer):
             "status": row.status,
             "state": attendance.state.value if attendance else Attendance.State.NOT_CHECKED_IN.value,
             "attendance_branch": _branch_location(attendance.branch) if attendance else None,
-            "check_in": self._check_in(attendance),
-            "check_out": self._check_out(attendance),
+            "check_in": self._check_in(first),
+            "check_out": self._check_out(last),
             "working_seconds": seconds,
             "working_hours_display": format_duration(seconds),
             "break_seconds": break_seconds,

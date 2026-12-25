@@ -59,6 +59,7 @@ class AttendanceFilters:
     branch: Optional[int] = None
     department: Optional[int] = None
     designation: Optional[int] = None
+    employee_ids: tuple = ()
     search: str = ""
     status: Optional[str] = None  # "present" | "absent" | None
     ordering: str = DEFAULT_LIST_ORDERING
@@ -128,6 +129,8 @@ def _apply_search(queryset, search):
 def scoped_employees(user, filters):
     """Employees the user may see (the project's scope helper; fail-closed), narrowed by the query filters."""
     queryset = scope_queryset(Employee.objects.all(), user, "branch")
+    if filters.employee_ids:
+        queryset = queryset.filter(pk__in=filters.employee_ids)
     if filters.branch:
         queryset = queryset.filter(branch_id=filters.branch)
     if filters.department:

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Alert, Box, LinearProgress, Paper, Snackbar, TablePagination } from '@mui/material'
+import { Alert, Box, Button, LinearProgress, Paper, Snackbar, TablePagination } from '@mui/material'
 import { EmptyState } from '../../../components/common/EmptyState'
 import { ErrorState } from '../../../components/common/ErrorState'
 import { PageHeader } from '../../../components/common/PageHeader'
@@ -11,12 +11,12 @@ import { AttendanceSummaryCards } from '../components/AttendanceSummaryCards'
 import { AttendanceTable } from '../components/AttendanceTable'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
 import {
-  downloadBlob, useAttendanceExport, useAttendanceFilterOptions, useAttendanceList, useAttendanceSummary,
+  downloadBlob, useAttendanceEmployeeOptions, useAttendanceExport, useAttendanceFilterOptions, useAttendanceList, useAttendanceSummary,
 } from '../hooks/useAttendanceQueries'
 import { getPeriodRange } from '../utils/dateRange'
 import { attendanceErrorMessage, exportErrorMessage } from '../utils/errors'
 
-const EMPTY_FILTERS = { branch: '', department: '', designation: '', status: '' }
+const EMPTY_FILTERS = { employee: [], branch: '', department: '', designation: '', status: '' }
 const EMPTY_OPTIONS = { branches: [], departments: [], designations: [] }
 
 export function AttendancePage() {
@@ -47,11 +47,12 @@ export function AttendancePage() {
   const summary = useAttendanceSummary(queryState)
   const list = useAttendanceList(queryState, page, pageSize)
   const optionsQuery = useAttendanceFilterOptions()
+  const employeeOptions = useAttendanceEmployeeOptions()
   const exporter = useAttendanceExport()
 
   const rows = list.data?.results ?? []
   const total = list.data?.count ?? 0
-  const filtersActive = Boolean(debouncedSearch.trim() || filters.branch || filters.department || filters.designation || filters.status)
+  const filtersActive = Boolean(debouncedSearch.trim() || filters.employee.length || filters.branch || filters.department || filters.designation || filters.status)
 
   const changePeriod = (period) => setRange({ period, ...(period === 'custom' ? { start: range.start, end: range.end } : getPeriodRange(period)) })
   const changeCustomRange = (start, end) => setRange({ period: 'custom', start, end })
@@ -67,7 +68,7 @@ export function AttendancePage() {
   const changeSort = (id) => setSort((current) => (current?.id !== id ? { id, dir: 'asc' } : current.dir === 'asc' ? { id, dir: 'desc' } : null))
   const clearFilters = () => setFilters(EMPTY_FILTERS)
   const clearAll = () => { setSearch(''); clearFilters() }
-  const filterOptions = attendanceFilterOptions(filters, optionsQuery.data ?? EMPTY_OPTIONS)
+  const filterOptions = { ...attendanceFilterOptions(filters, optionsQuery.data ?? EMPTY_OPTIONS), employee: employeeOptions.data ?? [] }
 
   const openRow = (row) => {
     setSelection({ employeeId: row.employee.id, date: row.attendance_date, row })
@@ -99,6 +100,11 @@ export function AttendancePage() {
         <AttendanceSummaryCards summary={summary.data} loading={summary.isLoading} range={range} />
       )}
 
+      {employeeOptions.isError ? (
+        <Alert severity="warning" sx={{ mb: 2 }} action={<Button color="inherit" onClick={() => employeeOptions.refetch()}>Retry</Button>}>
+          Employee filter options could not be loaded.
+        </Alert>
+      ) : null}
       <AttendanceFilters
         total={total} loading={list.isLoading} search={search} onSearch={setSearch}
         filters={filters} onFilter={changeFilter} onClear={clearFilters} filterOptions={filterOptions}

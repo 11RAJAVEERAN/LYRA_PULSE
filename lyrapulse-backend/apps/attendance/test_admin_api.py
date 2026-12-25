@@ -443,6 +443,34 @@ class DetailTests(AdminAttendanceTestCase):
         self.assertTrue(check_in["time"].endswith("+05:30"), check_in["time"])
         self.assertTrue(self.by_code()["EMP001"]["check_in_at"].endswith("+05:30"))
 
+    def test_employee_selection_filters_list_and_summary(self):
+        selected = f"{self.arun.pk},{self.divya.pk}"
+        rows = self.by_code(employee=selected)
+        self.assertEqual(set(rows), {"EMP001", "EMP002"})
+        summary = self.get(f"{ADMIN}summary/", employee=selected).json()["data"]
+        self.assertEqual((summary["total_employees"], summary["present"], summary["absent"]), (2, 2, 0))
+        selected = f"{self.arun.pk},{self.karthik.pk}"
+        summary = self.get(f"{ADMIN}summary/", employee=selected).json()["data"]
+        self.assertEqual((summary["total_employees"], summary["present"], summary["absent"]), (2, 1, 1))
+        response = self.get(f"{ADMIN}export/", employee=selected)
+        content = b"".join(response.streaming_content).decode("utf-8-sig")
+        exported = list(csv.DictReader(io.StringIO(content)))
+        self.assertEqual({row["Employee ID"] for row in exported}, {"EMP001", "EMP003"})
+
+    def test_display_first_check_in_and_last_completed_check_out(self):
+        second = self.attendance(self.arun, self.today, (18, 30), (19, 0))
+        self.attendance(self.arun, self.today, (19, 30), None)
+
+        row = self.by_code()["EMP001"]
+        detail = self.detail(self.arun).json()["data"]
+        self.assertEqual(dt.datetime.fromisoformat(row["check_in_at"]), self.arun_att.check_in_at)
+        self.assertEqual(dt.datetime.fromisoformat(row["check_out_at"]), second.check_out_at)
+        self.assertEqual(dt.datetime.fromisoformat(detail["check_in"]["time"]), self.arun_att.check_in_at)
+        self.assertEqual(dt.datetime.fromisoformat(detail["check_out"]["time"]), second.check_out_at)
+        self.assertTrue(row["has_check_out"])
+        self.assertEqual(len(detail["sessions"]), 3)
+        self.assertEqual(detail["state"], "CHECKED_IN")
+
     def test_22_photo_urls(self):
         data = self.detail(self.arun).json()["data"]
         self.assertEqual(

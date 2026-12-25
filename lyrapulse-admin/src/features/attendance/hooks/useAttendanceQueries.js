@@ -1,5 +1,7 @@
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
 import { attendanceApi, buildFilterParams, buildSummaryParams } from '../api/attendanceApi'
+import { employeesApi } from '../../employees/api/employeesApi'
+import { columnById, selectOptions } from '../../employees/employeeColumns'
 
 // Silent background polling for the live Attendance screen. The previous data stays on screen while a refetch runs
 // (keepPreviousData / cached data), so nothing flashes. staleTime: 0 is needed for refetchOnWindowFocus to actually
@@ -36,11 +38,40 @@ export function useTodayAttendanceSummary() {
   })
 }
 
+// Keep Present and Absent grouped across the entire paginated result.
+async function fetchPresentFirst(params, signal) {
+  const { page, page_size: size } = params
+  const [present, absent] = await Promise.all([
+    attendanceApi.list({ ...params, status: 'present', page: 1 }, signal),
+    attendanceApi.list({ ...params, status: 'absent', page: 1 }, signal),
+  ])
+
+  async function sliceGroup(status, first, offset, limit) {
+    const length = Math.min(limit, Math.max(0, first.count - offset))
+    if (!length) return []
+    const firstPage = Math.floor(offset / size) + 1
+    const lastPage = Math.floor((offset + length - 1) / size) + 1
+    const pages = await Promise.all(Array.from({ length: lastPage - firstPage + 1 }, (_, index) => {
+      const number = firstPage + index
+      return number === 1 ? first : attendanceApi.list({ ...params, status, page: number }, signal)
+    }))
+    return pages.flatMap((result) => result.results).slice(offset % size, offset % size + length)
+  }
+
+  const offset = (page - 1) * size
+  const presentRows = await sliceGroup('present', present, offset, size)
+  const absentOffset = Math.max(0, offset - present.count)
+  const absentRows = await sliceGroup('absent', absent, absentOffset, size - presentRows.length)
+  return { ...present, count: present.count + absent.count, results: [...presentRows, ...absentRows], page, page_size: size }
+}
+
 export function useAttendanceList(state, page, pageSize) {
   const params = { ...buildFilterParams(state), page, page_size: pageSize }
   return useQuery({
     queryKey: attendanceKeys.list(params),
-    queryFn: ({ signal }) => attendanceApi.list(params, signal),
+    queryFn: ({ signal }) => params.status
+      ? attendanceApi.list(params, signal)
+      : fetchPresentFirst(params, signal),
     placeholderData: keepPreviousData,
     ...LIVE_REFRESH,
   })
@@ -79,4 +110,12 @@ export function downloadBlob(blob, filename) {
   link.click()
   link.remove()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+// Use the Employees page's name/code options for the Attendance employee filter.
+export function useAttendanceEmployeeOptions() {
+  return useQuery({
+    queryKey: ['attendance', 'employee-filter-options'],
+    queryFn: async () => selectOptions(await employeesApi.list(), columnById('employee'), {}),
+  })
 }
