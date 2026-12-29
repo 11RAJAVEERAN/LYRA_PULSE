@@ -42,8 +42,8 @@ const switcherSx = {
 
 // 36x36 hit area around an 18-20px icon; only the hover state shows a background.
 const utilityButtonSx = {
-  width: 36,
-  height: 36,
+  width: '2.25rem',
+  height: '2.25rem',
   borderRadius: 1,
   color: 'text.secondary',
   transition: 'background-color 150ms ease, color 150ms ease',
@@ -175,13 +175,13 @@ export function Topbar({ onMenu, showMenu = false, collapsed = false, onToggle }
       <Toolbar
         aria-label="Admin top navigation"
         sx={{
-          minHeight: { xs: 64, md: 68 },
+          minHeight: { xs: '4rem', md: '4.25rem' },
           pl: { xs: 1, md: 0 },
           pr: { xs: 1, md: 3 },
           gap: { xs: 0.5, md: 2 },
         }}
       >
-<Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 0.5, md: 1 }, width: { xs: 'auto', md: 264 }, flexShrink: 0, boxSizing: 'border-box', px: { xs: 0, md: 1 }, borderRight: { xs: 0, md: '1px solid rgba(0, 0, 0, 0.06)' } }}>          {showMenu ? (
+<Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 0.5, md: 1 }, width: { xs: 'auto', md: '16.5rem' }, flexShrink: 0, boxSizing: 'border-box', px: { xs: 0, md: 1 }, borderRight: { xs: 0, md: '1px solid rgba(0, 0, 0, 0.06)' } }}>          {showMenu ? (
             <IconButton
               aria-label="Open navigation menu"
               onClick={onMenu}
@@ -198,7 +198,7 @@ export function Topbar({ onMenu, showMenu = false, collapsed = false, onToggle }
                 aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
                 onClick={onToggle}
                 edge="start"
-                sx={{ color: 'text.secondary', flexShrink: 0, width: 36, height: 36, '&:hover': { bgcolor: 'action.hover', color: 'text.primary' } }}
+                sx={{ color: 'text.secondary', flexShrink: 0, width: '2.25rem', height: '2.25rem', '&:hover': { bgcolor: 'action.hover', color: 'text.primary' } }}
               >
                 <MenuIcon size={20} />
               </IconButton>
@@ -220,8 +220,8 @@ export function Topbar({ onMenu, showMenu = false, collapsed = false, onToggle }
               alt="LYRA PULSE"
               sx={{
                 display: 'block',
-                width: { xs: 119, sm: 139, md: 159 },
-                height: { xs: 24, sm: 28, md: 32 },
+                width: { xs: '7.4375rem', sm: '8.6875rem', md: '9.9375rem' },
+                height: { xs: '1.5rem', sm: '1.75rem', md: '2rem' },
                 objectFit: 'contain',
                 flexShrink: 0,
               }}
@@ -279,8 +279,8 @@ export function Topbar({ onMenu, showMenu = false, collapsed = false, onToggle }
               width: 'fit-content',
               maxWidth: { xs: 110, sm: 300 },
               minWidth: 0,
-              height: 40,
-              fontSize: 13,
+              height: '2.5rem',
+              fontSize: '0.8125rem',
               fontWeight: 500,
               lineHeight: '40px',
               color: 'text.primary',
@@ -291,7 +291,7 @@ export function Topbar({ onMenu, showMenu = false, collapsed = false, onToggle }
                 boxShadow: (theme) => `0 0 0 3px ${theme.palette.action.focus}`,
               },
               '& .MuiSelect-select': {
-                height: 40,
+                height: '2.5rem',
                 minHeight: '0 !important',
                 boxSizing: 'border-box',
                 display: 'block',
@@ -325,7 +325,7 @@ export function Topbar({ onMenu, showMenu = false, collapsed = false, onToggle }
                 ...switcherSx,
                 maxWidth: { xs: 110, sm: 300 },
                 minWidth: 0,
-                minHeight: 40,
+                minHeight: '2.5rem',
                 px: 1.5,
                 display: 'flex',
                 alignItems: 'center',
@@ -334,7 +334,7 @@ export function Topbar({ onMenu, showMenu = false, collapsed = false, onToggle }
               <Typography
                 variant="body2"
                 color="text.primary"
-                sx={{ fontSize: 13, fontWeight: 500, lineHeight: 1.3 }}
+                sx={{ fontSize: '0.8125rem', fontWeight: 500, lineHeight: 1.3 }}
                 noWrap
               >
                 {branches.length
@@ -387,7 +387,7 @@ export function Topbar({ onMenu, showMenu = false, collapsed = false, onToggle }
           endIcon={<ChevronDown size={16} aria-hidden="true" />}
           sx={{
             minWidth: 0,
-            minHeight: 40,
+            minHeight: '2.5rem',
             py: 0,
             px: { xs: 0.5, sm: 1 },
             gap: 1.25,
@@ -403,9 +403,9 @@ export function Topbar({ onMenu, showMenu = false, collapsed = false, onToggle }
             sx={{
               bgcolor: 'action.selected',
               color: 'text.secondary',
-              width: 36,
-              height: 36,
-              fontSize: 14,
+              width: '2.25rem',
+              height: '2.25rem',
+              fontSize: '0.875rem',
               fontWeight: 600,
             }}
           >

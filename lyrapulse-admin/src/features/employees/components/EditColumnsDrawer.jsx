@@ -36,7 +36,7 @@ function Panel({ visibleIds, defaultIds, onSave, onClose }) {
         {shown.map((column) => {
           const locked = REQUIRED_COLUMN_IDS.includes(column.id)
           return (
-            <Box component="li" key={column.id} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: 2.5, minHeight: 44, borderBottom: '1px solid', borderColor: 'divider', '&:hover': { bgcolor: 'action.hover' } }}>
+            <Box component="li" key={column.id} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: 2.5, minHeight: '2.75rem', borderBottom: '1px solid', borderColor: 'divider', '&:hover': { bgcolor: 'action.hover' } }}>
               <Box sx={{ minWidth: 0 }}>
                 <Typography variant="body2" sx={{ color: locked ? 'text.secondary' : 'text.primary' }}>{column.label}</Typography>
                 {locked ? <Typography variant="caption" color="text.secondary">Always shown</Typography> : null}

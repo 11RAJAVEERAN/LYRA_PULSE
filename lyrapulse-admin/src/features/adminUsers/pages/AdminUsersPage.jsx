@@ -153,11 +153,11 @@ export function AdminUsersPage() {
       </Card>
 
       <Paper sx={{ overflow: 'hidden' }}>
-        {isLoading ? <LoadingState label="Loading admin users…" /> : queryError ? <Box sx={{ minHeight: 96 }} /> : users.length === 0 ? (
+        {isLoading ? <LoadingState label="Loading admin users…" /> : queryError ? <Box sx={{ minHeight: '6rem' }} /> : users.length === 0 ? (
           <EmptyState title="No admin users yet" description="Create an administrator, HR, or manager account to get started." />
         ) : (
           <TableContainer sx={{ border: 0, borderRadius: 0 }}>
-            <Table aria-label="Admin users" sx={{ minWidth: 860, '& .MuiTableBody-root .MuiTableRow-root': { height: 64, '& > .MuiTableCell-root': { py: 1.25, px: 1.5, fontSize: '0.875rem', verticalAlign: 'middle', whiteSpace: 'nowrap' } } }}>
+            <Table aria-label="Admin users" sx={{ minWidth: 860, '& .MuiTableBody-root .MuiTableRow-root': { height: '4rem', '& > .MuiTableCell-root': { py: 1.25, px: 1.5, fontSize: '0.875rem', verticalAlign: 'middle', whiteSpace: 'nowrap' } } }}>
               <TableHead>
                 <TableRow>
                   <TableCell>Name</TableCell>

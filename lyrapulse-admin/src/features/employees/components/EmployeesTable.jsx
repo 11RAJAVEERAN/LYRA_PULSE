@@ -67,7 +67,7 @@ export function EmployeesTable({ rows, allRows, columns, ctx, sort, onSort, onSo
         </TableHead>
         <TableBody>
           {rows.map((row) => (
-            <TableRow key={row.id} hover sx={{ height: 64, '& td': { py: 1.25, px: 1.5, fontSize: '0.875rem', verticalAlign: 'middle', whiteSpace: 'nowrap' } }}>
+            <TableRow key={row.id} hover sx={{ height: '4rem', '& td': { py: 1.25, px: { xs: 1, xl: 1.5 }, fontSize: '0.875rem', verticalAlign: 'middle', whiteSpace: 'nowrap' } }}>
               {columns.map((column) => (
                 <TableCell key={column.id}>{cells[column.id](row, ctx)}</TableCell>
               ))}

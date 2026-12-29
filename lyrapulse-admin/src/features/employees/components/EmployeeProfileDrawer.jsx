@@ -214,7 +214,7 @@ export function EmployeeProfileDrawer({ open, employeeId, ctx, onClose }) {
     : ''
 
   return (
-    <Drawer anchor="right" open={open} onClose={onClose} slotProps={{ paper: { sx: { width: { xs: '100%', sm: 600, lg: 680 }, maxWidth: '100%', bgcolor: 'background.paper', color: 'text.primary' } }, backdrop: { sx: { backgroundColor: 'rgba(15, 23, 42, 0.32)' } } }}>
+    <Drawer anchor="right" open={open} onClose={onClose} slotProps={{ paper: { sx: { width: { xs: '100%', sm: '37.5rem', lg: '42.5rem' }, maxWidth: '100%', bgcolor: 'background.paper', color: 'text.primary' } }, backdrop: { sx: { backgroundColor: 'rgba(15, 23, 42, 0.32)' } } }}>
       <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
         <Box sx={{ px: 3, py: 1.75, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, borderBottom: '1px solid', borderColor: 'divider' }}>
           <Typography variant="h4" component="h2" sx={{ color: 'primary.main' }}>Employee Details</Typography>
@@ -229,7 +229,7 @@ export function EmployeeProfileDrawer({ open, employeeId, ctx, onClose }) {
           ) : data ? (
             <>
               <Box sx={{ ...cardSx, display: 'flex', alignItems: 'center', gap: 2, p: 2 }}>
-                <Avatar src={photoUrl || undefined} alt={name} sx={{ width: 72, height: 72, fontSize: '1.5rem', bgcolor: 'info.light', color: 'primary.main' }}>
+                <Avatar src={photoUrl || undefined} alt={name} sx={{ width: '4.5rem', height: '4.5rem', fontSize: '1.5rem', bgcolor: 'info.light', color: 'primary.main' }}>
                   {name.trim().charAt(0).toUpperCase()}
                 </Avatar>
                 <Box sx={{ minWidth: 0, flex: 1 }}>
@@ -244,7 +244,7 @@ export function EmployeeProfileDrawer({ open, employeeId, ctx, onClose }) {
                 <Accordion key={id} expanded={expanded.includes(id)} onChange={() => toggle(id)} disableGutters square elevation={0}
                   sx={{ ...cardSx, '&::before': { display: 'none' } }}>
                   <AccordionSummary expandIcon={<ChevronDown size={18} />} id={`view-${id}-header`} aria-controls={`view-${id}-content`}
-                    sx={{ px: 2, minHeight: 44, bgcolor: headCellSx.bgcolor, color: headCellSx.color, '&.Mui-expanded': { minHeight: 44 }, '& .MuiAccordionSummary-content, & .MuiAccordionSummary-content.Mui-expanded': { my: 1.25 }, '& .MuiAccordionSummary-expandIconWrapper': { color: 'inherit' } }}>
+                    sx={{ px: 2, minHeight: '2.75rem', bgcolor: headCellSx.bgcolor, color: headCellSx.color, '&.Mui-expanded': { minHeight: '2.75rem' }, '& .MuiAccordionSummary-content, & .MuiAccordionSummary-content.Mui-expanded': { my: 1.25 }, '& .MuiAccordionSummary-expandIconWrapper': { color: 'inherit' } }}>
                     <Typography sx={{ fontWeight: headCellSx.fontWeight, fontSize: headCellSx.fontSize }}>{title}</Typography>
                   </AccordionSummary>
                   <AccordionDetails id={`view-${id}-content`} sx={{ p: 0 }}>{body}</AccordionDetails>

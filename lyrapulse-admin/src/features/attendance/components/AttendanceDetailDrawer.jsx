@@ -12,7 +12,7 @@ import { AttendanceLocationSection } from './AttendanceLocationSection'
 
 // Match the employee profile drawer's surface, section headers and spacing.
 const cardSx = { border: '1px solid', borderColor: 'divider', borderRadius: 1.5, bgcolor: 'background.paper', color: 'text.primary', overflow: 'hidden' }
-const sectionHeaderSx = { px: 2, minHeight: 44, display: 'flex', alignItems: 'center', bgcolor: 'info.light', color: 'primary.main', borderBottom: '1px solid', borderColor: 'divider' }
+const sectionHeaderSx = { px: 2, minHeight: '2.75rem', display: 'flex', alignItems: 'center', bgcolor: 'info.light', color: 'primary.main', borderBottom: '1px solid', borderColor: 'divider' }
 const sectionTitleSx = { fontWeight: 600, fontSize: '0.8125rem', letterSpacing: 0 }
 
 function PanelSection({ title, children }) {
@@ -39,7 +39,7 @@ function VerificationLine({ verified }) {
 
 function CheckCard({ title, data, emptyLabel }) {
   return (
-    <Box sx={{ flex: 1, minWidth: 0, p: 2, minHeight: 100, border: '1px solid', borderColor: 'divider', borderRadius: 1.5, bgcolor: 'background.paper' }}>
+    <Box sx={{ flex: 1, minWidth: 0, p: 2, minHeight: '6.25rem', border: '1px solid', borderColor: 'divider', borderRadius: 1.5, bgcolor: 'background.paper' }}>
       <Typography variant="caption" color="text.secondary">{title}</Typography>
       {data ? (
         <>
@@ -92,15 +92,15 @@ function PhotoCard({ title, data, emptyLabel, onPreview }) {
           {imageSrc && !failed ? (
             <ButtonBase
               onClick={() => onPreview({ src: imageSrc, title })} aria-label={`View ${title.toLowerCase()} larger`}
-              sx={{ position: 'relative', width: 96, height: 96, flexShrink: 0, borderRadius: 1, overflow: 'hidden' }}
+              sx={{ position: 'relative', width: '6rem', height: '6rem', flexShrink: 0, borderRadius: 1, overflow: 'hidden' }}
             >
               <Box component="img" src={imageSrc} alt={`${title} proof`} loading="lazy" onError={() => setImageState((current) => ({ ...current, failed: true }))} sx={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-              <Box aria-hidden="true" sx={{ position: 'absolute', right: 4, bottom: 4, display: 'grid', placeItems: 'center', width: 22, height: 22, borderRadius: 0.75, bgcolor: 'background.paper', color: 'text.primary' }}>
+              <Box aria-hidden="true" sx={{ position: 'absolute', right: 4, bottom: 4, display: 'grid', placeItems: 'center', width: '1.375rem', height: '1.375rem', borderRadius: 0.75, bgcolor: 'background.paper', color: 'text.primary' }}>
                 <Maximize2 size={12} />
               </Box>
             </ButtonBase>
           ) : (
-            <Stack sx={{ width: 96, height: 96, flexShrink: 0, alignItems: 'center', justifyContent: 'center', gap: 0.5, borderRadius: 1, bgcolor: 'background.default', color: 'text.secondary' }}>
+            <Stack sx={{ width: '6rem', height: '6rem', flexShrink: 0, alignItems: 'center', justifyContent: 'center', gap: 0.5, borderRadius: 1, bgcolor: 'background.default', color: 'text.secondary' }}>
               <ImageOff size={20} aria-hidden="true" />
               <Typography variant="caption">{src ? (failed ? 'Photo unavailable' : 'Loading photo') : 'No photo'}</Typography>
             </Stack>
@@ -130,7 +130,7 @@ export function AttendanceDetailDrawer({ open, selection, onClose }) {
     <>
       <Drawer
         anchor="right" open={open} onClose={onClose}
-        slotProps={{ paper: { sx: { width: { xs: '100%', sm: 600, lg: 680 }, maxWidth: '100%', bgcolor: 'background.paper', color: 'text.primary' }, 'aria-label': 'Attendance details' }, backdrop: { sx: { backgroundColor: 'rgba(15, 23, 42, 0.32)' } } }}
+        slotProps={{ paper: { sx: { width: { xs: '100%', sm: '37.5rem', lg: '42.5rem' }, maxWidth: '100%', bgcolor: 'background.paper', color: 'text.primary' }, 'aria-label': 'Attendance details' }, backdrop: { sx: { backgroundColor: 'rgba(15, 23, 42, 0.32)' } } }}
       >
         <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
           <Box sx={{ px: 3, py: 1.75, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, borderBottom: '1px solid', borderColor: 'divider' }}>
@@ -150,7 +150,7 @@ export function AttendanceDetailDrawer({ open, selection, onClose }) {
             ) : detail ? (
               <>
                 <Box sx={{ ...cardSx, display: 'flex', alignItems: 'center', gap: 2, p: 2 }}>
-                  <Avatar src={employee?.profile_photo ?? undefined} alt="" sx={{ width: 72, height: 72, fontSize: '1.5rem', bgcolor: 'info.light', color: 'primary.main' }}>{String(employee?.name ?? '').trim().charAt(0).toUpperCase() || '?'}</Avatar>
+                  <Avatar src={employee?.profile_photo ?? undefined} alt="" sx={{ width: '4.5rem', height: '4.5rem', fontSize: '1.5rem', bgcolor: 'info.light', color: 'primary.main' }}>{String(employee?.name ?? '').trim().charAt(0).toUpperCase() || '?'}</Avatar>
                   <Box sx={{ flex: 1, minWidth: 0 }}>
                     <Typography variant="h6" component="h3" sx={{ color: 'text.primary', overflowWrap: 'anywhere' }}>{employee?.name ?? NO_VALUE}</Typography>
                     <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{employee?.employee_code}</Typography>
@@ -172,7 +172,7 @@ export function AttendanceDetailDrawer({ open, selection, onClose }) {
                           <CheckCard title="Check In" data={detail.check_in} />
                           <CheckCard title="Check Out" data={detail.check_out} emptyLabel="Not checked out" />
                         </Box>
-                        <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', minHeight: 44, px: 2, borderRadius: 1.5, bgcolor: 'background.default' }}>
+                        <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', minHeight: '2.75rem', px: 2, borderRadius: 1.5, bgcolor: 'background.default' }}>
                           <Stack direction="row" sx={{ alignItems: 'center', gap: 1, color: 'text.secondary' }}>
                             <Clock size={16} aria-hidden="true" />
                             <Typography variant="body2">Working Hours</Typography>
@@ -190,7 +190,7 @@ export function AttendanceDetailDrawer({ open, selection, onClose }) {
                       <PanelSection title={'Attendance Sessions (' + detail.sessions.length + ')'}>
                         <Stack divider={<Divider flexItem />}>
                           {detail.sessions.map((session, index) => (
-                            <Box key={session.id ?? index} sx={{ px: 2, py: 1.5, minHeight: 44 }}>
+                            <Box key={session.id ?? index} sx={{ px: 2, py: 1.5, minHeight: '2.75rem' }}>
                               <Typography variant="body2" sx={{ fontWeight: 600, color: 'text.primary' }}>
                                 Session {index + 1}: {formatTime(session.check_in?.time)} – {formatTime(session.check_out?.time)}
                               </Typography>

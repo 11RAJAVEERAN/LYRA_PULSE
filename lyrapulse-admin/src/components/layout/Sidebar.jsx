@@ -86,7 +86,7 @@ const MOTION_MS = 180
 
 const navButtonSx = (collapsed) => ({
   position: 'relative',
-  minHeight: 40,
+  minHeight: '2.5rem',
   borderRadius: 1,
   mb: 0.5,
   // Identical side padding in both states plus a centered icon in the rail keeps every icon on the same
@@ -104,7 +104,7 @@ const navButtonSx = (collapsed) => ({
     color: 'text.primary',
     '& .MuiListItemIcon-root': { color: 'info.main' },
     '& .MuiListItemText-primary': { fontWeight: 600 },
-    '&:before': { content: '""', position: 'absolute', left: 0, top: '50%', height: 22, transform: 'translateY(-50%)', width: 3, borderRadius: '0 3px 3px 0', bgcolor: 'info.main' },
+    '&:before': { content: '""', position: 'absolute', left: 0, top: '50%', height: '1.375rem', transform: 'translateY(-50%)', width: 3, borderRadius: '0 3px 3px 0', bgcolor: 'info.main' },
   },
   '&.active:hover': { bgcolor: 'action.selected' },
   '&:hover': { bgcolor: 'action.hover', color: 'text.primary', '& .MuiListItemIcon-root': { color: 'text.primary' } },
@@ -197,10 +197,10 @@ export function Sidebar({ collapsed, onToggle, onNavigate, belowHeader = false }
       onMouseLeave={() => setIsHovered(false)}
       sx={{
         // Inside the mobile drawer (which is slightly wider than 264px) the expanded sidebar fills it, so no dark strip shows beside the light surface.
-        width: visuallyCollapsed ? 80 : { xs: '100%', md: 264 },
-        height: belowHeader ? 'calc(100vh - 68px)' : '100vh',
+        width: visuallyCollapsed ? '5rem' : { xs: '100%', md: '16.5rem' },
+        height: belowHeader ? 'calc(100vh - 4.25rem)' : '100vh',
         position: belowHeader ? 'fixed' : 'sticky',
-        top: belowHeader ? 68 : 0,
+        top: belowHeader ? '4.25rem' : 0,
         left: belowHeader ? 0 : undefined,
         zIndex: isHovered && collapsed ? 1200 : 'auto',
         // Only the navigation list scrolls, and the rail stays inside the space below the global header.
@@ -261,14 +261,14 @@ export function Sidebar({ collapsed, onToggle, onNavigate, belowHeader = false }
                               <Typography variant="caption" color="text.secondary" sx={{ display: 'block', pl: 1.5, pt: 1, pb: 0.5, fontWeight: 700 }}>{child.label}</Typography>
                               {child.children.map((leaf, leafIndex) => (
                                 <Box key={leaf.path} sx={{ ...treeRowSx(leafIndex === child.children.length - 1), ml: 1.5 }}>
-                                  <ListItemButton component={NavLink} to={leaf.path} onClick={onNavigate} sx={{ ...navButtonSx(false), minHeight: 36, mb: 0, px: 1.5, '& .MuiListItemText-root': { ml: 0 }, '& .MuiListItemText-primary': { fontSize: '0.8125rem', fontWeight: 500 }, '&.active .MuiListItemText-primary': { fontWeight: 600 }, '&.active:before': { display: 'none' } }}>
+                                  <ListItemButton component={NavLink} to={leaf.path} onClick={onNavigate} sx={{ ...navButtonSx(false), minHeight: '2.25rem', mb: 0, px: 1.5, '& .MuiListItemText-root': { ml: 0 }, '& .MuiListItemText-primary': { fontSize: '0.8125rem', fontWeight: 500 }, '&.active .MuiListItemText-primary': { fontWeight: 600 }, '&.active:before': { display: 'none' } }}>
                                     <ListItemText primary={leaf.label} primaryTypographyProps={{ variant: 'body2', noWrap: true }} />
                                   </ListItemButton>
                                 </Box>
                               ))}
                             </>
                           ) : (
-                            <ListItemButton component={NavLink} to={child.path} onClick={onNavigate} sx={{ ...navButtonSx(false), minHeight: 36, mb: 0, px: 1.5, '& .MuiListItemText-root': { ml: 0 }, '& .MuiListItemText-primary': { fontSize: '0.8125rem', fontWeight: 500 }, '&.active .MuiListItemText-primary': { fontWeight: 600 }, '&.active:before': { display: 'none' } }}>
+                            <ListItemButton component={NavLink} to={child.path} onClick={onNavigate} sx={{ ...navButtonSx(false), minHeight: '2.25rem', mb: 0, px: 1.5, '& .MuiListItemText-root': { ml: 0 }, '& .MuiListItemText-primary': { fontSize: '0.8125rem', fontWeight: 500 }, '&.active .MuiListItemText-primary': { fontWeight: 600 }, '&.active:before': { display: 'none' } }}>
                               <ListItemText primary={child.label} primaryTypographyProps={{ variant: 'body2', noWrap: true }} />
                             </ListItemButton>
                           )}

@@ -56,7 +56,7 @@ function StatusBadge({ status }) {
     color={statusColor[status] || 'default'}
     icon={<Icon size={14} aria-hidden="true" />}
     label={statusLabel[status] || statusLabel.NOT_ENROLLED}
-    sx={{ height: 24, fontWeight: 650, whiteSpace: 'nowrap', '& .MuiChip-icon': { ml: 0.75 } }}
+    sx={{ height: '1.5rem', fontWeight: 650, whiteSpace: 'nowrap', '& .MuiChip-icon': { ml: 0.75 } }}
   />
 }
 
@@ -72,7 +72,7 @@ function DirectoryStatusBadge({ status }) {
   const key = directoryBadgeColors[status] ? status : 'NOT_ENROLLED'
   return <Box component="span" sx={{
     display: 'inline-flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box',
-    width: 100, height: 26, px: 0.5, borderRadius: '8px',
+    width: 100, height: '1.625rem', px: 0.5, borderRadius: '8px',
     fontFamily: 'inherit', fontSize: '0.8125rem', fontWeight: 600, lineHeight: 1, whiteSpace: 'nowrap', textAlign: 'center',
     ...directoryBadgeColors[key],
   }}>{statusLabel[key]}</Box>
@@ -483,9 +483,9 @@ export function FingerprintEnrollmentPage() {
           {detailLoading ? <LinearProgress sx={{ mx: 2.5, mb: 1.25 }} /> : null}
 
           <Stack direction="row" spacing={1} sx={{ px: 2.5, pb: 2.25 }}>
-            <Button variant="contained" size="small" startIcon={starting ? undefined : <Fingerprint size={15} />} disabled={starting || selectedStatus === 'ENROLLED' || (inModal ? (selectedStatus === 'PENDING' || modalScanning || !deviceForEmployee || deviceForEmployee.status !== 'Online') : (selectedStatus !== 'PENDING' && (!deviceForEmployee || deviceForEmployee.status !== 'Online')))} onClick={inModal ? startEnrollment : openEnrollment} sx={{ flex: '1.35 1 0', minWidth: 0, minHeight: 36, whiteSpace: 'nowrap', px: 1 }}>{starting ? <CircularProgress size={16} color="inherit" /> : selectedStatus === 'ENROLLED' ? 'Already Enrolled' : selectedStatus === 'PENDING' ? (inModal ? 'In Progress' : 'Resume Enrollment') : selectedStatus === 'FAILED' ? 'Retry Enrollment' : 'Start Enrollment'}</Button>
-            <Button variant="outlined" size="small" startIcon={<Clock3 size={15} />} onClick={openHistory} disabled={historyLoading} sx={{ flex: '1 1 0', minWidth: 0, minHeight: 36, whiteSpace: 'nowrap', px: 1 }}>View History</Button>
-            <Tooltip title="Fingerprint removal is unavailable because this system has no backend-to-device slot deletion workflow."><span style={{ flex: '0.9 1 0', minWidth: 0, display: 'flex' }}><Button fullWidth variant="outlined" color="error" size="small" startIcon={<Trash2 size={15} />} disabled sx={{ minHeight: 36, whiteSpace: 'nowrap', px: 1 }}>Remove</Button></span></Tooltip>
+            <Button variant="contained" size="small" startIcon={starting ? undefined : <Fingerprint size={15} />} disabled={starting || selectedStatus === 'ENROLLED' || (inModal ? (selectedStatus === 'PENDING' || modalScanning || !deviceForEmployee || deviceForEmployee.status !== 'Online') : (selectedStatus !== 'PENDING' && (!deviceForEmployee || deviceForEmployee.status !== 'Online')))} onClick={inModal ? startEnrollment : openEnrollment} sx={{ flex: '1.35 1 0', minWidth: 0, minHeight: '2.25rem', whiteSpace: 'nowrap', px: 1 }}>{starting ? <CircularProgress size={16} color="inherit" /> : selectedStatus === 'ENROLLED' ? 'Already Enrolled' : selectedStatus === 'PENDING' ? (inModal ? 'In Progress' : 'Resume Enrollment') : selectedStatus === 'FAILED' ? 'Retry Enrollment' : 'Start Enrollment'}</Button>
+            <Button variant="outlined" size="small" startIcon={<Clock3 size={15} />} onClick={openHistory} disabled={historyLoading} sx={{ flex: '1 1 0', minWidth: 0, minHeight: '2.25rem', whiteSpace: 'nowrap', px: 1 }}>View History</Button>
+            <Tooltip title="Fingerprint removal is unavailable because this system has no backend-to-device slot deletion workflow."><span style={{ flex: '0.9 1 0', minWidth: 0, display: 'flex' }}><Button fullWidth variant="outlined" color="error" size="small" startIcon={<Trash2 size={15} />} disabled sx={{ minHeight: '2.25rem', whiteSpace: 'nowrap', px: 1 }}>Remove</Button></span></Tooltip>
           </Stack>
 
           <Box sx={{ px: 2.5, pt: 2, pb: 2.25, borderTop: '1px solid', borderColor: 'divider' }}>
@@ -493,7 +493,7 @@ export function FingerprintEnrollmentPage() {
               <Box component="span" sx={{ display: 'flex', color: 'primary.main' }}><Fingerprint size={17} aria-hidden="true" /></Box>
               <Typography variant="subtitle2" fontWeight={700}>Enrollment Progress</Typography>
               <Box sx={{ flex: 1 }} />
-              {progress ? <Chip size="small" label={`${activeFingerLabel} · ${progress.status}`} sx={{ height: 22, fontSize: 11 }} /> : null}
+              {progress ? <Chip size="small" label={`${activeFingerLabel} · ${progress.status}`} sx={{ height: '1.375rem', fontSize: '0.6875rem' }} /> : null}
             </Stack>
 
             {currentEnrollment && ['FAILED', 'EXPIRED', 'CANCELLED'].includes(currentEnrollment.status)
@@ -506,8 +506,8 @@ export function FingerprintEnrollmentPage() {
                     const current = progressStage === index
                     return <Box key={label} sx={{ textAlign: 'center', position: 'relative', px: 0.25 }}>
                       {index < stageLabels.length - 1 ? <Box sx={{ position: 'absolute', height: 2, bgcolor: progressStage > index ? 'primary.main' : 'divider', left: '50%', right: '-50%', top: 11, zIndex: 0 }} /> : null}
-                      <Box sx={{ position: 'relative', zIndex: 1, width: 24, height: 24, borderRadius: '50%', mx: 'auto', display: 'grid', placeItems: 'center', border: '2px solid', borderColor: complete ? 'primary.main' : 'divider', bgcolor: complete ? 'primary.main' : 'background.paper', color: complete ? 'primary.contrastText' : 'text.disabled' }}>{complete && !current ? <Check size={13} /> : current ? <Fingerprint size={13} /> : <span style={{ fontSize: 10 }}>{index + 1}</span>}</Box>
-                      <Typography variant="caption" fontWeight={current ? 700 : 500} color={current ? 'primary.main' : 'text.secondary'} sx={{ display: 'block', mt: 0.5, fontSize: 11, lineHeight: 1.2 }}>{label}</Typography>
+                      <Box sx={{ position: 'relative', zIndex: 1, width: '1.5rem', height: '1.5rem', borderRadius: '50%', mx: 'auto', display: 'grid', placeItems: 'center', border: '2px solid', borderColor: complete ? 'primary.main' : 'divider', bgcolor: complete ? 'primary.main' : 'background.paper', color: complete ? 'primary.contrastText' : 'text.disabled' }}>{complete && !current ? <Check size={13} /> : current ? <Fingerprint size={13} /> : <span style={{ fontSize: '0.625rem' }}>{index + 1}</span>}</Box>
+                      <Typography variant="caption" fontWeight={current ? 700 : 500} color={current ? 'primary.main' : 'text.secondary'} sx={{ display: 'block', mt: 0.5, fontSize: '0.6875rem', lineHeight: 1.2 }}>{label}</Typography>
                     </Box>
                   })}
                 </Box>}
@@ -515,9 +515,9 @@ export function FingerprintEnrollmentPage() {
             <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1} sx={{ mt: 1.25, px: 1.25, py: 0.75, borderRadius: 1.5, bgcolor: 'primary.50', color: 'primary.dark' }}>
               <Stack direction="row" spacing={0.9} alignItems="center" sx={{ minWidth: 0 }}><Info size={15} style={{ flex: '0 0 auto' }} /><Typography variant="caption">{activeStatuses.includes(currentEnrollment?.status) ? currentEnrollment.status === 'WAITING_FOR_SECOND_SCAN' ? 'Remove the finger, then place the same finger again when prompted.' : 'Place your finger on the device sensor when prompted.' : 'Start an enrollment to see live progress from the device.'}</Typography></Stack>
               <Stack direction="row" spacing={0.5} sx={{ flex: '0 0 auto' }}>
-                {activeStatuses.includes(currentEnrollment?.status) ? <Button size="small" color="inherit" disabled={cancelling} onClick={inModal ? handleCancelEnrollment : cancelEnrollment} sx={{ fontSize: 11.5, py: 0 }}>{cancelling ? <CircularProgress size={14} /> : 'Cancel'}</Button> : null}
-                {inModal && !activeStatuses.includes(currentEnrollment?.status) ? <Button size="small" color="inherit" disabled={starting || finishing} onClick={canFinish ? handleFinishEnrollment : handleCancelEnrollment} sx={{ fontSize: 11.5, py: 0 }}>{finishing ? <CircularProgress size={14} /> : 'Close'}</Button> : null}
-                {secondStartFailed && enrollment ? <Button size="small" onClick={retrySecondFinger} sx={{ fontSize: 11.5, py: 0 }}>Retry second finger</Button> : null}
+                {activeStatuses.includes(currentEnrollment?.status) ? <Button size="small" color="inherit" disabled={cancelling} onClick={inModal ? handleCancelEnrollment : cancelEnrollment} sx={{ fontSize: '0.71875rem', py: 0 }}>{cancelling ? <CircularProgress size={14} /> : 'Cancel'}</Button> : null}
+                {inModal && !activeStatuses.includes(currentEnrollment?.status) ? <Button size="small" color="inherit" disabled={starting || finishing} onClick={canFinish ? handleFinishEnrollment : handleCancelEnrollment} sx={{ fontSize: '0.71875rem', py: 0 }}>{finishing ? <CircularProgress size={14} /> : 'Close'}</Button> : null}
+                {secondStartFailed && enrollment ? <Button size="small" onClick={retrySecondFinger} sx={{ fontSize: '0.71875rem', py: 0 }}>Retry second finger</Button> : null}
               </Stack>
             </Stack>
           </Box>
@@ -540,7 +540,7 @@ export function FingerprintEnrollmentPage() {
     time: index === 4 && enrollmentAllDone ? formatClock(lastEnrolledValue) : '',
   }))
   const stepColor = state => state === 'done' ? 'success.main' : state === 'current' ? 'info.main' : 'text.disabled'
-  const modalActionSx = { minHeight: 44, px: 3 }
+  const modalActionSx = { minHeight: '2.75rem', px: 3 }
 
   const renderEmployeeModal = () => <>
     <Box sx={{ px: 3, py: 1.75, display: 'flex', alignItems: 'center', gap: 2, bgcolor: 'primary.main', color: 'primary.contrastText' }}>
@@ -575,7 +575,7 @@ export function FingerprintEnrollmentPage() {
         {[['First Finger', modalFirstDone], ['Second Finger', modalSecondDone]].map(([label, done]) => {
           const state = fingerCardState(done)
           return <Paper key={label} variant="outlined" sx={{ p: 2, display: 'flex', alignItems: 'center', gap: 2, bgcolor: 'info.light', borderColor: 'divider' }}>
-            <Box sx={{ width: 56, height: 56, flexShrink: 0, borderRadius: '50%', display: 'grid', placeItems: 'center', bgcolor: colors.selection, color: 'info.main' }} aria-hidden="true"><Fingerprint size={30} strokeWidth={1.8} /></Box>
+            <Box sx={{ width: '3.5rem', height: '3.5rem', flexShrink: 0, borderRadius: '50%', display: 'grid', placeItems: 'center', bgcolor: colors.selection, color: 'info.main' }} aria-hidden="true"><Fingerprint size={30} strokeWidth={1.8} /></Box>
             <Box sx={{ alignSelf: 'stretch', width: '1px', bgcolor: 'divider' }} />
             <Box sx={{ minWidth: 0 }}>
               <Typography variant="subtitle1" sx={{ color: 'text.primary', fontWeight: 700, mb: 0.75 }} noWrap>{label}</Typography>
@@ -592,8 +592,8 @@ export function FingerprintEnrollmentPage() {
           <Box sx={{ color: 'info.main', display: 'flex' }}><Signal size={22} aria-hidden="true" /></Box>
           <Typography variant="subtitle1" sx={{ color: 'text.primary', fontWeight: 700, flex: 1 }}>Enrollment Progress</Typography>
           {enrollmentAllDone
-            ? <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, height: 32, px: 1.5, borderRadius: '8px', bgcolor: 'success.light', color: 'success.dark', fontSize: '0.875rem', fontWeight: 600 }}><Check size={16} aria-hidden="true" />Completed</Box>
-            : progress ? <Chip size="small" label={`${activeFingerLabel} · ${progress.status}`} sx={{ height: 24, fontSize: 12 }} /> : null}
+            ? <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, height: '2rem', px: 1.5, borderRadius: '8px', bgcolor: 'success.light', color: 'success.dark', fontSize: '0.875rem', fontWeight: 600 }}><Check size={16} aria-hidden="true" />Completed</Box>
+            : progress ? <Chip size="small" label={`${activeFingerLabel} · ${progress.status}`} sx={{ height: '1.5rem', fontSize: '0.75rem' }} /> : null}
         </Stack>
 
         {enrollmentFailedState
@@ -606,7 +606,7 @@ export function FingerprintEnrollmentPage() {
                 return <Box key={label} role="listitem" aria-current={state === 'current' ? 'step' : undefined} sx={{ textAlign: 'center', position: 'relative', px: 0.5 }}>
                   {index < timelineSteps.length - 1 ? <Box sx={{ position: 'absolute', height: 2, left: '50%', right: '-50%', top: 19, zIndex: 0, bgcolor: timelineSteps[index + 1].state === 'done' ? 'success.main' : timelineSteps[index + 1].state === 'current' ? 'info.main' : 'divider' }} /> : null}
                   <Box sx={{
-                    position: 'relative', zIndex: 1, width: 40, height: 40, borderRadius: '50%', mx: 'auto', display: 'grid', placeItems: 'center',
+                    position: 'relative', zIndex: 1, width: '2.5rem', height: '2.5rem', borderRadius: '50%', mx: 'auto', display: 'grid', placeItems: 'center',
                     border: '2px solid', borderColor: state === 'done' ? 'success.main' : state === 'current' ? 'info.main' : 'transparent',
                     bgcolor: finalDone ? 'success.main' : state === 'done' ? 'success.light' : state === 'current' ? 'info.light' : 'action.hover',
                     color: finalDone ? 'success.contrastText' : stepColor(state),
@@ -685,7 +685,7 @@ export function FingerprintEnrollmentPage() {
                     const branch = branches.find(item => String(item.id) === String(branchId))
                     const count = Number(employee.fingerprint_enrollment?.fingerprint_count || 0)
                     const person = employee.name || employee.employee_code || 'Employee'
-                    return <TableRow key={employee.id} hover onClick={() => openEmployeeEnrollment(employee)} sx={{ height: 64, cursor: 'pointer', '& td': { py: 1.25, px: 1.5, fontSize: '0.875rem', verticalAlign: 'middle', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } }}>
+                    return <TableRow key={employee.id} hover onClick={() => openEmployeeEnrollment(employee)} sx={{ height: '4rem', cursor: 'pointer', '& td': { py: 1.25, px: 1.5, fontSize: '0.875rem', verticalAlign: 'middle', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } }}>
                       <TableCell><Typography variant="body2" sx={{ fontWeight: 600, color: 'text.primary', lineHeight: 1.35 }} noWrap>{person}</Typography></TableCell>
                       <TableCell>{employee.employee_code || employee.id}</TableCell>
                       <TableCell>{branch?.name || employee.fingerprint_enrollment?.branch_name || '—'}</TableCell>
@@ -706,7 +706,7 @@ export function FingerprintEnrollmentPage() {
               onRowsPerPageChange={event => { setRowsPerPage(Number(event.target.value)); setPage(1) }}
               rowsPerPageOptions={ROWS_PER_PAGE_OPTIONS}
               labelRowsPerPage="Rows"
-              sx={{ borderTop: '1px solid', borderColor: 'divider', '& .MuiTablePagination-toolbar': { minHeight: 52, alignItems: 'center' }, '& .MuiTablePagination-selectLabel, & .MuiTablePagination-displayedRows': { m: 0 } }}
+              sx={{ borderTop: '1px solid', borderColor: 'divider', '& .MuiTablePagination-toolbar': { minHeight: '3.25rem', alignItems: 'center' }, '& .MuiTablePagination-selectLabel, & .MuiTablePagination-displayedRows': { m: 0 } }}
               slotProps={{ select: { inputProps: { 'aria-label': 'Rows per page' } } }}
             />
           </>

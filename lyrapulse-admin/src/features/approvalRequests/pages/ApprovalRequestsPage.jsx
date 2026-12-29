@@ -116,7 +116,7 @@ export function ApprovalRequestsPage() {
               variant="scrollable"
               scrollButtons={false}
               sx={(theme) => ({
-                alignSelf: 'flex-start', maxWidth: '100%', minHeight: 40, p: 0.5,
+                alignSelf: 'flex-start', maxWidth: '100%', minHeight: '2.5rem', p: 0.5,
                 border: `1px solid ${theme.palette.divider}`, borderRadius: 1, backgroundColor: 'background.paper',
                 '& .MuiTabs-indicator': { display: 'none' },
                 '& .MuiTabs-flexContainer': { gap: 0.5 },
@@ -135,7 +135,7 @@ export function ApprovalRequestsPage() {
                           size="small"
                           label={result.counts[item.value]}
                           sx={(theme) => ({
-                            height: 20, fontSize: '0.75rem', fontWeight: 600,
+                            height: '1.25rem', fontSize: '0.75rem', fontWeight: 600,
                             ...(tab === item.value
                               ? { backgroundColor: alpha(theme.palette.common.white, 0.9), color: 'primary.main' }
                               : { backgroundColor: 'action.selected', color: 'text.secondary' }),
@@ -145,7 +145,7 @@ export function ApprovalRequestsPage() {
                     </Stack>
                   )}
                   sx={(theme) => ({
-                    minHeight: 32, minWidth: 0, px: 1.75, py: 0.5, borderRadius: 1,
+                    minHeight: '2rem', minWidth: 0, px: 1.75, py: 0.5, borderRadius: 1,
                     color: 'text.primary',
                     '&.Mui-selected': { color: 'primary.contrastText', background: theme.palette.lyra.primaryGradient },
                   })}
@@ -220,7 +220,7 @@ export function ApprovalRequestsPage() {
                     const statusLabel = leave.status[0] + leave.status.slice(1).toLowerCase()
                     return (
                       <Fragment key={leave.id}>
-                        <TableRow hover sx={{ height: 64, '& td': { py: 1.25, px: 1.5, fontSize: '0.875rem', verticalAlign: 'middle', whiteSpace: 'nowrap' } }}>
+                        <TableRow hover sx={{ height: '4rem', '& td': { py: 1.25, px: 1.5, fontSize: '0.875rem', verticalAlign: 'middle', whiteSpace: 'nowrap' } }}>
                           <TableCell>
                             <Primary>Leave</Primary>
                             <Secondary>{leave.leave_type}</Secondary>
@@ -297,7 +297,7 @@ export function ApprovalRequestsPage() {
               onPageChange={(_event, next) => { if (!loading) setPage(next + 1) }}
               rowsPerPage={PAGE_SIZE}
               rowsPerPageOptions={[]}
-              sx={{ borderTop: '1px solid', borderColor: 'divider', '& .MuiTablePagination-toolbar': { minHeight: 52, alignItems: 'center' }, '& .MuiTablePagination-selectLabel, & .MuiTablePagination-displayedRows': { m: 0 } }}
+              sx={{ borderTop: '1px solid', borderColor: 'divider', '& .MuiTablePagination-toolbar': { minHeight: '3.25rem', alignItems: 'center' }, '& .MuiTablePagination-selectLabel, & .MuiTablePagination-displayedRows': { m: 0 } }}
             />
           </>
         )}

@@ -230,7 +230,7 @@ export function EmployeesPage() {
         {loading && rows.length === 0 ? (
           <LoadingState label="Loading employees…" />
         ) : pageError && rows.length === 0 ? (
-          <Box sx={{ minHeight: 96 }} />
+          <Box sx={{ minHeight: '6rem' }} />
         ) : sorted.length === 0 ? (
           <EmptyState
             title={hasNarrowing ? 'No matching employees' : 'No employees yet'}
@@ -263,7 +263,7 @@ export function EmployeesPage() {
               onRowsPerPageChange={(event) => { setRowsPerPage(Number(event.target.value)); setPage(0) }}
               rowsPerPageOptions={ROWS_PER_PAGE_OPTIONS}
               labelRowsPerPage="Rows"
-              sx={{ borderTop: '1px solid', borderColor: 'divider', '& .MuiTablePagination-toolbar': { minHeight: 52, alignItems: 'center' }, '& .MuiTablePagination-selectLabel, & .MuiTablePagination-displayedRows': { m: 0 } }}
+              sx={{ borderTop: '1px solid', borderColor: 'divider', '& .MuiTablePagination-toolbar': { minHeight: '3.25rem', alignItems: 'center' }, '& .MuiTablePagination-selectLabel, & .MuiTablePagination-displayedRows': { m: 0 } }}
               slotProps={{ select: { inputProps: { 'aria-label': 'Rows per page' } } }}
             />
           </>

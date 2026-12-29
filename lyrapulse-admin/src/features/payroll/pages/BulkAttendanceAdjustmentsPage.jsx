@@ -217,10 +217,10 @@ export function BulkAttendanceAdjustmentsPage() {
                 <TableRow>
                   {visibleFixedCols.map((column, index) => {
                     const left = visibleFixedCols.slice(0, index).reduce((sum, item) => sum + item.width, 0)
-                    return <StickyCell key={column.key} header left={left} width={column.width} sx={{ height: 40, fontSize: 13, color: 'primary.main' }}>{column.label}</StickyCell>
+                    return <StickyCell key={column.key} header left={left} width={column.width} sx={{ height: '2.5rem', fontSize: '0.8125rem', color: 'primary.main' }}>{column.label}</StickyCell>
                   })}
                   {dates.map((item) => (
-                    <StickyCell key={item.date} header align="center" sx={{ minWidth: 80, width: 80, height: 40, fontSize: 13, color: 'primary.main' }}>
+                    <StickyCell key={item.date} header align="center" sx={{ minWidth: 80, width: 80, height: '2.5rem', fontSize: '0.8125rem', color: 'primary.main' }}>
                       <Typography variant="caption" fontWeight={700} display="block">{new Date(`${item.date}T00:00:00`).toLocaleDateString(undefined, { day: '2-digit', month: 'short' })}</Typography>
                       <Typography variant="caption" color="text.secondary">{item.weekday}</Typography>
                     </StickyCell>
@@ -229,15 +229,15 @@ export function BulkAttendanceAdjustmentsPage() {
               </TableHead>
               <TableBody>
                 {gridQuery.isLoading ? Array.from({ length: 8 }, (_, index) => <TableRow key={index}><TableCell colSpan={visibleFixedCols.length + Math.max(dates.length, 1)}><LinearProgress /></TableCell></TableRow>) : rows.map((row) => (
-                  <TableRow key={row.employee_id} hover sx={{ height: 64, '&:hover td': { bgcolor: 'action.hover' } }}>
+                  <TableRow key={row.employee_id} hover sx={{ height: '4rem', '&:hover td': { bgcolor: 'action.hover' } }}>
                     {visibleFixedCols.map((column, index) => {
                       const left = visibleFixedCols.slice(0, index).reduce((sum, item) => sum + item.width, 0)
                       const primary = column.key === 'employee' ? row.employee_name : (columns.department ? row.department : row.designation)
                       const secondary = column.key === 'employee' ? row.employee_code : (columns.department && columns.designation ? row.designation : '')
-                      return <StickyCell key={column.key} left={left} width={column.width} sx={{ height: 64, fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', borderRight: index === visibleFixedCols.length - 1 ? `1px solid ${colors.border}` : undefined }}>
+                      return <StickyCell key={column.key} left={left} width={column.width} sx={{ height: '4rem', fontSize: '0.875rem', overflow: 'hidden', textOverflow: 'ellipsis', borderRight: index === visibleFixedCols.length - 1 ? `1px solid ${colors.border}` : undefined }}>
                         <Box sx={{ display: 'flex', flexDirection: 'column', minWidth: 0, lineHeight: 1.35 }}>
-                          <Typography noWrap sx={{ fontSize: 14, fontWeight: 600, color: 'text.primary' }}>{primary || '—'}</Typography>
-                          {secondary ? <Typography noWrap sx={{ mt: 0.25, fontSize: 13, color: 'text.secondary' }}>{secondary}</Typography> : null}
+                          <Typography noWrap sx={{ fontSize: '0.875rem', fontWeight: 600, color: 'text.primary' }}>{primary || '—'}</Typography>
+                          {secondary ? <Typography noWrap sx={{ mt: 0.25, fontSize: '0.8125rem', color: 'text.secondary' }}>{secondary}</Typography> : null}
                         </Box>
                       </StickyCell>
                     })}
@@ -248,7 +248,7 @@ export function BulkAttendanceAdjustmentsPage() {
                       const code = pending?.code ?? cell.code
                       const style = CODE_STYLE[code] ?? CODE_STYLE.A
                       return (
-                        <TableCell key={cell.date} align="center" sx={{ p: 0, minWidth: 80, width: 80, height: 64, borderColor: 'divider', bgcolor: pending ? colors.surfaceMuted : undefined }}>
+                        <TableCell key={cell.date} align="center" sx={{ p: 0, minWidth: 80, width: 80, height: '4rem', borderColor: 'divider', bgcolor: pending ? colors.surfaceMuted : undefined }}>
                           <Tooltip title={pending ? 'Unsaved change' : cell.adjusted ? 'Saved manual override' : style.label}>
                           <FormControl fullWidth size="small">
                             <Select
@@ -258,13 +258,13 @@ export function BulkAttendanceAdjustmentsPage() {
                               onChange={(event) => changeCell(row, cell.date, event.target.value)}
                               disabled={!canEdit}
                               sx={{
-                                height: 48, fontSize: 14, fontWeight: 500, color: pending ? 'text.primary' : cell.adjusted ? colors.primaryBlue : style.color,
+                                height: '3rem', fontSize: '0.875rem', fontWeight: 500, color: pending ? 'text.primary' : cell.adjusted ? colors.primaryBlue : style.color,
                                 bgcolor: pending ? colors.surfaceMuted : 'transparent',
                                 '& .MuiSelect-select': { py: 1, pl: 1.5, pr: '28px !important', textAlign: 'left' },
                                 '& fieldset': { borderColor: 'transparent' },
                                 '&:hover fieldset': { borderColor: colors.border },
                               }}
-                              renderValue={(selected) => <Typography sx={{ fontSize: 14, fontWeight: 500, color: pending ? 'text.primary' : cell.adjusted ? colors.primaryBlue : style.color }}>{selected}</Typography>}
+                              renderValue={(selected) => <Typography sx={{ fontSize: '0.875rem', fontWeight: 500, color: pending ? 'text.primary' : cell.adjusted ? colors.primaryBlue : style.color }}>{selected}</Typography>}
                             >
                               {(codesQuery.data ?? []).map((option) => <MenuItem key={option.code} value={option.code}><Box><Typography variant="body2" fontWeight={700}>{option.code}</Typography><Typography variant="caption" color="text.secondary">{option.label}</Typography></Box></MenuItem>)}
                             </Select>

@@ -23,12 +23,12 @@ import { ColumnHeader, headCellSx } from '../../employees/components/ColumnHeade
 import { DEFAULT_ROWS_PER_PAGE, ROWS_PER_PAGE_OPTIONS, fullName, isFilterActive } from '../../employees/employeeColumns'
 
 // Same row and pagination styling as the Employees table.
-const bodyRowSx = { height: 64, '& td': { py: 1.25, px: 1.5, fontSize: '0.875rem', verticalAlign: 'middle', whiteSpace: 'nowrap' } }
-const paginationSx = { borderTop: '1px solid', borderColor: 'divider', '& .MuiTablePagination-toolbar': { minHeight: 52, alignItems: 'center' }, '& .MuiTablePagination-selectLabel, & .MuiTablePagination-displayedRows': { m: 0 } }
+const bodyRowSx = { height: '4rem', '& td': { py: 1.25, px: 1.5, fontSize: '0.875rem', verticalAlign: 'middle', whiteSpace: 'nowrap' } }
+const paginationSx = { borderTop: '1px solid', borderColor: 'divider', '& .MuiTablePagination-toolbar': { minHeight: '3.25rem', alignItems: 'center' }, '& .MuiTablePagination-selectLabel, & .MuiTablePagination-displayedRows': { m: 0 } }
 
 // Same model as the Reset button on the Attendance Permission page.
 const addButtonSx = (theme) => ({
-  height: 32,
+  height: '2rem',
   px: 1.5,
   flexShrink: 0,
   borderRadius: '8px',
@@ -46,7 +46,7 @@ const addButtonSx = (theme) => ({
 // Same model as the toggles on the Attendance Permission page.
 const switchSx = (theme) => ({
   width: 34,
-  height: 20,
+  height: '1.25rem',
   p: 0,
   display: 'flex',
   '& .MuiSwitch-switchBase': {
@@ -338,7 +338,7 @@ export function OrganizationStructureManager({ page, api }) {
       ) : null}
       <Paper variant="outlined" sx={{ overflow: 'hidden', minWidth: 0, maxWidth: '100%' }}>
         {rowsQuery.isLoading ? <LoadingState label={'Loading ' + page.title.toLowerCase() + '…'} />
-          : rowsQuery.isError ? <Box sx={{ minHeight: 96 }} />
+          : rowsQuery.isError ? <Box sx={{ minHeight: '6rem' }} />
             : filteredRows.length === 0 ? (
               <EmptyState title={hasNarrowing ? 'No matching ' + page.title.toLowerCase() : 'No ' + page.title.toLowerCase() + ' yet'}
                 description={hasNarrowing ? 'Try a different search or clear the filters.' : 'Add a ' + page.singular.toLowerCase() + ' to get started.'}

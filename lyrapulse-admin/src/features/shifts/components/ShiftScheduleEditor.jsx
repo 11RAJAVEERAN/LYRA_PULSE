@@ -97,13 +97,13 @@ function TimePicker({ value, onChange, label, disabled = false }) {
     onChange(timeValue(complete))
   }
   const selectSx = {
-    height: 36, fontSize: '0.8125rem',
+    height: '2.25rem', fontSize: '0.8125rem',
     '& .MuiSelect-select': { px: 0.75, py: 0.75, minHeight: 'unset', display: 'flex', alignItems: 'center' },
     '& .MuiOutlinedInput-notchedOutline': { border: 0 },
   }
   return (
     <Stack direction="row" spacing={0} alignItems="center" role="group" aria-label={label}
-      sx={{ width: 'fit-content', height: 40, border: 1, borderColor: 'divider', borderRadius: 1, overflow: 'hidden', bgcolor: disabled ? 'action.disabledBackground' : 'background.paper', '&:focus-within': { borderColor: 'primary.main', boxShadow: (theme) => `0 0 0 1px ${theme.palette.primary.main}` } }}>
+      sx={{ width: 'fit-content', height: '2.5rem', border: 1, borderColor: 'divider', borderRadius: 1, overflow: 'hidden', bgcolor: disabled ? 'action.disabledBackground' : 'background.paper', '&:focus-within': { borderColor: 'primary.main', boxShadow: (theme) => `0 0 0 1px ${theme.palette.primary.main}` } }}>
       <FormControl size="small" sx={{ width: 58, flexShrink: 0 }}>
         <Select value={parts.hour} displayEmpty disabled={disabled} onChange={(event) => changePart('hour', event.target.value)} inputProps={{ 'aria-label': `${label} hour` }} sx={selectSx}>
           <MenuItem value="" disabled>HH</MenuItem>
@@ -174,10 +174,10 @@ export function ShiftScheduleEditor({ days, onChange, errors = {} }) {
                 <Typography variant="body2" fontWeight={600}>End Time</Typography>
                 <TimePicker label="Common end time" value={common.end_time} onChange={(value) => setCommon((v) => ({ ...v, end_time: value ?? '' }))} />
               </Stack>
-              <FormControlLabel sx={{ m: 0, minHeight: 40, px: 1, border: 1, borderColor: 'divider', borderRadius: 1 }} control={<Switch size="small" checked={common.ends_next_day} onChange={(e) => setCommon((v) => ({ ...v, ends_next_day: e.target.checked }))} />} label={<Typography variant="body2">Ends next day</Typography>} />
+              <FormControlLabel sx={{ m: 0, minHeight: '2.5rem', px: 1, border: 1, borderColor: 'divider', borderRadius: 1 }} control={<Switch size="small" checked={common.ends_next_day} onChange={(e) => setCommon((v) => ({ ...v, ends_next_day: e.target.checked }))} />} label={<Typography variant="body2">Ends next day</Typography>} />
             </Stack>
             <FormControlLabel
-              sx={{ m: 0, minHeight: 40, px: 1, border: 1, borderColor: 'divider', borderRadius: 1, alignSelf: { xs: 'flex-start', md: 'flex-end' } }}
+              sx={{ m: 0, minHeight: '2.5rem', px: 1, border: 1, borderColor: 'divider', borderRadius: 1, alignSelf: { xs: 'flex-start', md: 'flex-end' } }}
               control={<Switch size="small" checked={common.has_break} onChange={(e) => setCommon((v) => ({ ...v, has_break: e.target.checked }))} />}
               label={<Typography variant="body2">Add break</Typography>}
             />
@@ -219,7 +219,7 @@ export function ShiftScheduleEditor({ days, onChange, errors = {} }) {
           </TableHead>
           <TableBody>
             {days.map((day) => (
-              <TableRow key={day.weekday} sx={{ height: 58, opacity: day.is_working ? 1 : 0.72, '&:last-child td': { borderBottom: 0 } }}>
+              <TableRow key={day.weekday} sx={{ height: '3.625rem', opacity: day.is_working ? 1 : 0.72, '&:last-child td': { borderBottom: 0 } }}>
                 <TableCell sx={{ minWidth: 96, fontWeight: 600 }}>{WEEKDAYS.find(([key]) => key === day.weekday)?.[1]}</TableCell>
                 <TableCell sx={{ minWidth: 88 }}>
                   <FormControlLabel

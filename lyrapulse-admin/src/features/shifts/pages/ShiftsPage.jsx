@@ -47,7 +47,7 @@ function workingDaysText(row) {
         return (
           <Tooltip key={weekday} title={name}>
             <Box component="span" aria-label={`${name}: ${isWorking ? 'working' : 'off'}`} sx={{
-              width: 22, height: 22, flex: '0 0 22px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+              width: '1.375rem', height: '1.375rem', flex: '0 0 22px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
               borderRadius: 0.75, bgcolor: isWorking ? 'info.light' : 'action.hover',
             }}>
               <Typography component="span" sx={{ color: isWorking ? 'text.primary' : 'text.secondary', fontSize: '0.75rem', lineHeight: 1, fontWeight: 700 }}>
@@ -152,7 +152,7 @@ export function ShiftsPage() {
           <EmptyState compact title={search || status !== 'active' ? 'No shifts match these filters' : 'No shifts yet'} description={search || status !== 'active' ? 'Try changing or clearing the filters.' : 'Create a shift to start assigning work schedules.'} />
         ) : (
           <TableContainer sx={{ overflowX: 'auto', maxHeight: 'max(calc(100vh - 300px), 448px)', '& .MuiTableHead-root .MuiTableCell-head': { position: 'sticky', top: 0, zIndex: 2 } }}>
-            <Table size="small" sx={{ minWidth: 1180, tableLayout: 'fixed', '& .MuiTableCell-root': { px: 1, py: 1 }, '& .MuiTableBody-root .MuiTableRow-root': { height: 64, '& > .MuiTableCell-root': { py: 1.25, px: 1.5, fontSize: '0.875rem', verticalAlign: 'middle', whiteSpace: 'nowrap' } } }} aria-label="Shifts">
+            <Table size="small" sx={{ minWidth: 1180, tableLayout: 'fixed', '& .MuiTableCell-root': { px: 1, py: 1 }, '& .MuiTableBody-root .MuiTableRow-root': { height: '4rem', '& > .MuiTableCell-root': { py: 1.25, px: 1.5, fontSize: '0.875rem', verticalAlign: 'middle', whiteSpace: 'nowrap' } } }} aria-label="Shifts">
               <TableHead><TableRow sx={{ bgcolor: 'info.light' }}>
                 {['Shift Name', 'Branch', 'Working Days', 'Shift Timing', 'Assigned Employees', 'Status', 'Last Modified', 'Actions'].map((label, index) => <TableCell key={label} align={label === 'Assigned Employees' || label === 'Status' ? 'center' : undefined} sx={{ width: shiftColumnWidths[index], fontWeight: 700, color: 'primary.main', whiteSpace: 'nowrap' }}>{label}</TableCell>)}
               </TableRow></TableHead>
@@ -164,7 +164,7 @@ export function ShiftsPage() {
                     <TableCell sx={{ width: 210, whiteSpace: 'nowrap' }}>{workingDaysText(row)}</TableCell>
                     <TableCell sx={{ width: 250, whiteSpace: 'nowrap' }}><Tooltip title={timeRangesText(row)}><Typography variant="body2" noWrap>{timeRangesText(row)}</Typography></Tooltip></TableCell>
                     <TableCell align="center" sx={{ width: 150, fontWeight: 600 }}>{row.assigned_employee_count ?? 0}</TableCell>
-                    <TableCell align="center" sx={{ width: 100 }}><Chip size="small" variant="outlined" color={row.is_active ? 'success' : 'default'} label={row.is_active ? 'Active' : 'Inactive'} sx={{ height: 24, fontWeight: 600, bgcolor: 'background.paper' }} /></TableCell>
+                    <TableCell align="center" sx={{ width: 100 }}><Chip size="small" variant="outlined" color={row.is_active ? 'success' : 'default'} label={row.is_active ? 'Active' : 'Inactive'} sx={{ height: '1.5rem', fontWeight: 600, bgcolor: 'background.paper' }} /></TableCell>
                     <TableCell sx={{ width: 140, whiteSpace: 'nowrap' }}>{dateText(row.updated_at)}</TableCell>
                     <TableCell align="right" sx={{ width: 100, whiteSpace: 'nowrap' }}>
                       {canManage ? <>

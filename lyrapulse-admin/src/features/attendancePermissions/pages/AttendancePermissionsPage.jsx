@@ -31,7 +31,7 @@ const fields = [
 
 const controlSx = (C) => ({
   '& .MuiOutlinedInput-root': {
-    height: 34,
+    height: '2.125rem',
     borderRadius: '8px',
     bgcolor: C.card,
     color: C.text,
@@ -57,7 +57,7 @@ const controlSx = (C) => ({
 
 const switchSx = (C) => ({
   width: 34,
-  height: 20,
+  height: '1.25rem',
   p: 0,
   display: 'flex',
   '& .MuiSwitch-switchBase': {
@@ -99,7 +99,7 @@ const stickyEdge = (C) => ({ borderRight: `1px solid ${C.border}`, boxShadow: 'n
 const checkboxSx = (C) => ({
   p: '6px',
   color: C.disabled,
-  '& .MuiSvgIcon-root': { fontSize: 18 },
+  '& .MuiSvgIcon-root': { fontSize: '1.125rem' },
   '&.Mui-checked, &.MuiCheckbox-indeterminate': { color: C.primary },
 })
 
@@ -131,7 +131,7 @@ function pageWindow(page, totalPages) {
 
 const pageButtonSx = (C, active) => ({
   minWidth: 34,
-  height: 34,
+  height: '2.125rem',
   p: 0,
   px: 1,
   borderRadius: '6px',
@@ -148,7 +148,7 @@ const pageButtonSx = (C, active) => ({
 
 const pageNavButtonSx = (C) => ({
   minWidth: 76,
-  height: 34,
+  height: '2.125rem',
   px: 1.25,
   borderRadius: '6px',
   fontSize: C.caption,
@@ -325,8 +325,8 @@ export function AttendancePermissionsPage() {
         <Box
           aria-hidden="true"
           sx={{
-            width: 44,
-            height: 44,
+            width: '2.75rem',
+            height: '2.75rem',
             flex: '0 0 44px',
             display: 'grid',
             placeItems: 'center',
@@ -455,7 +455,7 @@ export function AttendancePermissionsPage() {
             startIcon={<RefreshCw size={15} aria-hidden="true" />}
             onClick={clearFilters}
             sx={{
-              height: 32,
+              height: '2rem',
               px: 1.5,
               flexShrink: 0,
               borderRadius: '8px',
@@ -490,7 +490,7 @@ export function AttendancePermissionsPage() {
                   icon={<ShieldCheck size={14} />}
                   label={`${selected.length} selected`}
                   sx={{
-                    height: 28,
+                    height: '1.75rem',
                     fontSize: C.caption,
                     fontWeight: 600,
                     color: C.primary,
@@ -503,7 +503,7 @@ export function AttendancePermissionsPage() {
                   disabled={bulk.isPending}
                   onClick={(event) => setBulkMenu({ anchor: event.currentTarget, enable: true })}
                   sx={{
-                    height: 30, px: 1.5, fontSize: C.caption, borderRadius: '8px', textTransform: 'none', fontWeight: 500,
+                    height: '1.875rem', px: 1.5, fontSize: C.caption, borderRadius: '8px', textTransform: 'none', fontWeight: 500,
                     bgcolor: C.primary, boxShadow: 'none', '&:hover': { bgcolor: C.primaryDark, boxShadow: 'none' },
                   }}
                 >
@@ -514,7 +514,7 @@ export function AttendancePermissionsPage() {
                   disabled={bulk.isPending}
                   onClick={(event) => setBulkMenu({ anchor: event.currentTarget, enable: false })}
                   sx={{
-                    height: 30, px: 1.5, fontSize: C.caption, borderRadius: '8px', textTransform: 'none', fontWeight: 500,
+                    height: '1.875rem', px: 1.5, fontSize: C.caption, borderRadius: '8px', textTransform: 'none', fontWeight: 500,
                     color: C.primary, borderColor: C.primaryBorder, '&:hover': { borderColor: C.primary, bgcolor: C.active },
                   }}
                 >
@@ -528,7 +528,7 @@ export function AttendancePermissionsPage() {
                 icon={<CircularProgress size={14} />}
                 label="Saving permissions"
                 variant="outlined"
-                sx={{ height: 28, fontSize: C.caption, borderColor: C.border }}
+                sx={{ height: '1.75rem', fontSize: C.caption, borderColor: C.border }}
               />
             ) : null}
           </Stack>
@@ -621,7 +621,7 @@ export function AttendancePermissionsPage() {
                       selected={isSelected}
                       sx={{
                         /* Employee table row sizing, applied to every data cell (checkbox cell keeps its own compact padding) */
-                        height: 64,
+                        height: '4rem',
                         '& td:not(.MuiTableCell-paddingCheckbox)': { py: 1.25, px: 1.5, fontSize: '0.875rem', verticalAlign: 'middle', whiteSpace: 'nowrap' },
                         '&.Mui-selected, &.Mui-selected:hover': { bgcolor: C.selectedRow },
                         '&.Mui-selected > .MuiTableCell-root': { bgcolor: C.selectedRow },
@@ -661,7 +661,7 @@ export function AttendancePermissionsPage() {
                           icon={MethodIcon ? <MethodIcon size={14} aria-hidden="true" /> : undefined}
                           label={methodLabel}
                           sx={{
-                            height: 26,
+                            height: '1.625rem',
                             borderRadius: '8px',
                             fontSize: C.overline,
                             fontWeight: 600,
@@ -706,7 +706,7 @@ export function AttendancePermissionsPage() {
                             variant="outlined"
                             label="Unavailable"
                             sx={{
-                              height: 24,
+                              height: '1.5rem',
                               fontSize: C.overline,
                               borderRadius: '8px',
                               color: C.muted,
@@ -727,7 +727,7 @@ export function AttendancePermissionsPage() {
                                 icon={<Fingerprint size={13} aria-hidden="true" />}
                                 label={device.name}
                                 sx={{
-                                  height: 26,
+                                  height: '1.625rem',
                                   fontSize: C.overline,
                                   borderRadius: '8px',
                                   fontWeight: 600,
@@ -754,8 +754,8 @@ export function AttendancePermissionsPage() {
                               onClick={(event) => setRowMenu({ anchor: event.currentTarget, rowId: row.id })}
                               sx={{
                                 minWidth: 28,
-                                width: 28,
-                                height: 28,
+                                width: '1.75rem',
+                                height: '1.75rem',
                                 p: 0,
                                 borderRadius: '8px',
                                 color: C.navy,

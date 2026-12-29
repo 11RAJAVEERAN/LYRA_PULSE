@@ -19,8 +19,8 @@ export function ReportTableStyles() {
       .shift-wise-page .shift-wise-table th,
       .branch-punch-page .branch-punch-table th,
       .leave-report-page .leave-report-table th {
-        min-height: 40px;
-        padding: 8px 12px;
+        min-height: 2.5rem;
+        padding: 0.5rem 0.75rem;
         background-color: ${colors.infoBackground};
         color: ${colors.primary};
         border-bottom: 1px solid ${colors.border};
@@ -36,7 +36,7 @@ export function ReportTableStyles() {
       .shift-wise-page .shift-wise-table td,
       .branch-punch-page .branch-punch-table td,
       .leave-report-page .leave-report-table td {
-        padding: 10px 12px;
+        padding: 0.625rem 0.75rem;
         color: ${colors.textPrimary};
         border-bottom: 1px solid ${colors.border};
         font-family: ${typography.fontFamily};
@@ -50,7 +50,7 @@ export function ReportTableStyles() {
       .shift-wise-page .shift-wise-table tbody tr,
       .branch-punch-page .branch-punch-table tbody tr,
       .leave-report-page .leave-report-table tbody tr {
-        height: 64px;
+        height: 4rem;
       }
       .am-page .am-table tbody tr:hover td,
       .daily-punch-page .daily-punch-table tbody tr:hover td,
@@ -65,8 +65,8 @@ export function ReportTableStyles() {
         .shift-wise-page .shift-wise-table th, .shift-wise-page .shift-wise-table td,
         .branch-punch-page .branch-punch-table th, .branch-punch-page .branch-punch-table td,
         .leave-report-page .leave-report-table th, .leave-report-page .leave-report-table td {
-          padding-left: 10px;
-          padding-right: 10px;
+          padding-left: 0.625rem;
+          padding-right: 0.625rem;
         }
       }
     `}</style>

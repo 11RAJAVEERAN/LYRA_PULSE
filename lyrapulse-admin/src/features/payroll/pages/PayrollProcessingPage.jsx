@@ -47,7 +47,7 @@ const errorText = (error) => {
 const headIconSx = (active) => ({ p: 0.5, color: active ? 'secondary.main' : 'text.secondary', bgcolor: active ? 'secondary.light' : 'transparent', opacity: active ? 1 : 0.55, '&:hover': { opacity: 1 } })
 const headTitleSx = { minWidth: 0, p: 0, color: 'inherit', font: 'inherit', textTransform: 'none' }
 const rowSx = {
-  height: 64,
+  height: '4rem',
   '& td': { py: 1.25, px: 1.5, fontSize: '0.875rem', verticalAlign: 'middle', whiteSpace: 'nowrap' },
   '&:hover td.pinned': { backgroundImage: (theme) => `linear-gradient(${theme.palette.action.hover}, ${theme.palette.action.hover})` },
 }
@@ -202,7 +202,7 @@ export function PayrollProcessingPage() {
   const action = (mutation, disabled) => (event) => { setActionsAnchor(null); if (!disabled && run) mutation.mutate(run.id); event?.stopPropagation() }
 
   const dateField = (label, value, min, max, setValue) => (
-    <Box sx={{ position: 'relative', height: 40, display: 'flex', alignItems: 'center', gap: 1, px: 1.25, border: 1, borderColor: 'divider', borderRadius: '7px',
+    <Box sx={{ position: 'relative', height: '2.5rem', display: 'flex', alignItems: 'center', gap: 1, px: 1.25, border: 1, borderColor: 'divider', borderRadius: '7px',
       '& input': { width: '100%', minWidth: 0, border: 0, outline: 0, color: 'text.primary', bgcolor: 'transparent', font: 'inherit' },
       '& input::-webkit-calendar-picker-indicator': { position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer' },
       '&:focus-within': { borderColor: 'primary.main' } }}>
@@ -244,7 +244,7 @@ export function PayrollProcessingPage() {
           <Grid size={{ xs: 6, md: 2.3 }}>{field('From Date', dateField('From date', startDate, '2000-01-01', endDate || today, setStartDate))}</Grid>
           <Grid size={{ xs: 6, md: 2.3 }}>{field('To Date', dateField('To date', endDate, startDate, today, setEndDate))}</Grid>
           <Grid size={{ xs: 12, md: 2.8 }}>{field('Branch', <FormControl fullWidth size="small"><Select displayEmpty inputProps={{ 'aria-label': 'Branch' }} value={branchId} startAdornment={<InputAdornment position="start"><Building2 size={17} /></InputAdornment>} onChange={(event) => { setBranchId(event.target.value); setRunId(''); setPreviewCriteria(null) }}><MenuItem value="">All branches</MenuItem>{unwrapList(branchesQuery.data).map((branch) => <MenuItem key={branch.id} value={String(branch.id)}>{branch.name}</MenuItem>)}</Select></FormControl>)}</Grid>
-          <Grid size={{ xs: 12, md: 1.8 }}><Button fullWidth variant="contained" startIcon={<Search size={17} />} disabled={!periodValid || !selectedGroupId || busy || runsQuery.isLoading} onClick={selectSearchRun} sx={{ height: 40 }}>Search</Button></Grid>
+          <Grid size={{ xs: 12, md: 1.8 }}><Button fullWidth variant="contained" startIcon={<Search size={17} />} disabled={!periodValid || !selectedGroupId || busy || runsQuery.isLoading} onClick={selectSearchRun} sx={{ height: '2.5rem' }}>Search</Button></Grid>
         </Grid>
         <Stack direction="row" alignItems="center" spacing={1} sx={{ mt: 1.5, color: 'primary.main' }}>
           <CalendarDays size={17} aria-hidden="true" />
@@ -286,8 +286,8 @@ export function PayrollProcessingPage() {
               {visiblePayrollColumns.map((column) => <TableCell key={column.key} sx={{ ...headCellSx, minWidth: column.width }}>
                 <Stack direction="row" spacing={0.5} alignItems="center">
                   <Button size="small" onClick={() => setColumnSettings(column)} sx={headTitleSx}>{column.label}</Button>
-                  {column.info ? <Tooltip title={column.info}><InfoOutlined sx={{ fontSize: 15, color: 'text.secondary' }} /></Tooltip> : null}
-                  {column.adjustment ? <Tooltip title="Click a row value to view or request an approved adjustment"><Tune sx={{ fontSize: 14, color: 'text.secondary' }} /></Tooltip> : null}
+                  {column.info ? <Tooltip title={column.info}><InfoOutlined sx={{ fontSize: '0.9375rem', color: 'text.secondary' }} /></Tooltip> : null}
+                  {column.adjustment ? <Tooltip title="Click a row value to view or request an approved adjustment"><Tune sx={{ fontSize: '0.875rem', color: 'text.secondary' }} /></Tooltip> : null}
                 </Stack>
               </TableCell>)}
               <TableCell align="right" sx={headCellSx}>Actions</TableCell>
@@ -326,10 +326,10 @@ export function PayrollProcessingPage() {
           onRowsPerPageChange={(event) => { setPageSize(Number(event.target.value)); setPage(0) }}
           rowsPerPageOptions={ROWS_PER_PAGE_OPTIONS}
           labelRowsPerPage="Rows"
-          sx={{ borderTop: '1px solid', borderColor: 'divider', '& .MuiTablePagination-toolbar': { minHeight: 52, alignItems: 'center' }, '& .MuiTablePagination-selectLabel, & .MuiTablePagination-displayedRows': { m: 0 } }}
+          sx={{ borderTop: '1px solid', borderColor: 'divider', '& .MuiTablePagination-toolbar': { minHeight: '3.25rem', alignItems: 'center' }, '& .MuiTablePagination-selectLabel, & .MuiTablePagination-displayedRows': { m: 0 } }}
           slotProps={{ select: { inputProps: { 'aria-label': 'Rows per page' } } }}
         />
-      </> : <Box sx={{ minHeight: 170, display: 'grid', placeItems: 'center', borderTop: 1, borderColor: 'divider' }}><Typography color="text.secondary">Select a group and period, then choose Search.</Typography></Box>}
+      </> : <Box sx={{ minHeight: '10.625rem', display: 'grid', placeItems: 'center', borderTop: 1, borderColor: 'divider' }}><Typography color="text.secondary">Select a group and period, then choose Search.</Typography></Box>}
     </Paper>
 
     <Popover open={Boolean(filterAnchor)} anchorEl={filterAnchor} onClose={() => setFilterAnchor(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}>

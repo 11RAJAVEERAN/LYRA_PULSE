@@ -53,7 +53,7 @@ function scheduleDaysText(shift) {
         const active = workdays.has(weekday)
         return <Tooltip key={weekday} title={name}>
           <Box component="span" aria-label={`${name}: ${active ? 'working' : 'off'}`} sx={{
-            width: 20, height: 22, flex: '0 0 20px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+            width: 20, height: '1.375rem', flex: '0 0 20px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
             borderRadius: 0.75, bgcolor: active ? 'info.light' : 'action.hover', color: active ? 'text.primary' : 'text.secondary',
             fontSize: '0.75rem', lineHeight: 1, fontWeight: 700,
           }}>{letter}</Box>
@@ -242,8 +242,8 @@ export function ShiftAssignmentsPage() {
         <EmptyState compact title={normalizedSearch || status !== 'all' ? 'No employees match these filters' : 'No employees found'} description="Try changing the filters or clearing the search." />
       ) : (
         <TableContainer sx={{ overflowX: 'auto', maxHeight: 'max(calc(100vh - 300px), 448px)', '& .MuiTableHead-root .MuiTableCell-head': { position: 'sticky', top: 0, zIndex: 2 } }}>
-          <Table size="small" sx={{ minWidth: canAssign ? 1600 : 1550, tableLayout: 'fixed', '& .MuiTableBody-root .MuiTableRow-root': { height: 64, '& > .MuiTableCell-root': { py: 1.25, px: 1.5, fontSize: '0.875rem', verticalAlign: 'middle', whiteSpace: 'nowrap' } } }} aria-label="Employee shift assignments">
-            <TableHead><TableRow sx={{ bgcolor: 'info.light', height: 48 }}>
+          <Table size="small" sx={{ minWidth: canAssign ? 1600 : 1550, tableLayout: 'fixed', '& .MuiTableBody-root .MuiTableRow-root': { height: '4rem', '& > .MuiTableCell-root': { py: 1.25, px: 1.5, fontSize: '0.875rem', verticalAlign: 'middle', whiteSpace: 'nowrap' } } }} aria-label="Employee shift assignments">
+            <TableHead><TableRow sx={{ bgcolor: 'info.light', height: '3rem' }}>
               {canAssign ? <TableCell padding="checkbox" sx={{ width: 48 }}>
                 <Checkbox size="small" checked={allVisibleSelected} indeterminate={!allVisibleSelected && someVisibleSelected}
                   disabled={pageSelectable.length === 0} onChange={togglePageSelection} inputProps={{ 'aria-label': 'Select all employees on this page' }} />

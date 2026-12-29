@@ -55,7 +55,7 @@ export function AttendanceTable({ rows, loading, showDate, onOpen, sort, onSort,
 
   return (
     <TableContainer sx={{ border: 0, borderRadius: 0, maxHeight: 'min(690px, max(calc(100vh - 300px), 448px))', '& .MuiTableHead-root .MuiTableCell-head': { position: 'sticky', top: 0, zIndex: 2 } }}>
-      <Table size="small" sx={{ minWidth: 900, '& .MuiTableBody-root .MuiTableRow-root': { height: 64, '& > .MuiTableCell-root': { py: 1.25, px: 1.5, fontSize: '0.875rem', verticalAlign: 'middle', whiteSpace: 'nowrap' } } }} aria-label="Attendance records">
+      <Table size="small" sx={{ minWidth: 900, '& .MuiTableBody-root .MuiTableRow-root': { height: '4rem', '& > .MuiTableCell-root': { py: 1.25, px: { xs: 1, xl: 1.5 }, fontSize: '0.875rem', verticalAlign: 'middle', whiteSpace: 'nowrap' } } }} aria-label="Attendance records">
         <TableHead>
           <TableRow>
             {columns.map((column) => {

@@ -90,7 +90,8 @@ export function createAppTheme(mode = 'light') {
       lyra: palette.lyra,
     },
     shape: { borderRadius: radius.sm },
-    spacing: 8,
+    // rem-based so padding and gaps follow the root font size (1 unit = 8px at the 16px root).
+    spacing: (factor) => `${factor * 0.5}rem`,
     shadows,
     typography: { ...typography, fontFamily: typography.fontFamily },
     components: {
@@ -142,7 +143,7 @@ export function createAppTheme(mode = 'light') {
         defaultProps: { disableElevation: true },
         styleOverrides: {
           root: {
-            minHeight: 40,
+            minHeight: '2.5rem',
             borderRadius: radius.sm,
             paddingInline: 16,
             textTransform: 'none',
@@ -151,8 +152,8 @@ export function createAppTheme(mode = 'light') {
             transition: 'background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease',
             '&:focus-visible': { outline: `3px solid ${colors.focus}`, outlineOffset: 2 },
           },
-          sizeSmall: { minHeight: 32, paddingInline: 10 },
-          sizeLarge: { minHeight: 48, paddingInline: 20 },
+          sizeSmall: { minHeight: '2rem', paddingInline: 10 },
+          sizeLarge: { minHeight: '3rem', paddingInline: 20 },
           outlined: { borderColor: t.border, '&:hover': { borderColor: t.textSecondary } },
         },
         // Primary action: the same primary -> secondary gradient used by the Login and Save Details buttons.
@@ -250,7 +251,12 @@ export function createAppTheme(mode = 'light') {
       MuiTable: { styleOverrides: { root: { minWidth: 640 } } },
       MuiTableCell: {
         styleOverrides: {
-          root: { padding: '13px 16px', borderBottomColor: t.border },
+          root: {
+            padding: '0.8125rem 1rem',
+            borderBottomColor: t.border,
+            // Tighter columns on laptop widths so wide tables fit without clipping.
+            '@media (max-width: 1439.95px)': { paddingInline: '0.75rem' },
+          },
           head: {
             color: t.textSecondary,
             backgroundColor: t.muted,
@@ -265,7 +271,7 @@ export function createAppTheme(mode = 'light') {
       MuiTableRow: { styleOverrides: { root: { '&:last-child td': { borderBottom: 0 } } } },
       MuiChip: {
         styleOverrides: {
-          root: { height: 26, borderRadius: radius.chip, fontWeight: 500 },
+          root: { height: '1.625rem', borderRadius: radius.chip, fontWeight: 500 },
           label: { paddingInline: 9 },
         },
       },

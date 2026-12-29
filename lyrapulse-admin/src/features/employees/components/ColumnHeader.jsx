@@ -8,7 +8,7 @@ import { isFilterActive } from '../employeeColumns'
 export const headCellSx = {
   whiteSpace: 'nowrap',
   py: 1,
-  px: 1.5,
+  px: { xs: 1, xl: 1.5 },
   bgcolor: 'info.light',
   color: 'primary.main',
   fontSize: '0.8125rem',

@@ -234,14 +234,14 @@ export default function AttendanceMasterPage() {
           align-items: center;
           justify-content: space-between;
           flex-wrap: wrap;
-          gap: 12px;
-          margin-bottom: 14px;
+          gap: 0.75rem;
+          margin-bottom: 0.875rem;
         }
 
         .am-title {
           padding: 0;
           margin: 0;
-          font-size: 24px;
+          font-size: 1.5rem;
           font-weight: 700;
           letter-spacing: -0.015em;
           line-height: 1.25;
@@ -252,16 +252,16 @@ export default function AttendanceMasterPage() {
           display: flex;
           align-items: center;
           flex-wrap: wrap;
-          gap: 10px;
+          gap: 0.625rem;
         }
 
         .am-export-btn {
-          height: 40px;
-          padding: 0 16px;
+          height: 2.5rem;
+          padding: 0 1rem;
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          gap: 8px;
+          gap: 0.5rem;
           border: 1px solid transparent;
           border-radius: 8px;
           background: ${palette?.lyra?.primaryGradient || colors.primaryBlue || "#2563eb"};
@@ -294,7 +294,7 @@ export default function AttendanceMasterPage() {
 
         .am-filter-card {
           width: 100%;
-          margin-bottom: 16px;
+          margin-bottom: 1rem;
           background: ${colors.surface};
           border: 1px solid ${colors.border};
           border-radius: 12px;
@@ -315,25 +315,25 @@ export default function AttendanceMasterPage() {
           align-items: center;
           justify-content: space-between;
           flex-wrap: wrap;
-          gap: 12px;
-          padding: 16px 20px;
+          gap: 0.75rem;
+          padding: 1rem 1.25rem;
         }
 
         .am-filters {
           display: flex;
           align-items: center;
           flex-wrap: wrap;
-          gap: 8px;
+          gap: 0.5rem;
         }
 
         .am-date {
-          width: 300px;
+          width: 18.75rem;
           max-width: 100%;
-          height: 40px;
+          height: 2.5rem;
           display: flex;
           align-items: center;
-          gap: 10px;
-          padding: 0 12px;
+          gap: 0.625rem;
+          padding: 0 0.75rem;
           border: 1px solid ${colors.border};
           border-radius: 8px;
           background: ${colors.surface};
@@ -366,14 +366,14 @@ export default function AttendanceMasterPage() {
 
         .am-department {
           position: relative;
-          width: 220px;
-          height: 40px;
+          width: 13.75rem;
+          height: 2.5rem;
         }
 
         .am-department select {
           width: 100%;
           height: 100%;
-          padding: 0 36px 0 13px;
+          padding: 0 2.25rem 0 0.8125rem;
           appearance: none;
           border: 1px solid ${colors.border};
           border-radius: 8px;
@@ -398,12 +398,12 @@ export default function AttendanceMasterPage() {
         }
 
         .am-button {
-          height: 40px;
-          padding: 0 14px;
+          height: 2.5rem;
+          padding: 0 0.875rem;
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          gap: 8px;
+          gap: 0.5rem;
           border: 1px solid ${colors.border};
           border-radius: 8px;
           background: ${colors.surface};
@@ -439,10 +439,10 @@ export default function AttendanceMasterPage() {
         }
 
         .am-search-input {
-          height: 40px;
-          width: 190px;
+          height: 2.5rem;
+          width: 11.875rem;
           max-width: 100%;
-          padding: 0 12px;
+          padding: 0 0.75rem;
           border: 1px solid ${colors.border};
           border-radius: 8px;
           background: ${colors.surface};
@@ -474,7 +474,7 @@ export default function AttendanceMasterPage() {
           border-collapse: separate;
           border-spacing: 0;
           font-family: inherit;
-          font-size: 13px;
+          font-size: 0.8125rem;
           line-height: 1.4;
         }
 
@@ -482,13 +482,13 @@ export default function AttendanceMasterPage() {
           position: sticky;
           top: 0;
           z-index: 2;
-          height: 46px;
-          padding: 10px 14px;
+          height: 2.875rem;
+          padding: 0.625rem 0.875rem;
           background: ${colors.infoBackground};
           color: ${colors.primary};
           text-align: left;
           font-family: inherit;
-          font-size: 13px;
+          font-size: 0.8125rem;
           font-weight: 600;
           letter-spacing: 0;
           text-transform: none;
@@ -498,14 +498,14 @@ export default function AttendanceMasterPage() {
         }
 
         .am-table td {
-          height: 64px;
-          padding: 10px 12px;
+          height: 4rem;
+          padding: 0.625rem 0.75rem;
           color: ${colors.textPrimary};
           white-space: nowrap;
           background: ${colors.surface};
           border-bottom: 1px solid ${colors.border};
           font-family: inherit;
-          font-size: 14px;
+          font-size: 0.875rem;
           line-height: 1.35;
           vertical-align: middle;
         }
@@ -521,7 +521,7 @@ export default function AttendanceMasterPage() {
           width: 220px;
           min-width: 220px;
           max-width: 220px;
-          padding-right: 18px;
+          padding-right: 1.125rem;
           background: ${colors.surface};
         }
 
@@ -532,7 +532,7 @@ export default function AttendanceMasterPage() {
           width: 210px;
           min-width: 210px;
           max-width: 210px;
-          padding-right: 18px;
+          padding-right: 1.125rem;
           border-right: 1px solid ${colors.border};
           background: ${colors.surface};
           box-shadow: none;
@@ -556,7 +556,7 @@ export default function AttendanceMasterPage() {
           display: flex;
           align-items: center;
           justify-content: space-between;
-          gap: 12px;
+          gap: 0.75rem;
           border: 0;
           background: transparent;
           color: inherit;
@@ -573,7 +573,7 @@ export default function AttendanceMasterPage() {
         .am-sort-tools {
           display: inline-flex;
           align-items: center;
-          gap: 8px;
+          gap: 0.5rem;
           flex-shrink: 0;
           color: ${colors.textSecondary};
         }
@@ -585,15 +585,15 @@ export default function AttendanceMasterPage() {
 
         .am-employee-header-controls { display:flex; align-items:center; gap:3px; min-width:0; white-space:nowrap; }
         .am-employee-header-controls > span:first-child { margin-right:3px; }
-        .am-employee-header-divider { width:1px; height:14px; margin:0 2px; background:${colors.border}; }
-        .am-column-filter-search { width:100%; height:36px; padding:0 10px; border:1px solid ${colors.border}; border-radius:6px; color:${colors.textPrimary}; font:inherit; font-size:14px; outline:none; }
+        .am-employee-header-divider { width:1px; height:0.875rem; margin:0 2px; background:${colors.border}; }
+        .am-column-filter-search { width:100%; height:2.25rem; padding:0 0.625rem; border:1px solid ${colors.border}; border-radius:6px; color:${colors.textPrimary}; font:inherit; font-size:0.875rem; outline:none; }
         .am-column-filter-search:focus { border-color:${colors.primaryBlue}; box-shadow:0 0 0 3px ${colors.focusSubtle}; }
 
         .am-filter-icon {
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          padding-left: 8px;
+          padding-left: 0.5rem;
           border-left: 1px solid ${colors.border};
           flex-shrink: 0;
         }
@@ -617,45 +617,45 @@ export default function AttendanceMasterPage() {
         .am-status {
           display: inline-flex;
           align-items: center;
-          gap: 8px;
+          gap: 0.5rem;
           text-decoration: underline;
           text-underline-offset: 2px;
         }
 
         .am-status-dot {
           width: 9px;
-          height: 9px;
+          height: 0.5625rem;
           border: 2px solid ${colors.primaryBlue};
           border-radius: 50%;
           flex-shrink: 0;
         }
 
         .am-empty {
-          height: 100px !important;
+          height: 6.25rem !important;
           text-align: center;
           color: ${colors.textSecondary} !important;
         }
 
-        .am-error { margin: 0 0 12px; padding: 10px 14px; color: #9f1d1d; background: #fff1f0; border: 1px solid #f0b6b1; border-radius: 8px; }
+        .am-error { margin: 0 0 0.75rem; padding: 0.625rem 0.875rem; color: #9f1d1d; background: #fff1f0; border: 1px solid #f0b6b1; border-radius: 8px; }
 
         .am-footer {
           display: flex;
           align-items: center;
           justify-content: space-between;
           flex-wrap: wrap;
-          gap: 12px;
-          padding: 12px 20px;
+          gap: 0.75rem;
+          padding: 0.75rem 1.25rem;
           color: ${colors.textSecondary};
           font-size: ${typography.caption.fontSize};
           line-height: ${typography.caption.lineHeight};
           border-top: 1px solid ${colors.border};
         }
 
-        .am-pagination { display: flex; align-items: center; gap: 8px; }
-        .am-pagination button, .am-pagination select { min-height: 34px; padding: 0 10px; color: ${colors.textPrimary}; border: 1px solid ${colors.border}; border-radius: 6px; background: ${colors.surface}; font: inherit; cursor: pointer; }
+        .am-pagination { display: flex; align-items: center; gap: 0.5rem; }
+        .am-pagination button, .am-pagination select { min-height: 2.125rem; padding: 0 0.625rem; color: ${colors.textPrimary}; border: 1px solid ${colors.border}; border-radius: 6px; background: ${colors.surface}; font: inherit; cursor: pointer; }
         .am-pagination button[aria-current="page"] { color: white; background: ${colors.primaryBlue}; border-color: ${colors.primaryBlue}; }
         .am-pagination button:disabled { opacity: .5; cursor: default; }
-        .am-pagination label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+        .am-pagination label { display: flex; align-items: center; gap: 0.375rem; white-space: nowrap; }
 
         @media (max-width: 1100px) {
           .am-toolbar {
@@ -664,7 +664,7 @@ export default function AttendanceMasterPage() {
           }
 
           .am-filters {
-            gap: 10px;
+            gap: 0.625rem;
           }
         }
 
@@ -672,11 +672,11 @@ export default function AttendanceMasterPage() {
           .am-header {
             align-items: stretch;
             flex-direction: column;
-            margin-bottom: 12px;
+            margin-bottom: 0.75rem;
           }
 
           .am-title {
-            font-size: 20px;
+            font-size: 1.25rem;
             line-height: 1.25;
           }
 
@@ -686,15 +686,15 @@ export default function AttendanceMasterPage() {
 
           .am-export-btn {
             flex: 1;
-            padding: 0 12px;
+            padding: 0 0.75rem;
           }
 
           .am-filter-card {
-            margin-bottom: 12px;
+            margin-bottom: 0.75rem;
           }
 
           .am-toolbar {
-            padding: 12px 16px;
+            padding: 0.75rem 1rem;
           }
 
           .am-filters {
@@ -709,8 +709,8 @@ export default function AttendanceMasterPage() {
           }
 
           .am-date {
-            gap: 5px;
-            padding: 0 8px;
+            gap: 0.3125rem;
+            padding: 0 0.5rem;
           }
 
           .am-date input {
@@ -740,7 +740,7 @@ export default function AttendanceMasterPage() {
 
           .am-header {
             position: static;
-            margin-bottom: 10px;
+            margin-bottom: 0.625rem;
           }
 
           .am-filter-card {
@@ -761,19 +761,19 @@ export default function AttendanceMasterPage() {
 
           .am-table {
             min-width: 0;
-            font-size: 10px;
+            font-size: 0.625rem;
           }
 
           .am-table th {
             position: static;
             height: auto;
-            padding: 6px 4px;
+            padding: 0.375rem 0.25rem;
             print-color-adjust: exact;
           }
 
           .am-table td {
             height: auto;
-            padding: 7px 4px;
+            padding: 0.4375rem 0.25rem;
           }
 
           .am-table .am-employee,

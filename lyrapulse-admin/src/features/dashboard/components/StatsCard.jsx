@@ -18,8 +18,8 @@ export function StatsCard({ title, value, subtitle, trend, icon, tone = 'info', 
             sx={{
               display: 'grid',
               placeItems: 'center',
-              width: 36,
-              height: 36,
+              width: '2.25rem',
+              height: '2.25rem',
               borderRadius: 1,
               flexShrink: 0,
               backgroundColor: alpha(paletteTone.main, 0.1),
@@ -31,9 +31,9 @@ export function StatsCard({ title, value, subtitle, trend, icon, tone = 'info', 
         </Box>
 
         {loading ? (
-          <Skeleton variant="text" width={64} sx={{ fontSize: 28, mt: 0.5 }} aria-label={`Loading ${title}`} />
+          <Skeleton variant="text" width={64} sx={{ fontSize: '1.75rem', mt: 0.5 }} aria-label={`Loading ${title}`} />
         ) : (
-          <Typography sx={{ mt: 0.5, color: 'text.primary', fontSize: 28, lineHeight: 1.25, fontWeight: 700, letterSpacing: '-0.02em' }}>
+          <Typography sx={{ mt: 0.5, color: 'text.primary', fontSize: '1.75rem', lineHeight: 1.25, fontWeight: 700, letterSpacing: '-0.02em' }}>
             {value}
           </Typography>
         )}
@@ -44,10 +44,10 @@ export function StatsCard({ title, value, subtitle, trend, icon, tone = 'info', 
               label={trend}
               size="small"
               sx={{
-                height: 20,
+                height: '1.25rem',
                 backgroundColor: alpha(paletteTone.main, 0.1),
                 color: paletteTone.dark,
-                fontSize: 12,
+                fontSize: '0.75rem',
                 fontWeight: 500,
                 '& .MuiChip-label': { px: 0.75 },
               }}

@@ -10,8 +10,8 @@ export function EmptyState({ title, description, actionLabel, onAction, compact 
           sx={{
             display: 'grid',
             placeItems: 'center',
-            width: 52,
-            height: 52,
+            width: '3.25rem',
+            height: '3.25rem',
             borderRadius: 1.5,
             backgroundColor: 'info.light',
             color: 'info.main',

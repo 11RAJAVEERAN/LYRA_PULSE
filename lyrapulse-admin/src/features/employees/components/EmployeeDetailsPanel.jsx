@@ -46,7 +46,7 @@ const fullRow = { gridColumn: '1 / -1' }
 // Scoped to this drawer only: compact, consistent inputs that follow the Login screen's field look
 // (the border/hover/focus/error states and selection controls now come from theme.js).
 const formFieldStyles = {
-  '& .MuiInputBase-root:not(.MuiInputBase-multiline)': { minHeight: 44 },
+  '& .MuiInputBase-root:not(.MuiInputBase-multiline)': { minHeight: '2.75rem' },
   '& .MuiOutlinedInput-input::placeholder': { color: colors.textSecondary, opacity: 0.75 },
   '& .MuiInputLabel-root': { fontWeight: 500 },
   '& .MuiFormHelperText-root': { marginTop: 0.5, lineHeight: 1.35 },
@@ -234,7 +234,7 @@ export function EmployeeDetailsPanel({ open, employeeId, viewOnly = false, rows,
 
   const radioGroup = (name, label, choices, required, disabled) => (
     <FormControl error={Boolean(visibleError(name))} disabled={saving || viewOnly || disabled} sx={fullRow}>
-      <FormLabel id={`${name}-label`} required={required} sx={{ fontSize: 13, fontWeight: 500 }}>{label}</FormLabel>
+      <FormLabel id={`${name}-label`} required={required} sx={{ fontSize: '0.8125rem', fontWeight: 500 }}>{label}</FormLabel>
       <RadioGroup row aria-labelledby={`${name}-label`} name={name} value={form[name]} onChange={(event) => setValue(name, event.target.value)}>
         {choices.map(([value, text]) => <FormControlLabel key={value} value={value} control={<Radio size="small" />} label={text} />)}
       </RadioGroup>
@@ -375,7 +375,7 @@ export function EmployeeDetailsPanel({ open, employeeId, viewOnly = false, rows,
   )
 
   return (
-    <Drawer anchor="right" open={open} onClose={handleClose} slotProps={{ paper: { sx: { width: { xs: '100%', sm: 600, lg: 680 }, maxWidth: '100%' } }, backdrop: { sx: { backgroundColor: 'rgba(15, 23, 42, 0.32)' } } }}>
+    <Drawer anchor="right" open={open} onClose={handleClose} slotProps={{ paper: { sx: { width: { xs: '100%', sm: '37.5rem', lg: '42.5rem' }, maxWidth: '100%' } }, backdrop: { sx: { backgroundColor: 'rgba(15, 23, 42, 0.32)' } } }}>
       <Box component="form" onSubmit={save} noValidate sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, color: colors.textPrimary, ...formFieldStyles }}>
         <Box sx={{ bgcolor: colors.surface, px: 3, py: 1.75, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, borderBottom: `1px solid ${colors.border}` }}>
           <Box sx={{ minWidth: 0 }}>
@@ -410,7 +410,7 @@ export function EmployeeDetailsPanel({ open, employeeId, viewOnly = false, rows,
                 <Accordion key={section.id} expanded={expanded.includes(section.id)} onChange={() => toggleSection(section.id)} disableGutters square elevation={0}
                   sx={{ borderBottom: `1px solid ${colors.border}`, '&::before': { display: 'none' }, '&.Mui-expanded': { margin: 0 } }}>
                   <AccordionSummary expandIcon={<ChevronDown size={18} />} aria-controls={`${section.id}-content`} id={`${section.id}-header`}
-                    sx={{ px: 3, minHeight: 48, '&.Mui-expanded': { minHeight: 48 }, '&:hover': { bgcolor: colors.hover }, '&.Mui-focusVisible': { bgcolor: colors.selected }, '& .MuiAccordionSummary-content': { my: 1.25 }, '& .MuiAccordionSummary-expandIconWrapper': { color: colors.textSecondary } }}>
+                    sx={{ px: 3, minHeight: '3rem', '&.Mui-expanded': { minHeight: '3rem' }, '&:hover': { bgcolor: colors.hover }, '&.Mui-focusVisible': { bgcolor: colors.selected }, '& .MuiAccordionSummary-content': { my: 1.25 }, '& .MuiAccordionSummary-expandIconWrapper': { color: colors.textSecondary } }}>
                     <Typography sx={{ fontWeight: 600, fontSize: '0.9375rem' }}>{section.title}</Typography>
                   </AccordionSummary>
                   <AccordionDetails sx={{ p: 0 }} id={`${section.id}-content`}>

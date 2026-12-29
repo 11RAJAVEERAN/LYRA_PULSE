@@ -27,7 +27,7 @@ export function DocumentSlot({ label, stored, staged, error, busy, disabled, onP
         sx={{
           border: `1px dashed ${dragging ? colors.focus : error ? colors.error : colors.borderStrong}`,
           bgcolor: dragging ? colors.selected : colors.surfaceMuted,
-          borderRadius: 1.5, minHeight: 96, p: 1.25, minWidth: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column',
+          borderRadius: 1.5, minHeight: '6rem', p: 1.25, minWidth: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column',
           alignItems: 'center', justifyContent: 'center', textAlign: 'center', gap: 0.5,
         }}
       >
@@ -43,7 +43,7 @@ export function DocumentSlot({ label, stored, staged, error, busy, disabled, onP
           </>
         ) : (
           <>
-            <Box sx={{ width: 34, height: 34, borderRadius: '50%', bgcolor: colors.infoBackground, color: colors.primaryBlue, display: 'grid', placeItems: 'center' }}>
+            <Box sx={{ width: '2.125rem', height: '2.125rem', borderRadius: '50%', bgcolor: colors.infoBackground, color: colors.primaryBlue, display: 'grid', placeItems: 'center' }}>
               <Upload size={16} aria-hidden="true" />
             </Box>
             <Typography variant="caption" sx={{ fontWeight: 600 }}>Drag to Upload</Typography>

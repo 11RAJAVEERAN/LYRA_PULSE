@@ -25,7 +25,7 @@ function SectionCard({ title, action, children }) {
   return (
     <Card sx={{ height: '100%' }}>
       <CardContent sx={{ p: 2, '&:last-child': { pb: 2 }, height: '100%', display: 'flex', flexDirection: 'column', boxSizing: 'border-box' }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, mb: 2, minHeight: 24 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, mb: 2, minHeight: '1.5rem' }}>
           <Typography variant="h6" component="h2">
             {title}
           </Typography>
@@ -56,14 +56,14 @@ function DashboardKpi({ title, value, subtitle, icon: Icon, tone = 'info', loadi
       <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.5 }}>
           <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500 }}>{title}</Typography>
-          <Box aria-hidden="true" sx={{ display: 'grid', placeItems: 'center', width: 32, height: 32, flexShrink: 0, borderRadius: 1, bgcolor: isWarning ? color.light : alpha(color.main, 0.08), color: isWarning ? color.dark : color.main }}>
+          <Box aria-hidden="true" sx={{ display: 'grid', placeItems: 'center', width: '2rem', height: '2rem', flexShrink: 0, borderRadius: 1, bgcolor: isWarning ? color.light : alpha(color.main, 0.08), color: isWarning ? color.dark : color.main }}>
             <Icon size={17} />
           </Box>
         </Box>
         {loading ? (
-          <Skeleton variant="text" width={72} sx={{ fontSize: 28, mt: 0.5 }} aria-label={`Loading ${title}`} />
+          <Skeleton variant="text" width={72} sx={{ fontSize: '1.75rem', mt: 0.5 }} aria-label={`Loading ${title}`} />
         ) : (
-          <Typography sx={{ mt: 0.5, color: 'text.primary', fontSize: 28, lineHeight: 1.2, fontWeight: 700, letterSpacing: '-0.02em', fontVariantNumeric: 'tabular-nums' }}>
+          <Typography sx={{ mt: 0.5, color: 'text.primary', fontSize: '1.75rem', lineHeight: 1.2, fontWeight: 700, letterSpacing: '-0.02em', fontVariantNumeric: 'tabular-nums' }}>
             {value}
           </Typography>
         )}
@@ -101,7 +101,7 @@ function AttendanceOverview({ summary, loading }) {
 
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: { xs: 1, sm: 3 }, flexDirection: { xs: 'column', sm: 'row' }, flex: 1, minWidth: 0 }}>
-      <Box sx={{ width: 160, height: 160, position: 'relative', flexShrink: 0 }} aria-label={`${rate}% present out of ${total} employees`}>
+      <Box sx={{ width: '10rem', height: '10rem', position: 'relative', flexShrink: 0 }} aria-label={`${rate}% present out of ${total} employees`}>
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
             <Pie data={[{ name: 'Attendance', value: total }]} dataKey="value" cx="50%" cy="50%" innerRadius={49} outerRadius={63} fill={theme.palette.divider} isAnimationActive={false} />
@@ -111,12 +111,12 @@ function AttendanceOverview({ summary, loading }) {
             </Pie>
             <Tooltip
               formatter={(value, name) => [value, name]}
-              contentStyle={{ backgroundColor: theme.palette.background.paper, border: `1px solid ${theme.palette.divider}`, borderRadius: theme.shape.borderRadius, boxShadow: theme.shadows[2], fontSize: 12 }}
+              contentStyle={{ backgroundColor: theme.palette.background.paper, border: `1px solid ${theme.palette.divider}`, borderRadius: theme.shape.borderRadius, boxShadow: theme.shadows[2], fontSize: '0.75rem' }}
             />
           </PieChart>
         </ResponsiveContainer>
         <Box sx={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', pointerEvents: 'none' }}>
-          <Typography sx={{ fontSize: 25, lineHeight: 1.15, fontWeight: 700, color: 'info.main', fontVariantNumeric: 'tabular-nums' }}>{rate}%</Typography>
+          <Typography sx={{ fontSize: '1.5625rem', lineHeight: 1.15, fontWeight: 700, color: 'info.main', fontVariantNumeric: 'tabular-nums' }}>{rate}%</Typography>
           <Typography variant="caption" color="text.secondary">present</Typography>
         </Box>
       </Box>
@@ -127,7 +127,7 @@ function AttendanceOverview({ summary, loading }) {
           { label: 'Employees', value: total, color: 'text.primary' },
         ].map((item) => (
           <Box key={item.label} sx={{ minWidth: 0 }}>
-            <Typography sx={{ fontSize: 20, lineHeight: 1.25, fontWeight: 650, color: item.color, fontVariantNumeric: 'tabular-nums' }}>{item.value}</Typography>
+            <Typography sx={{ fontSize: '1.25rem', lineHeight: 1.25, fontWeight: 650, color: item.color, fontVariantNumeric: 'tabular-nums' }}>{item.value}</Typography>
             <Typography variant="caption" color="text.secondary" noWrap>{item.label}</Typography>
           </Box>
         ))}
@@ -144,17 +144,17 @@ function WeeklyAttendanceChart({ data }) {
 
   return (
     <Box sx={{ width: '100%', minWidth: 0 }}>
-      <Box sx={{ width: '100%', height: 190, minWidth: 0 }}>
+      <Box sx={{ width: '100%', height: '11.875rem', minWidth: 0 }}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -18 }} barGap={5}>
             <CartesianGrid vertical={false} stroke={theme.palette.divider} strokeDasharray="3 5" />
-            <XAxis dataKey="day" axisLine={false} tickLine={false} tick={{ fill: theme.palette.text.secondary, fontSize: 12 }} dy={8} />
-            <YAxis axisLine={false} tickLine={false} tick={{ fill: theme.palette.text.secondary, fontSize: 11 }} width={30} allowDecimals={false} />
+            <XAxis dataKey="day" axisLine={false} tickLine={false} tick={{ fill: theme.palette.text.secondary, fontSize: '0.75rem' }} dy={8} />
+            <YAxis axisLine={false} tickLine={false} tick={{ fill: theme.palette.text.secondary, fontSize: '0.6875rem' }} width={30} allowDecimals={false} />
             <Tooltip
               cursor={{ fill: alpha(theme.palette.info.main, 0.05) }}
               contentStyle={tooltipStyle}
-              labelStyle={{ color: theme.palette.text.primary, fontSize: 12, fontWeight: 600, marginBottom: 4 }}
-              itemStyle={{ fontSize: 12, padding: 0 }}
+              labelStyle={{ color: theme.palette.text.primary, fontSize: '0.75rem', fontWeight: 600, marginBottom: 4 }}
+              itemStyle={{ fontSize: '0.75rem', padding: 0 }}
               formatter={(value, name) => [value, name === 'present' ? 'Present' : 'Absent']}
             />
             <Bar dataKey="present" name="present" stackId="attendance" fill={presentColor} maxBarSize={20} />
@@ -180,7 +180,7 @@ function CompactEmpty({ icon: Icon, title, description }) {
     <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 0.5, py: 2, px: 2, textAlign: 'center' }}>
       <Box
         aria-hidden="true"
-        sx={{ display: 'grid', placeItems: 'center', width: 32, height: 32, borderRadius: 1, backgroundColor: 'action.hover', color: 'text.secondary', mb: 0.25 }}
+        sx={{ display: 'grid', placeItems: 'center', width: '2rem', height: '2rem', borderRadius: 1, backgroundColor: 'action.hover', color: 'text.secondary', mb: 0.25 }}
       >
         <Icon size={16} />
       </Box>
@@ -225,8 +225,8 @@ function QuickAction({ label, description, icon: Icon, to, disabledReason }) {
           sx={(theme) => ({
             display: 'grid',
             placeItems: 'center',
-            width: 32,
-            height: 32,
+            width: '2rem',
+            height: '2rem',
             flexShrink: 0,
             borderRadius: 1,
             backgroundColor: disabled ? theme.palette.action.hover : alpha(theme.palette.info.main, 0.1),
@@ -259,7 +259,7 @@ function RecentAttendanceList({ rows }) {
             {index > 0 ? <Divider sx={{ my: 1.25 }} /> : null}
             <Box sx={{ minWidth: 0, py: 0.25 }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, minWidth: 0 }}>
-                <Avatar src={employee.profile_photo ?? undefined} alt="" sx={{ width: 32, height: 32, fontSize: 12, bgcolor: 'action.selected', color: 'text.secondary' }}>
+                <Avatar src={employee.profile_photo ?? undefined} alt="" sx={{ width: '2rem', height: '2rem', fontSize: '0.75rem', bgcolor: 'action.selected', color: 'text.secondary' }}>
                   {initials(employee.name)}
                 </Avatar>
                 <Box sx={{ minWidth: 0, flex: 1 }}>

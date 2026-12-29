@@ -18,7 +18,7 @@ const readOneTimeToken = (data, field) => {
 
 // Same button styles as the "Enable…" / "Disable…" buttons on the Attendance Permission page.
 const baseActionButtonSx = (theme) => ({
-  height: 30, px: 1.5, fontSize: theme.typography.caption.fontSize, borderRadius: '8px', textTransform: 'none', fontWeight: 500,
+  height: '1.875rem', px: 1.5, fontSize: theme.typography.caption.fontSize, borderRadius: '8px', textTransform: 'none', fontWeight: 500,
 })
 const containedActionButtonSx = (theme) => ({
   ...baseActionButtonSx(theme),
@@ -33,7 +33,7 @@ const outlinedActionButtonSx = (theme) => ({
 // Same toggle as the switches on the Attendance Permission page (34x20, 14px thumb).
 const switchSx = (theme) => ({
   width: 34,
-  height: 20,
+  height: '1.25rem',
   p: 0,
   display: 'flex',
   '& .MuiSwitch-switchBase': {
@@ -205,7 +205,7 @@ export function DevicesPage() {
           <MenuItem value="">Select current device</MenuItem>
           {devices.filter(d => String(d.branch_id) === String(form.branch_id) && d.is_active).map(d => <MenuItem key={d.device_id} value={d.device_id}>{d.name || d.device_id}</MenuItem>)}
         </TextField> : null}
-        <Button type="submit" variant="contained" disabled={provisioning} sx={{ minWidth: 118, minHeight: 56, whiteSpace: 'nowrap' }}>{provisioning ? <CircularProgress size={18} color="inherit" /> : 'Provision'}</Button>
+        <Button type="submit" variant="contained" disabled={provisioning} sx={{ minWidth: 118, minHeight: '3.5rem', whiteSpace: 'nowrap' }}>{provisioning ? <CircularProgress size={18} color="inherit" /> : 'Provision'}</Button>
       </Stack>
     </Paper>
     <Paper variant="outlined" sx={{ overflow: 'hidden', minWidth: 0, maxWidth: '100%' }}>
@@ -221,7 +221,7 @@ export function DevicesPage() {
             </TableRow>
           </TableHead>
           <TableBody>
-            {devices.map(d => <TableRow key={d.device_id} hover sx={{ height: 64, '& td': { py: 1.25, px: 1.5, fontSize: '0.875rem', verticalAlign: 'middle', whiteSpace: 'nowrap' } }}>
+            {devices.map(d => <TableRow key={d.device_id} hover sx={{ height: '4rem', '& td': { py: 1.25, px: 1.5, fontSize: '0.875rem', verticalAlign: 'middle', whiteSpace: 'nowrap' } }}>
               <TableCell><Primary>{d.name || d.device_id}</Primary><Secondary>{d.device_id}</Secondary></TableCell>
               <TableCell>{d.branch_name}</TableCell>
               <TableCell>{d.is_active ? 'Yes' : 'No'}</TableCell>

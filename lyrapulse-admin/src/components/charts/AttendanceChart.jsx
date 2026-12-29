@@ -6,7 +6,7 @@ export function AttendanceChart({ data }) {
   const theme = useTheme()
   const presentColor = theme.palette.info.main
   const absentColor = theme.palette.error.main
-  const axisTick = { fill: theme.palette.text.secondary, fontSize: 12 }
+  const axisTick = { fill: theme.palette.text.secondary, fontSize: '0.75rem' }
   const legend = [
     { label: 'Present', color: presentColor },
     { label: 'Absent', color: absentColor },
@@ -14,7 +14,7 @@ export function AttendanceChart({ data }) {
 
   return (
     <Box sx={{ width: '100%' }}>
-      <Box sx={{ width: '100%', height: 280 }}>
+      <Box sx={{ width: '100%', height: '17.5rem' }}>
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
             <defs>
@@ -40,8 +40,8 @@ export function AttendanceChart({ data }) {
                 boxShadow: theme.shadows[3],
                 padding: '8px 12px',
               }}
-              labelStyle={{ color: theme.palette.text.primary, fontSize: 12, fontWeight: 600, marginBottom: 4 }}
-              itemStyle={{ fontSize: 12, fontWeight: 500, padding: 0 }}
+              labelStyle={{ color: theme.palette.text.primary, fontSize: '0.75rem', fontWeight: 600, marginBottom: 4 }}
+              itemStyle={{ fontSize: '0.75rem', fontWeight: 500, padding: 0 }}
               formatter={(value, name) => [value, name === 'present' ? 'Present' : 'Absent']}
             />
 

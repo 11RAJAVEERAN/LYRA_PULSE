@@ -139,7 +139,7 @@ export function AttendancePage() {
           onPageChange={(_event, nextPage) => setPageState({ key: filterKey, page: nextPage + 1 })}
           onRowsPerPageChange={(event) => setPageSize(Number(event.target.value))}
           labelRowsPerPage="Rows"
-          sx={{ borderTop: '1px solid', borderColor: 'divider', '& .MuiTablePagination-toolbar': { minHeight: 52, alignItems: 'center' }, '& .MuiTablePagination-selectLabel, & .MuiTablePagination-displayedRows': { m: 0 } }}
+          sx={{ borderTop: '1px solid', borderColor: 'divider', '& .MuiTablePagination-toolbar': { minHeight: '3.25rem', alignItems: 'center' }, '& .MuiTablePagination-selectLabel, & .MuiTablePagination-displayedRows': { m: 0 } }}
           slotProps={{ select: { inputProps: { 'aria-label': 'Rows per page' } } }}
         />
       </Paper>
