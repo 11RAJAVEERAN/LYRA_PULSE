@@ -14,11 +14,13 @@ class AttendanceDayModel {
   final Map<String, dynamic> raw;
 
   int? get workingSeconds => _asInt(raw['working_seconds']);
+  int? get creditedWorkingSeconds => _asInt(raw['credited_working_seconds']);
   bool get hasCheckIn =>
-      checkIn != null ||
+      _parseDateTime(checkIn) != null ||
       sessions.any(
         (session) =>
-            _asText(session['check_in_at'] ?? session['check_in']) != null,
+            _parseDateTime(session['check_in_at'] ?? session['check_in']) !=
+            null,
       );
   bool get hasOpenSession {
     final daySessions = sessions;

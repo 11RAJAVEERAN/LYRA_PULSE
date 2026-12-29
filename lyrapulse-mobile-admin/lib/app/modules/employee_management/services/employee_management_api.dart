@@ -150,6 +150,28 @@ class EmployeeManagementApi {
     return response.data;
   }
 
+  Future<dynamic> getLeaveApprovals({
+    required int page,
+    required int pageSize,
+    required String search,
+  }) async {
+    final response = await _dio.get(
+      ApiEndpoints.leaveApprovals,
+      queryParameters: {
+        'status': 'APPROVED',
+        'page': page,
+        'page_size': pageSize,
+        'search': search,
+      },
+    );
+    return response.data;
+  }
+
+  Future<dynamic> getAttendanceHolidays() async {
+    final response = await _dio.get(ApiEndpoints.attendanceHolidays);
+    return response.data;
+  }
+
   Future<dynamic> addAttendancePunch({
     required int employeeId,
     required int branchId,
@@ -194,12 +216,12 @@ class EmployeeManagementApi {
     return response.data;
   }
 
-  Future<dynamic> removeFullDayAdjustment({
+  Future<dynamic> removeAttendanceAdjustment({
     required int employeeId,
     required String attendanceDate,
   }) async {
     final response = await _dio.delete(
-      ApiEndpoints.attendanceFullDayAdjustment(employeeId, attendanceDate),
+      ApiEndpoints.attendanceAdjustment(employeeId, attendanceDate),
     );
     return response.data;
   }

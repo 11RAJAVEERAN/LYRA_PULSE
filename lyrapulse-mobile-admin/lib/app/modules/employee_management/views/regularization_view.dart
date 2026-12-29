@@ -47,12 +47,14 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
               ? day?.classificationDisplay ?? 'Full Day'
               : calendarCategory == 'present'
                   ? 'Present'
-                  : calendarStatusIsPrimary
-                      ? calendarStatus ?? 'No attendance record'
-                      : _readText(details['status']) ??
-                          calendarStatus ??
-                          day?.status ??
-                          'No attendance record';
+                  : calendarCategory == 'absent'
+                      ? 'Absent'
+                      : calendarStatusIsPrimary
+                          ? calendarStatus ?? 'No attendance record'
+                          : _readText(details['status']) ??
+                              calendarStatus ??
+                              day?.status ??
+                              'No attendance record';
           final statusColor = _statusColor(status);
 
           return RefreshIndicator(
@@ -261,14 +263,14 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
               ),
             ),
           ),
-          if (fullDayRegularized)
+          if (controller.hasSelectedAttendanceAdjustment)
             Tooltip(
-              message: 'Remove Full Day attendance',
+              message: 'Delete attendance correction',
               child: IconButton(
                 onPressed: canEdit && !controller.isAttendanceActionBusy.value
-                    ? () => _confirmRemoveFullDay(context)
+                    ? () => _confirmRemoveAttendanceAdjustment(context)
                     : null,
-                tooltip: 'Remove Full Day attendance',
+                tooltip: 'Delete attendance correction',
                 icon: controller.isAttendanceActionBusy.value
                     ? const SizedBox(
                         width: 20,
@@ -782,18 +784,22 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
     );
   }
 
-  Future<void> _confirmRemoveFullDay(BuildContext context) async {
+  Future<void> _confirmRemoveAttendanceAdjustment(
+    BuildContext context,
+  ) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(
-          'Remove Full Day?',
+          'Delete Attendance Correction?',
           style: _inter(
             AppTextStyles.cardTitle.copyWith(color: AppColors.employeeInk),
           ),
         ),
         content: Text(
-          'Are you sure you want to remove the Full Day attendance marking?',
+          'This removes the manual correction and reloads the original '
+          'attendance state. Existing punches and approved Leave records '
+          'will not be deleted.',
           style: _inter(
             AppTextStyles.body.copyWith(color: AppColors.textSecondary),
           ),
@@ -822,7 +828,7 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
       ),
     );
     if (confirmed == true) {
-      await controller.removeFullDayRegularization();
+      await controller.removeSelectedAttendanceAdjustment();
     }
   }
 
@@ -974,6 +980,12 @@ class _QuickActionsSheetState extends State<_QuickActionsSheet> {
   @override
   Widget build(BuildContext context) {
     final canEdit = widget.controller.canEditSelectedDate;
+    final selectedDate = widget.controller.selectedDate.value;
+    final leaveDate = selectedDate == null
+        ? null
+        : DateTime(selectedDate.year, selectedDate.month, selectedDate.day);
+    final hasApprovedLeave = leaveDate != null &&
+        widget.controller.approvedLeaveDates.contains(leaveDate);
     return DraggableScrollableSheet(
       expand: false,
       initialChildSize: .8,
@@ -1056,6 +1068,28 @@ class _QuickActionsSheetState extends State<_QuickActionsSheet> {
               controller: scrollController,
               padding: const EdgeInsets.fromLTRB(18, 8, 18, 16),
               children: [
+                if (hasApprovedLeave) ...[
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppColors.warningBackground,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.warning),
+                    ),
+                    child: Text(
+                      'HR-approved Leave remains on record. Saving Full Day '
+                      'or Absent changes only the attendance classification; '
+                      'Delete restores Leave.',
+                      style: _inter(
+                        AppTextStyles.bodySmall.copyWith(
+                          color: AppColors.warningDark,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                ],
                 _sectionLabel('ATTENDANCE'),
                 const SizedBox(height: 10),
                 _OptionTile(
@@ -1229,7 +1263,7 @@ class _QuickActionsSheetState extends State<_QuickActionsSheet> {
                                 ),
                               )
                             : Text(
-                                'Done',
+                                'Save',
                                 style: _inter(
                                   AppTextStyles.button.copyWith(
                                     fontWeight: FontWeight.w600,

@@ -82,7 +82,7 @@ class EmployeeManagementSerializer(serializers.ModelSerializer):
                   # Basic details
                   "display_name", "employee_type", "door_lock_permission", "pf_number", "uan_number", "esic_number", "address",
                   # Personal information
-                  "date_of_birth",
+                  "date_of_birth", "gender",
                   # Emergency contact
                   "emergency_contact_number", "emergency_contact_name", "emergency_contact_relation", "emergency_contact_address",
                   # Salary + bank (sensitive)

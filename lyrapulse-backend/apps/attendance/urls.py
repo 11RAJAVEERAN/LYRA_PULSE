@@ -10,8 +10,8 @@ from .views import (
 )
 from .device_views import AdminManualAttendanceView, FingerprintAttendanceEventView
 from .bulk_adjustment_api import (
-    AttendanceAdjustmentBulkUpdateView, AttendanceAdjustmentCodesView, AttendanceAdjustmentExportView,
-    AttendanceAdjustmentGridView, FullDayAdjustmentDeleteView,
+    AttendanceAdjustmentBulkUpdateView, AttendanceAdjustmentCodesView, AttendanceAdjustmentDeleteView,
+    AttendanceAdjustmentExportView, AttendanceAdjustmentGridView,
 )
 from .attendance_log_views import AttendanceLogView, AttendancePunchCreateView, AttendancePunchUpdateView
 from .policy_views import (
@@ -67,7 +67,7 @@ urlpatterns = [
     path("admin/bulk-adjustments/save/", AttendanceAdjustmentBulkUpdateView.as_view(), name="attendance-bulk-adjustments-save"),
     path(
         "admin/<int:employee_id>/adjustments/<str:attendance_date>/",
-        FullDayAdjustmentDeleteView.as_view(),
+        AttendanceAdjustmentDeleteView.as_view(),
         name="attendance-admin-full-day-adjustment-delete",
     ),
     path("admin/bulk-adjustments/export/", AttendanceAdjustmentExportView.as_view(), name="attendance-bulk-adjustments-export"),

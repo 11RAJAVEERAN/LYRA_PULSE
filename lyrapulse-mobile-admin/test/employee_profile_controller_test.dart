@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:lyra_admin/app/modules/employee_management/controllers/employee_profile_controller.dart';
 import 'package:lyra_admin/app/modules/employee_management/services/employee_management_api.dart';
+import 'package:lyra_admin/app/modules/employee_management/views/employee_profile_tabs.dart';
 import 'package:lyra_admin/app/modules/employee_management/views/employee_profile_view.dart';
 
 void main() {
@@ -81,6 +82,56 @@ void main() {
     expect(api.requestedEmployeeIds, [42, 42]);
     expect(controller.profile.value?.data['display_name'], 'Ada L.');
     expect(controller.isEditing.value, isFalse);
+    Get.closeAllSnackbars();
+    await tester.pumpAndSettle();
+    controller.onClose();
+  });
+
+  testWidgets('selects, retains, PATCHes, and reloads the backend gender',
+      (tester) async {
+    final api = _EmployeeProfileApiFake();
+    final controller = EmployeeProfileController(api, employeeId: 42);
+    Get.put<EmployeeProfileController>(controller);
+
+    await tester.pumpWidget(
+      const GetMaterialApp(
+        home: Scaffold(body: EmployeeProfileTabs()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    controller.beginEditing();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('gender-dropdown')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Male').last);
+    await tester.pumpAndSettle();
+
+    expect(controller.editValues['gender'], 'MALE');
+    expect(find.text('Male'), findsOneWidget);
+
+    final contactTab = find.text('Contact Details').first;
+    await tester.ensureVisible(contactTab);
+    await tester.tap(contactTab);
+    await tester.pumpAndSettle();
+    final basicTab = find.text('Basic Details').first;
+    await tester.ensureVisible(basicTab);
+    await tester.tap(basicTab);
+    await tester.pumpAndSettle();
+    expect(controller.editValues['gender'], 'MALE');
+    expect(find.text('Male'), findsOneWidget);
+
+    await controller.saveProfile();
+    await tester.pumpAndSettle();
+    expect(api.patchBody?['gender'], 'MALE');
+    expect(api.requestedEmployeeIds, [42, 42]);
+    expect(controller.profile.value?.data['gender'], 'MALE');
+
+    controller.beginEditing();
+    await tester.pumpAndSettle();
+    expect(controller.editValues['gender'], 'MALE');
+    expect(find.text('Male'), findsOneWidget);
+
     Get.closeAllSnackbars();
     await tester.pumpAndSettle();
     controller.onClose();

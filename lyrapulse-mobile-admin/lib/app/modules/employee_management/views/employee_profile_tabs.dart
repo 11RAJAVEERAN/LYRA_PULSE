@@ -1,11 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_text_styles.dart';
 import '../controllers/employee_profile_controller.dart';
 import '../widgets/employee_profile_field.dart';
 import '../widgets/employee_profile_section.dart';
+
+const _sensitiveMessage =
+    'Sensitive details are not available for this account.';
+
+TextStyle _inter(double size, FontWeight weight, Color color) =>
+    GoogleFonts.inter(fontSize: size, fontWeight: weight, color: color);
+
+TextStyle get _bodyStyle => _inter(14, FontWeight.w500, AppColors.textPrimary);
+
+TextStyle get _hintStyle =>
+    _inter(12, FontWeight.w400, AppColors.textSecondary);
 
 class EmployeeProfileTabs extends GetView<EmployeeProfileController> {
   const EmployeeProfileTabs({super.key});
@@ -14,12 +25,13 @@ class EmployeeProfileTabs extends GetView<EmployeeProfileController> {
     _ProfileSectionSpec(
       title: 'Basic Details',
       fields: [
-        _ProfileFieldSpec('Employee Code', 'employee_code'),
-        _ProfileFieldSpec('Gender', 'gender'),
-        _ProfileFieldSpec('Full Name', 'name'),
+        _ProfileFieldSpec('Employee Code', 'employee_code', isRequired: true),
+        _ProfileFieldSpec('Gender', 'gender', isRequired: true),
+        _ProfileFieldSpec('Full Name', 'name', isRequired: true),
         _ProfileFieldSpec('Display Name', 'display_name'),
-        _ProfileFieldSpec('Mobile Number', 'phone_number'),
-        _ProfileFieldSpec('Email', 'email'),
+        _ProfileFieldSpec('Mobile Number', 'phone_number',
+            icon: Icons.call_outlined),
+        _ProfileFieldSpec('Email', 'email', icon: Icons.mail_outline),
         _ProfileFieldSpec('Date of Birth', 'date_of_birth'),
         _ProfileFieldSpec('Address', 'address'),
       ],
@@ -29,7 +41,8 @@ class EmployeeProfileTabs extends GetView<EmployeeProfileController> {
       fields: [
         _ProfileFieldSpec('Emergency Contact Name', 'emergency_contact_name'),
         _ProfileFieldSpec(
-            'Emergency Contact Number', 'emergency_contact_number'),
+            'Emergency Contact Number', 'emergency_contact_number',
+            icon: Icons.call_outlined),
         _ProfileFieldSpec('Relationship', 'emergency_contact_relation'),
       ],
     ),
@@ -74,25 +87,7 @@ class EmployeeProfileTabs extends GetView<EmployeeProfileController> {
       length: _sections.length,
       child: Column(
         children: [
-          Container(
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.surfaceBorder),
-            ),
-            child: TabBar(
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
-              labelColor: AppColors.secondary,
-              unselectedLabelColor: AppColors.textSecondary,
-              indicatorColor: AppColors.secondary,
-              dividerColor: AppColors.transparent,
-              labelStyle: AppTextStyles.label,
-              tabs: [
-                for (final section in _sections) Tab(text: section.title),
-              ],
-            ),
-          ),
+          Builder(builder: _pillTabs),
           const SizedBox(height: 8),
           Expanded(
             child: TabBarView(
@@ -106,37 +101,81 @@ class EmployeeProfileTabs extends GetView<EmployeeProfileController> {
     );
   }
 
+  Widget _pillTabs(BuildContext context) {
+    final tabController = DefaultTabController.of(context);
+    return AnimatedBuilder(
+      animation: tabController,
+      builder: (context, _) => TabBar(
+        isScrollable: true,
+        tabAlignment: TabAlignment.start,
+        padding: EdgeInsets.zero,
+        labelPadding: const EdgeInsets.only(right: 8),
+        indicator: const BoxDecoration(),
+        dividerColor: AppColors.transparent,
+        overlayColor: WidgetStateProperty.all(AppColors.transparent),
+        tabs: [
+          for (var i = 0; i < _sections.length; i++)
+            _pill(_sections[i].title, tabController.index == i),
+        ],
+      ),
+    );
+  }
+
+  Widget _pill(String title, bool selected) {
+    return Tab(
+      height: 44,
+      child: Container(
+        height: 40,
+        padding: const EdgeInsets.symmetric(horizontal: 18),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? AppColors.primary : AppColors.surface,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(
+            color: selected ? AppColors.primary : AppColors.surfaceBorder,
+          ),
+        ),
+        child: Text(
+          title,
+          style: _inter(
+            13,
+            FontWeight.w600,
+            selected ? AppColors.surface : AppColors.textPrimary,
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _sectionPage(_ProfileSectionSpec section, BuildContext context) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.only(top: 8, bottom: 24),
+      padding: const EdgeInsets.only(top: 4, bottom: 24),
       child: Obx(() {
         final canViewSensitive = controller.canViewSensitive;
         final visibleFields = section.fields
-            .where(
-              (field) => !field.isSensitive || canViewSensitive,
-            )
+            .where((field) => !field.isSensitive || canViewSensitive)
             .toList();
+        final hasHidden = visibleFields.length < section.fields.length;
+
+        if (!controller.isEditing.value) {
+          return _detailsCard(visibleFields, hasHidden);
+        }
+
         if (visibleFields.isEmpty) {
           return EmployeeProfileSection(
             title: section.title,
-            child: Text(
-              'Sensitive details are not available for this account.',
-              style: AppTextStyles.bodySmall,
-            ),
+            child: Text(_sensitiveMessage, style: _hintStyle),
           );
         }
         return EmployeeProfileSection(
           title: section.title,
           child: Column(
             children: [
-              for (final field in visibleFields) _profileField(field, context),
-              if (visibleFields.length < section.fields.length)
+              for (final field in visibleFields) _editField(field, context),
+              if (hasHidden)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    'Sensitive details are not available for this account.',
-                    style: AppTextStyles.bodySmall,
-                  ),
+                  child: Text(_sensitiveMessage, style: _hintStyle),
                 ),
             ],
           ),
@@ -145,7 +184,100 @@ class EmployeeProfileTabs extends GetView<EmployeeProfileController> {
     );
   }
 
-  Widget _profileField(_ProfileFieldSpec field, BuildContext context) {
+  // View mode card
+  Widget _detailsCard(List<_ProfileFieldSpec> fields, bool hasHidden) {
+    if (controller.profile.value == null) return const SizedBox.shrink();
+
+    final rows = <Widget>[];
+    for (var i = 0; i < fields.length; i++) {
+      final field = fields[i];
+      if (field.key == 'employee_code' &&
+          i + 1 < fields.length &&
+          fields[i + 1].key == 'gender') {
+        rows.add(
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: _detail(field)),
+              const SizedBox(width: 12),
+              Expanded(child: _detail(fields[i + 1])),
+            ],
+          ),
+        );
+        i++;
+      } else {
+        rows.add(_detail(field));
+      }
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0)
+              const Divider(height: 1, color: AppColors.surfaceBorder),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              child: rows[i],
+            ),
+          ],
+          if (hasHidden)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              child: Text(_sensitiveMessage, style: _hintStyle),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _detail(_ProfileFieldSpec field) {
+    final value = controller.displayValue(field.key) ?? '';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text.rich(
+          TextSpan(
+            text: field.label.toUpperCase(),
+            style: _inter(11, FontWeight.w500, AppColors.textSecondary)
+                .copyWith(letterSpacing: 0.8),
+            children: [
+              if (field.isRequired)
+                const TextSpan(
+                  text: ' *',
+                  style: TextStyle(color: AppColors.error),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            if (field.icon != null) ...[
+              Icon(field.icon, size: 18, color: AppColors.textSecondary),
+              const SizedBox(width: 10),
+            ],
+            Expanded(
+              child: Text(
+                value.trim().isEmpty ? '-' : value,
+                style: _inter(15, FontWeight.w600, AppColors.textPrimary),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  // Edit mode field
+  Widget _editField(_ProfileFieldSpec field, BuildContext context) {
     return Obx(() {
       final profile = controller.profile.value;
       if (profile == null) return const SizedBox.shrink();
@@ -153,10 +285,8 @@ class EmployeeProfileTabs extends GetView<EmployeeProfileController> {
         return const SizedBox.shrink();
       }
 
-      final editing = controller.isEditing.value;
-      final canEdit = editing &&
-          (!field.isSensitive ||
-              (controller.canViewSensitive && controller.canChangeSensitive));
+      final canEdit = !field.isSensitive ||
+          (controller.canViewSensitive && controller.canChangeSensitive);
       final value = controller.displayValue(field.key);
       return EmployeeProfileField(
         label: field.label,
@@ -181,14 +311,7 @@ class EmployeeProfileTabs extends GetView<EmployeeProfileController> {
           ],
         );
       case 'gender':
-        return _choiceEditor(
-          field.key,
-          const [
-            ('MALE', 'Male'),
-            ('FEMALE', 'Female'),
-            ('OTHER', 'Other'),
-          ],
-        );
+        return _genderEditor();
       case 'salary_type':
         return _choiceEditor(
           field.key,
@@ -218,7 +341,7 @@ class EmployeeProfileTabs extends GetView<EmployeeProfileController> {
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Text(
                   'Current masked account: $currentValue',
-                  style: AppTextStyles.bodySmall,
+                  style: _hintStyle,
                 ),
               ),
             _textEditor(
@@ -264,7 +387,7 @@ class EmployeeProfileTabs extends GetView<EmployeeProfileController> {
           : TextCapitalization.none,
       onChanged: (value) => controller.onTextChanged(field, value),
       validator: (_) => controller.validateField(field),
-      style: AppTextStyles.body,
+      style: _bodyStyle,
       decoration: _inputDecoration(label, helperText: helperText),
     );
   }
@@ -277,7 +400,7 @@ class EmployeeProfileTabs extends GetView<EmployeeProfileController> {
       enabled: !controller.isSaving.value,
       onTap: () => controller.selectDate(context, field),
       validator: (_) => controller.validateField(field),
-      style: AppTextStyles.body,
+      style: _bodyStyle,
       decoration: _inputDecoration(
         field == 'date_of_birth' ? 'Date of Birth' : 'Date of Joining',
         suffixIcon: const Icon(Icons.calendar_month_outlined),
@@ -304,8 +427,44 @@ class EmployeeProfileTabs extends GetView<EmployeeProfileController> {
           ? null
           : (value) => controller.setValue(field, value ?? ''),
       validator: (_) => controller.validateField(field),
-      style: AppTextStyles.body,
+      style: _bodyStyle,
       decoration: _inputDecoration('Select ${_label(field)}'),
+    );
+  }
+
+  Widget _genderEditor() {
+    const choices = [
+      ('MALE', 'Male'),
+      ('FEMALE', 'Female'),
+      ('OTHER', 'Other'),
+    ];
+    final rawValue = controller.editValues['gender'];
+    final currentValue = rawValue is String ? rawValue : null;
+    final selectedValue = choices.any((choice) => choice.$1 == currentValue)
+        ? currentValue
+        : null;
+
+    return InputDecorator(
+      decoration: _inputDecoration('Select gender').copyWith(
+        errorText: controller.fieldErrors['gender'],
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<String>(
+          key: const ValueKey('gender-dropdown'),
+          value: selectedValue,
+          isExpanded: true,
+          items: [
+            for (final choice in choices)
+              DropdownMenuItem(value: choice.$1, child: Text(choice.$2)),
+          ],
+          onChanged: controller.isSaving.value
+              ? null
+              : (value) {
+                  if (value != null) controller.setValue('gender', value);
+                },
+          style: _bodyStyle,
+        ),
+      ),
     );
   }
 
@@ -334,7 +493,7 @@ class EmployeeProfileTabs extends GetView<EmployeeProfileController> {
           ? null
           : (value) => controller.setValue(field, value ?? ''),
       validator: (_) => controller.validateField(field),
-      style: AppTextStyles.body,
+      style: _bodyStyle,
       decoration: _inputDecoration('Select ${_label(field)}'),
     );
   }
@@ -342,10 +501,7 @@ class EmployeeProfileTabs extends GetView<EmployeeProfileController> {
   Widget _booleanEditor(String field) {
     return SwitchListTile(
       contentPadding: EdgeInsets.zero,
-      title: Text(
-        'Allow door lock access',
-        style: AppTextStyles.body,
-      ),
+      title: Text('Allow door lock access', style: _bodyStyle),
       value: controller.editValues[field] == true,
       onChanged: controller.isSaving.value
           ? null
@@ -359,24 +515,22 @@ class EmployeeProfileTabs extends GetView<EmployeeProfileController> {
     String? helperText,
     Widget? suffixIcon,
   }) {
+    OutlineInputBorder border(Color color) => OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: color),
+        );
+
     return InputDecoration(
       labelText: label,
+      labelStyle: _inter(14, FontWeight.w400, AppColors.textSecondary),
       helperText: helperText,
+      helperStyle: _hintStyle,
       suffixIcon: suffixIcon,
       filled: true,
       fillColor: AppColors.surfaceMuted,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.border),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.border),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.secondary),
-      ),
+      border: border(AppColors.border),
+      enabledBorder: border(AppColors.border),
+      focusedBorder: border(AppColors.secondary),
     );
   }
 
@@ -402,9 +556,13 @@ class _ProfileFieldSpec {
     this.label,
     this.key, {
     this.isSensitive = false,
+    this.isRequired = false,
+    this.icon,
   });
 
   final String label;
   final String key;
   final bool isSensitive;
+  final bool isRequired;
+  final IconData? icon;
 }

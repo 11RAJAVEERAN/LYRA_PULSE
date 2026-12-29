@@ -4,6 +4,7 @@ from io import BytesIO
 from django.utils import timezone
 from openpyxl import load_workbook
 
+from apps.leaves.models import LeaveRequest
 from apps.shifts.models import AssignmentWeekOff, Shift, ShiftAssignment
 
 from .models import Attendance, AttendanceAdjustment, AttendanceAdjustmentAudit
@@ -54,6 +55,10 @@ class BulkAttendanceAdjustmentApiTests(AdminAttendanceTestCase):
 
     def test_full_day_regularization_can_be_removed_without_deleting_punches(self):
         check_in = self.arun_att.check_in_at
+        attendance_count = Attendance.objects.filter(
+            employee=self.arun,
+            attendance_date=self.today,
+        ).count()
         save = self.api(self.admin_all).post(SAVE, {"changes": [
             {
                 "employee_id": self.arun.pk,
@@ -92,10 +97,188 @@ class BulkAttendanceAdjustmentApiTests(AdminAttendanceTestCase):
         self.assertIsNone(audits.last().adjustment_id)
         self.arun_att.refresh_from_db()
         self.assertEqual(self.arun_att.check_in_at, check_in)
-        self.assertTrue(Attendance.objects.filter(
+        self.assertEqual(Attendance.objects.filter(
             employee=self.arun,
             attendance_date=self.today,
+        ).count(), attendance_count)
+
+    def test_full_day_adjustment_credits_eight_hours(self):
+        response = self.api(self.admin_all).post(SAVE, {"changes": [
+            {
+                "employee_id": self.arun.pk,
+                "attendance_date": self.today.isoformat(),
+                "code": "FD",
+            },
+        ]}, format="json")
+        self.assertEqual(response.status_code, 200, response.content)
+        adjustment = AttendanceAdjustment.objects.get(
+            employee=self.arun,
+            attendance_date=self.today,
+        )
+        self.assertEqual(adjustment.credited_working_seconds, 8 * 60 * 60)
+
+        log = self.get(
+            "/api/v1/attendance/admin/log/",
+            self.admin_all,
+            employee_id=self.arun.pk,
+            start_date=self.today.isoformat(),
+            end_date=self.today.isoformat(),
+            selected_date=self.today.isoformat(),
+        )
+        self.assertEqual(log.status_code, 200, log.content)
+        day = log.json()["data"]["dates"][0]
+        self.assertEqual(day["credited_working_seconds"], 8 * 60 * 60)
+        self.assertEqual(day["classification"], "FD")
+
+    def test_absent_adjustment_overrides_punches_and_delete_restores_present(self):
+        save = self.api(self.admin_all).post(SAVE, {"changes": [
+            {
+                "employee_id": self.arun.pk,
+                "attendance_date": self.today.isoformat(),
+                "code": "A",
+            },
+        ]}, format="json")
+        self.assertEqual(save.status_code, 200, save.content)
+
+        log_url = "/api/v1/attendance/admin/log/"
+        params = {
+            "employee_id": self.arun.pk,
+            "start_date": self.today.isoformat(),
+            "end_date": self.today.isoformat(),
+            "selected_date": self.today.isoformat(),
+        }
+        corrected = self.get(log_url, self.admin_all, **params)
+        self.assertEqual(corrected.status_code, 200, corrected.content)
+        corrected_day = corrected.json()["data"]["dates"][0]
+        self.assertEqual(corrected_day["classification"], "A")
+        self.assertTrue(corrected_day["adjusted"])
+        self.assertEqual(len(corrected_day["sessions"]), 1)
+
+        adjustment_url = (
+            f"/api/v1/attendance/admin/{self.arun.pk}/"
+            f"adjustments/{self.today.isoformat()}/"
+        )
+        removed = self.api(self.admin_all).delete(adjustment_url)
+        self.assertEqual(removed.status_code, 200, removed.content)
+        self.assertEqual(removed.json()["data"]["restored_code"], "FD")
+        restored = self.get(log_url, self.admin_all, **params)
+        self.assertEqual(restored.status_code, 200, restored.content)
+        self.assertEqual(restored.json()["data"]["dates"][0]["classification"], "FD")
+        self.assertFalse(restored.json()["data"]["dates"][0]["adjusted"])
+
+    def test_deleting_leave_correction_restores_approved_leave(self):
+        leave = LeaveRequest.objects.create(
+            employee=self.arun,
+            branch=self.branch_a,
+            leave_type="Annual",
+            start_date=self.yesterday,
+            end_date=self.yesterday,
+            duration="FULL_DAY",
+            total_days="1.0",
+            reason="Approved leave correction test",
+            status=LeaveRequest.Status.APPROVED,
+        )
+        save = self.api(self.admin_all).post(SAVE, {"changes": [
+            {
+                "employee_id": self.arun.pk,
+                "attendance_date": self.yesterday.isoformat(),
+                "code": "FD",
+            },
+        ]}, format="json")
+        self.assertEqual(save.status_code, 200, save.content)
+        audit = AttendanceAdjustmentAudit.objects.get(
+            employee=self.arun,
+            attendance_date=self.yesterday,
+        )
+        self.assertEqual(audit.previous_code, "LV")
+        self.assertEqual(leave.status, LeaveRequest.Status.APPROVED)
+
+        adjustment_url = (
+            f"/api/v1/attendance/admin/{self.arun.pk}/"
+            f"adjustments/{self.yesterday.isoformat()}/"
+        )
+        removed = self.api(self.admin_all).delete(adjustment_url)
+        self.assertEqual(removed.status_code, 200, removed.content)
+        self.assertEqual(removed.json()["data"]["restored_code"], "LV")
+        leave.refresh_from_db()
+        self.assertEqual(leave.status, LeaveRequest.Status.APPROVED)
+        log = self.get(
+            "/api/v1/attendance/admin/log/",
+            self.admin_all,
+            employee_id=self.arun.pk,
+            start_date=self.yesterday.isoformat(),
+            end_date=self.yesterday.isoformat(),
+            selected_date=self.yesterday.isoformat(),
+        )
+        self.assertEqual(log.status_code, 200, log.content)
+        self.assertEqual(log.json()["data"]["dates"][0]["classification"], "LV")
+
+    def test_removing_full_day_regularization_restores_absence(self):
+        self.assertFalse(Attendance.objects.filter(
+            employee=self.arun,
+            attendance_date=self.yesterday,
         ).exists())
+        attendance_log_url = "/api/v1/attendance/admin/log/"
+        before = self.get(
+            attendance_log_url,
+            self.admin_all,
+            employee_id=self.arun.pk,
+            start_date=self.yesterday.isoformat(),
+            end_date=self.yesterday.isoformat(),
+            selected_date=self.yesterday.isoformat(),
+        )
+        self.assertEqual(before.status_code, 200, before.content)
+        self.assertEqual(
+            before.json()["data"]["dates"][0]["classification"],
+            "A",
+        )
+
+        save = self.api(self.admin_all).post(SAVE, {"changes": [
+            {
+                "employee_id": self.arun.pk,
+                "attendance_date": self.yesterday.isoformat(),
+                "code": "FD",
+            },
+        ]}, format="json")
+        self.assertEqual(save.status_code, 200, save.content)
+        self.assertEqual(
+            AttendanceAdjustmentAudit.objects.get(
+                employee=self.arun,
+                attendance_date=self.yesterday,
+            ).previous_code,
+            "A",
+        )
+
+        adjustment_url = (
+            f"/api/v1/attendance/admin/{self.arun.pk}/"
+            f"adjustments/{self.yesterday.isoformat()}/"
+        )
+        removed = self.api(self.admin_all).delete(adjustment_url)
+        self.assertEqual(removed.status_code, 200, removed.content)
+        self.assertEqual(removed.json()["data"]["restored_code"], "A")
+        self.assertFalse(AttendanceAdjustment.objects.filter(
+            employee=self.arun,
+            attendance_date=self.yesterday,
+        ).exists())
+        self.assertFalse(Attendance.objects.filter(
+            employee=self.arun,
+            attendance_date=self.yesterday,
+        ).exists())
+
+        log = self.get(
+            attendance_log_url,
+            self.admin_all,
+            employee_id=self.arun.pk,
+            start_date=self.yesterday.isoformat(),
+            end_date=self.yesterday.isoformat(),
+            selected_date=self.yesterday.isoformat(),
+        )
+        self.assertEqual(log.status_code, 200, log.content)
+        restored_day = log.json()["data"]["dates"][0]
+        self.assertEqual(restored_day["classification"], "A")
+        self.assertEqual(restored_day["classification_display"], "Absent")
+        self.assertFalse(restored_day["adjusted"])
+        self.assertEqual(restored_day["sessions"], [])
 
     def test_batch_is_atomic_and_rejects_out_of_scope_employee(self):
         response = self.api(self.admin_a).post(SAVE, {"changes": [

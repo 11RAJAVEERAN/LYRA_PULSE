@@ -112,6 +112,24 @@ class EmployeeDetailsFormTests(TestCase):
         self.assertEqual(employee.bank_account_number, "998877665544")
         self.assertEqual(employee.display_name, "P")
 
+    def test_partial_update_persists_gender_and_returns_it_on_retrieve(self):
+        data = self.create_employee()
+
+        response = self.client.patch(
+            f"/api/v1/employees/{data['id']}/",
+            {"gender": Employee.Gender.FEMALE},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data["data"]["gender"], Employee.Gender.FEMALE)
+        self.assertEqual(
+            Employee.objects.get(pk=data["id"]).gender,
+            Employee.Gender.FEMALE,
+        )
+        retrieved = self.client.get(f"/api/v1/employees/{data['id']}/")
+        self.assertEqual(retrieved.data["data"]["gender"], Employee.Gender.FEMALE)
+
     def test_legacy_create_payload_still_works(self):
         self.client.force_authenticate(user=self.superadmin)
         response = self.client.post("/api/v1/employees/", {
@@ -127,7 +145,7 @@ class EmployeeDetailsFormTests(TestCase):
         cases = {
             "bank_ifsc_code": "BAD123", "uan_number": "123", "esic_number": "12",
             "date_of_birth": "2999-01-01", "monthly_salary": "-5", "emergency_contact_number": "123",
-            "bank_account_number": "12-3",
+            "bank_account_number": "12-3", "gender": "INVALID",
         }
         for field, value in cases.items():
             response = self.client.post("/api/v1/employees/", self.payload(**{field: value}), format="json")

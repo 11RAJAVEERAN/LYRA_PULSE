@@ -134,7 +134,7 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
     final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
     final totalCells = ((firstWeekday + daysInMonth + 6) ~/ 7) * 7;
     const weekdays = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
-    final monthIsEmpty = controller.selectedMonthDays.isEmpty;
+    final monthIsEmpty = !controller.hasCalendarDataForSelectedMonth();
 
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 16, 12, 18),
@@ -220,9 +220,11 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
               }
               final date = DateTime(month.year, month.month, day);
               final attendance = controller.dayFor(date);
-              final category = controller.statusCategoryForDay(attendance);
+              final category =
+                  controller.calendarStatusCategoryForDate(date);
               final hasPunchError = controller.hasPunchErrorForDay(attendance);
               final hasLate = controller.hasLateForDay(attendance);
+              final hasRecordConflict = category == 'conflict';
               final statusColor = _statusColor(category);
               final today = DateTime.now();
               final isToday = today.year == date.year &&
@@ -237,12 +239,9 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
               final statusLabel = switch (category) {
                 'present' => 'Present',
                 'absent' => 'Absent',
-                'leave' => 'On Leave',
-                'sandwich_leave' => 'Sandwich Leave',
-                'half_day' => 'Half Day',
-                'week_off' => 'Week Off',
+                'leave' => 'Leave',
                 'holiday' => 'Holiday',
-                'late' => 'Late',
+                'conflict' => 'Conflicting Leave and Holiday records',
                 _ => attendance?.status.trim().isNotEmpty == true
                     ? attendance!.status
                     : 'No attendance record',
@@ -252,7 +251,7 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
                 button: true,
                 label: '${DateFormat('EEE d MMM yyyy').format(date)}, '
                     '$statusLabel${hasLate ? ', Late' : ''}'
-                    '${hasPunchError ? ', Punch Error' : ''}',
+                '${hasPunchError ? ', Punch Error' : ''}',
                 child: Material(
                   color: Colors.transparent,
                   child: InkWell(
@@ -295,17 +294,26 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
                           const SizedBox(height: 5),
                           SizedBox(
                             height: 14,
-                            child: hasPunchError || hasLate
+                            child: hasPunchError ||
+                                    hasLate ||
+                                    hasRecordConflict
                                 ? Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
+                                      if (hasRecordConflict)
+                                        const _CalendarFlag(
+                                          label: 'HR conflict',
+                                          icon: Icons.warning_amber_rounded,
+                                          color: AppColors.textSecondary,
+                                        ),
                                       if (hasLate)
                                         const _CalendarFlag(
                                           label: 'Late',
                                           icon: Icons.watch_later_rounded,
                                           color: AppColors.calendarWarning,
                                         ),
-                                      if (hasLate && hasPunchError)
+                                      if ((hasLate || hasRecordConflict) &&
+                                          hasPunchError)
                                         const SizedBox(width: 2),
                                       if (hasPunchError)
                                         const _CalendarFlag(
@@ -334,7 +342,7 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
           if (monthIsEmpty) ...[
             const SizedBox(height: 12),
             Text(
-              'No attendance records were returned for this month.',
+              'No attendance, leave, or holiday records were returned for this month.',
               textAlign: TextAlign.center,
               style: _inter(
                 AppTextStyles.bodySmall.copyWith(
@@ -373,31 +381,17 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
                 ),
               ),
               _LegendItem(
-                'On Leave',
+                'Leave',
                 _StatusMark(
                   category: 'leave',
-                  color: AppColors.attendanceLeave,
-                ),
-              ),
-              _LegendItem(
-                'Half Day',
-                _StatusMark(
-                  category: 'half_day',
-                  color: AppColors.calendarLegendHalfDay,
-                ),
-              ),
-              _LegendItem(
-                'Week Off',
-                _StatusMark(
-                  category: 'week_off',
-                  color: AppColors.attendanceWeekOff,
+                  color: AppColors.employeeCalendarLeave,
                 ),
               ),
               _LegendItem(
                 'Holiday',
                 _StatusMark(
                   category: 'holiday',
-                  color: AppColors.calendarLegendHoliday,
+                  color: AppColors.employeeCalendarHoliday,
                 ),
               ),
               _LegendItem(
@@ -414,13 +408,6 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
                   color: AppColors.calendarWarning,
                 ),
               ),
-              _LegendItem(
-                'Sandwich Leave',
-                _StatusMark(
-                  category: 'sandwich_leave',
-                  color: AppColors.calendarLegendSandwichLeave,
-                ),
-              ),
             ],
           ),
         ],
@@ -434,17 +421,10 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
     final summaries = <(String, String, Color)>[
       ('present', 'Present Days', AppColors.attendancePresent),
       ('absent', 'Absent Days', AppColors.attendanceAbsent),
-      ('leave', 'Leave Days', AppColors.attendanceLeave),
+      ('leave', 'Leave Days', AppColors.employeeCalendarLeave),
       ('late', 'Late Days', AppColors.calendarWarning),
-      ('half_day', 'Half Days', AppColors.calendarLegendHalfDay),
-      (
-        'sandwich_leave',
-        'Sandwich Leave',
-        AppColors.calendarLegendSandwichLeave
-      ),
       ('punch_error', 'Punch Errors', AppColors.error),
-      ('week_off', 'Week Offs', AppColors.attendanceWeekOff),
-      ('holiday', 'Holidays', AppColors.calendarLegendHoliday),
+      ('holiday', 'Holidays', AppColors.employeeCalendarHoliday),
     ];
     final available =
         summaries.where((summary) => counts.containsKey(summary.$1)).toList();
@@ -678,15 +658,11 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
       case 'absent':
         return AppColors.attendanceAbsent;
       case 'leave':
-        return AppColors.attendanceLeave;
-      case 'sandwich_leave':
-        return AppColors.calendarLegendSandwichLeave;
+        return AppColors.employeeCalendarLeave;
       case 'holiday':
-        return AppColors.calendarLegendHoliday;
-      case 'week_off':
-        return AppColors.attendanceWeekOff;
-      case 'half_day':
-        return AppColors.calendarLegendHalfDay;
+        return AppColors.employeeCalendarHoliday;
+      case 'conflict':
+        return AppColors.textSecondary;
       case 'punch_error':
         return AppColors.error;
       default:

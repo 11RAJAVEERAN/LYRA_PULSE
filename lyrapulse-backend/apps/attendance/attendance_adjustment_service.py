@@ -218,7 +218,7 @@ def apply_attendance_classifications(rows, adjustments, week_offs, approved_leav
             assignments=assignments_by_employee.get(row.employee.pk, []), revisions=revisions_by_shift,
         )
         full_shift = _is_full_shift(row.employee, row.attendance_date, row.sessions, schedule)
-        if full_shift and adjustment in (None, "A"):
+        if full_shift and adjustment is None:
             row.classification = "FD"
         elif adjustment:
             row.classification = adjustment
@@ -327,6 +327,9 @@ def get_attendance_log(user, *, employee_id, branch_id, start_date, end_date, se
             "working_hours_display": _duration(work_seconds),
             "break_seconds": break_seconds,
             "break_hours_display": _duration(break_seconds),
+            "credited_working_seconds": (
+                adjustment.credited_working_seconds if adjustment else None
+            ),
             "adjustment_audit": adjustment_audits.get(day, []),
             "sessions": [{
                 "id": session.pk,
@@ -490,6 +493,23 @@ def apply_attendance_adjustments(actor, changes):
         employee_id__in=employee_ids, attendance_date__in=dates,
     ).values_list("employee_id", "attendance_date"))
     week_offs = week_off_pairs(employee_ids, dates)
+    from apps.leaves.models import LeaveRequest
+
+    approved_leave_keys = set()
+    change_dates_by_employee = defaultdict(set)
+    for item in changes:
+        change_dates_by_employee[item["employee_id"]].add(item["attendance_date"])
+    for leave in LeaveRequest.objects.filter(
+        employee_id__in=employee_ids,
+        status=LeaveRequest.Status.APPROVED,
+        start_date__lte=max(dates),
+        end_date__gte=min(dates),
+    ):
+        approved_leave_keys.update(
+            (leave.employee_id, day)
+            for day in change_dates_by_employee[leave.employee_id]
+            if leave.start_date <= day <= leave.end_date
+        )
     changed = 0
     for item in changes:
         key = (item["employee_id"], item["attendance_date"])
@@ -497,19 +517,29 @@ def apply_attendance_adjustments(actor, changes):
         old_code = adjustment.code if adjustment else (
             AttendanceAdjustment.Code.FULL_DAY if key in present_keys
             else AttendanceAdjustment.Code.WEEK_OFF if key in week_offs
+            else "LV" if key in approved_leave_keys
             else AttendanceAdjustment.Code.ABSENT
         )
         if adjustment is not None and old_code == item["code"]:
             continue
+        credited_working_seconds = (
+            8 * 60 * 60
+            if item["code"] == AttendanceAdjustment.Code.FULL_DAY
+            else None
+        )
         if adjustment:
             adjustment.code = item["code"]
+            adjustment.credited_working_seconds = credited_working_seconds
             adjustment.updated_by = actor
             adjustment.reason = item.get("reason", "")
-            adjustment.save(update_fields=("code", "updated_by", "reason", "updated_at"))
+            adjustment.save(update_fields=(
+                "code", "credited_working_seconds", "updated_by", "reason", "updated_at",
+            ))
         else:
             adjustment = AttendanceAdjustment.objects.create(
                 employee=employee_map[item["employee_id"]], attendance_date=item["attendance_date"],
-                code=item["code"], updated_by=actor, reason=item.get("reason", ""),
+                code=item["code"], credited_working_seconds=credited_working_seconds,
+                updated_by=actor, reason=item.get("reason", ""),
             )
             existing[key] = adjustment
         AttendanceAdjustmentAudit.objects.create(
@@ -522,16 +552,14 @@ def apply_attendance_adjustments(actor, changes):
 
 
 @transaction.atomic
-def remove_full_day_adjustment(actor, *, employee_id, attendance_date):
+def remove_attendance_adjustment(actor, *, employee_id, attendance_date):
     employee = _locked_employee(actor, employee_id, attendance_date)
     adjustment = AttendanceAdjustment.objects.select_for_update().filter(
         employee=employee,
         attendance_date=attendance_date,
     ).first()
     if adjustment is None:
-        raise NotFound("No Full Day regularization exists for this date.")
-    if adjustment.code != AttendanceAdjustment.Code.FULL_DAY:
-        raise ValidationError({"code": "Only a Full Day regularization can be removed here."})
+        raise NotFound("No manual attendance correction exists for this date.")
 
     sessions = list(
         Attendance.objects.filter(
@@ -565,13 +593,9 @@ def remove_full_day_adjustment(actor, *, employee_id, attendance_date):
         employee=employee,
         attendance_date=attendance_date,
         previous_code=previous_code,
-        new_code=(
-            original
-            if original in AttendanceAdjustment.Code.values
-            else None
-        ),
+        new_code=original,
         actor=actor,
-        reason="Full Day regularization removed.",
+        reason="Manual attendance correction removed.",
     )
     return {
         "employee_id": employee.pk,

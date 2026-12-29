@@ -1,8 +1,8 @@
 class ApiEndpoints {
   // Host mattum. '/api/v1' paths-la already irukku.
-  // static const String baseUrl = 'https://cz3hhsxq-8001.inc1.devtunnels.ms';
+  static const String baseUrl = 'https://cz3hhsxq-8001.inc1.devtunnels.ms';
 
-  static const String baseUrl = 'http://192.168.1.4:8000';
+  // static const String baseUrl = 'http://192.168.1.4:8000';
 
   // Auth (admin)
   static const adminSendOtp = '/api/v1/auth/admin/send-otp/';
@@ -14,10 +14,9 @@ class ApiEndpoints {
   // Attendance (admin)
   static const attendanceAdmin = '/api/v1/attendance/admin/';
   static const attendanceSummary = '/api/v1/attendance/admin/summary/';
-  static const attendancePolicyResolve =
-      '/api/v1/attendance/policies/resolve/';
+  static const attendancePolicyResolve = '/api/v1/attendance/policies/resolve/';
   static String attendanceOfEmployee(int id) => '/api/v1/attendance/admin/$id/';
-  static String attendanceFullDayAdjustment(int employeeId, String date) =>
+  static String attendanceAdjustment(int employeeId, String date) =>
       '${attendanceAdmin}$employeeId/adjustments/$date/';
   static const attendanceManual = '/api/v1/attendance/admin/manual/';
   static String attendancePhoto(int id, String kind) =>
@@ -51,4 +50,5 @@ class ApiEndpoints {
   static String approveLeave(int id) => '$leaveApprovals$id/approve/';
   static String rejectLeave(int id) => '$leaveApprovals$id/reject/';
   static const adminLeaveMark = '/api/v1/leaves/admin/mark/';
+  static const attendanceHolidays = '/api/v1/attendance/holidays/';
 }

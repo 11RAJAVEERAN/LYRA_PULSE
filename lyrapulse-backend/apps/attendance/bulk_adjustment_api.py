@@ -20,7 +20,7 @@ from apps.employees.models import Employee
 
 from .attendance_adjustment_service import (
     apply_attendance_adjustments,
-    remove_full_day_adjustment,
+    remove_attendance_adjustment,
     week_off_pairs as _week_off_pairs,
 )
 from .models import Attendance, AttendanceAdjustment
@@ -177,24 +177,24 @@ class AttendanceAdjustmentBulkUpdateView(APIView):
         return success_response({"saved": changed}, f"Saved {changed} attendance adjustment(s).")
 
 
-class FullDayAdjustmentDeleteSerializer(serializers.Serializer):
+class AttendanceAdjustmentDeleteSerializer(serializers.Serializer):
     attendance_date = serializers.DateField()
 
 
-class FullDayAdjustmentDeleteView(APIView):
+class AttendanceAdjustmentDeleteView(APIView):
     permission_classes = [IsAuthenticated, CanChangeEmployees]
 
     def delete(self, request, employee_id, attendance_date):
-        serializer = FullDayAdjustmentDeleteSerializer(
+        serializer = AttendanceAdjustmentDeleteSerializer(
             data={"attendance_date": attendance_date},
         )
         serializer.is_valid(raise_exception=True)
-        data = remove_full_day_adjustment(
+        data = remove_attendance_adjustment(
             request.user,
             employee_id=employee_id,
             attendance_date=serializer.validated_data["attendance_date"],
         )
-        return success_response(data, "Full Day regularization removed.")
+        return success_response(data, "Manual attendance correction removed.")
 
 
 class AttendanceAdjustmentExportView(APIView):

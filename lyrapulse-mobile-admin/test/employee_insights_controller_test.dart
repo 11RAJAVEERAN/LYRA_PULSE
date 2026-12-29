@@ -85,6 +85,106 @@ void main() {
     );
   });
 
+  test('uses check-ins, approved leave, and scoped holidays for calendar days',
+      () async {
+    final now = DateTime.now();
+    final month = DateTime(now.year, now.month - 1);
+    final dateFor = (int day) => DateTime(month.year, month.month, day);
+    final dates = [
+      dateFor(2),
+      dateFor(3),
+      dateFor(4),
+      dateFor(5),
+      dateFor(6),
+      dateFor(7),
+      dateFor(8),
+    ];
+    final api = _EmployeeManagementApi({
+      'data': {
+        'employee': {'id': 42},
+        'branch_id': 9,
+        'dates': [
+          for (final date in dates)
+            {
+              'date': _dateOnly(date),
+              'classification': date.day == 8 ? 'WO' : 'A',
+              'classification_display': date.day == 8 ? 'Week Off' : 'Absent',
+              'first_punch_at':
+                  date.day == 3 ? _dateTime(date, 9).toIso8601String() : null,
+              'sessions': [],
+            },
+        ],
+      },
+    })
+      ..leaveApprovalsResponse = {
+        'data': {
+          'count': 2,
+          'page': 1,
+          'page_size': 100,
+          'results': [
+            {
+              'employee_code': 'EMP-42',
+              'status': 'APPROVED',
+              'start_date': _dateOnly(dateFor(2)),
+              'end_date': _dateOnly(dateFor(2)),
+            },
+            {
+              'employee_code': 'EMP-42',
+              'status': 'APPROVED',
+              'start_date': _dateOnly(dateFor(6)),
+              'end_date': _dateOnly(dateFor(6)),
+            },
+          ],
+        },
+      }
+      ..holidayResponse = {
+        'data': {
+          'count': 3,
+          'results': [
+            {
+              'organization_id': 5,
+              'branch_id': null,
+              'holiday_date': _dateOnly(dateFor(4)),
+            },
+            {
+              'organization_id': 5,
+              'branch_id': 9,
+              'holiday_date': _dateOnly(dateFor(6)),
+            },
+            {
+              'organization_id': 5,
+              'branch_id': 77,
+              'holiday_date': _dateOnly(dateFor(7)),
+            },
+          ],
+        },
+      };
+    final controller = EmployeeInsightsController(api)
+      ..employee.value = _employee(42)
+      ..selectedMonth.value = month;
+
+    await controller.loadInsights();
+
+    expect(api.leaveApprovalRequests, [(1, 100, 'EMP-42')]);
+    expect(controller.calendarStatusCategoryForDate(dateFor(2)), 'leave');
+    expect(controller.calendarStatusCategoryForDate(dateFor(3)), 'present');
+    expect(controller.calendarStatusCategoryForDate(dateFor(4)), 'holiday');
+    expect(controller.calendarStatusCategoryForDate(dateFor(5)), 'absent');
+    expect(controller.calendarStatusCategoryForDate(dateFor(6)), 'conflict');
+    expect(controller.calendarStatusCategoryForDate(dateFor(7)), 'absent');
+    expect(controller.calendarStatusCategoryForDate(dateFor(8)), 'absent');
+  });
+
+  test('does not treat an invalid check-in timestamp as Present', () {
+    final day = AttendanceDayModel.fromJson({
+      'date': '2026-12-16',
+      'first_punch_at': 'not-a-timestamp',
+      'sessions': [],
+    });
+
+    expect(day.hasCheckIn, isFalse);
+  });
+
   test('filters selected month and counts each API attendance date once',
       () async {
     final controller = EmployeeInsightsController(_EmployeeManagementApi([]));
@@ -95,6 +195,9 @@ void main() {
       AttendanceDayModel(
         date: DateTime(currentMonth.year, currentMonth.month, 4),
         status: 'present',
+        checkIn:
+            _dateTime(DateTime(currentMonth.year, currentMonth.month, 4), 9)
+                .toIso8601String(),
       ),
       AttendanceDayModel(
         date: DateTime(currentMonth.year, currentMonth.month, 4),
@@ -473,7 +576,7 @@ void main() {
     expect(controller.selectedFullDayBreakSeconds, 0);
   });
 
-  test('Full Day hours calculate an overnight shift and legacy break',
+  test('Full Day adjustment credits eight hours on an overnight shift',
       () async {
     final today = DateTime.now();
     final date = DateTime(today.year, today.month, today.day - 1);
@@ -503,11 +606,11 @@ void main() {
     await controller.loadInsights();
     await controller.loadSelectedDate();
 
-    expect(controller.selectedFullDayWorkingSeconds, 7 * 60 * 60 + 30 * 60);
+    expect(controller.selectedFullDayWorkingSeconds, 8 * 60 * 60);
     expect(controller.selectedFullDayBreakSeconds, 30 * 60);
   });
 
-  test('Full Day hours are unavailable when assigned shift times are missing',
+  test('Full Day adjustment credits eight hours when shift times are missing',
       () async {
     final date = DateTime.now().subtract(const Duration(days: 1));
     final api = _configuredApi(
@@ -534,7 +637,7 @@ void main() {
     await controller.loadInsights();
     await controller.loadSelectedDate();
 
-    expect(controller.selectedFullDayWorkingSeconds, isNull);
+    expect(controller.selectedFullDayWorkingSeconds, 8 * 60 * 60);
     expect(controller.selectedFullDayBreakSeconds, isNull);
     expect(controller.attendanceActionError.value, isEmpty);
   });
@@ -565,8 +668,96 @@ void main() {
     expect(api.attendanceAdjustmentRequests.single['code'], 'FD');
     expect(api.attendanceAdjustmentRequests.single['employeeId'], 42);
     expect(api.attendanceDetailRequests, contains((42, _dateOnly(date))));
+    expect(controller.selectedFullDayWorkingSeconds, 8 * 60 * 60);
     expect(
         controller.attendanceActionMessage.value, 'Full Day has been marked.');
+  });
+
+  test('Absent correction overrides punches and delete restores Present',
+      () async {
+    final date = DateTime.now().subtract(const Duration(days: 1));
+    final api = _configuredApi(
+      date: date,
+      workedSeconds: 8 * 60 * 60,
+      checkIn: _dateTime(date, 9),
+      checkOut: _dateTime(date, 17),
+      scheduledSeconds: 8 * 60 * 60,
+      shiftStart: '09:00:00',
+      shiftEnd: '17:00:00',
+    );
+    final log = api.attendanceLogResponse['data'] as Map;
+    log['can_edit'] = true;
+    (log['dates'][0] as Map)['editable'] = true;
+    final controller = EmployeeInsightsController(api)
+      ..employee.value = _employee(42)
+      ..selectedDate.value = date;
+
+    await controller.loadInsights();
+    expect(controller.calendarStatusCategoryForDate(date), 'present');
+
+    expect(await controller.applyAttendanceAction('A'), isTrue);
+    expect(controller.calendarStatusCategoryForDate(date), 'absent');
+    expect(controller.statusCategoryForDay(controller.selectedAttendanceDay),
+        'absent');
+    expect(controller.hasPunchErrorForDay(controller.selectedAttendanceDay),
+        isFalse);
+
+    api.adjustmentRestoreCode = 'FD';
+    expect(await controller.removeSelectedAttendanceAdjustment(), isTrue);
+    expect(controller.calendarStatusCategoryForDate(date), 'present');
+  });
+
+  test('Leave correction overrides the calendar without removing HR Leave',
+      () async {
+    final date = DateTime.now().subtract(const Duration(days: 1));
+    final api = _configuredApi(
+      date: date,
+      workedSeconds: null,
+      checkIn: _dateTime(date, 9),
+      checkOut: null,
+      scheduledSeconds: 8 * 60 * 60,
+      shiftStart: '09:00:00',
+      shiftEnd: '17:00:00',
+    )..leaveApprovalsResponse = {
+        'data': {
+          'count': 1,
+          'page': 1,
+          'page_size': 100,
+          'results': [
+            {
+              'employee_code': 'EMP-42',
+              'status': 'APPROVED',
+              'start_date': _dateOnly(date),
+              'end_date': _dateOnly(date),
+            },
+          ],
+        },
+      };
+    final log = api.attendanceLogResponse['data'] as Map;
+    log['can_edit'] = true;
+    final day = log['dates'][0] as Map;
+    day
+      ..['editable'] = true
+      ..remove('first_punch_at')
+      ..remove('last_punch_at')
+      ..['sessions'] = [];
+    final controller = EmployeeInsightsController(api)
+      ..employee.value = _employee(42)
+      ..selectedDate.value = date;
+
+    await controller.loadInsights();
+    expect(controller.calendarStatusCategoryForDate(date), 'leave');
+
+    expect(await controller.applyAttendanceAction('FD'), isTrue);
+    expect(controller.calendarStatusCategoryForDate(date), 'present');
+    expect(controller.approvedLeaveDates,
+        contains(DateTime(date.year, date.month, date.day)));
+
+    api.adjustmentRestoreCode = 'LV';
+    expect(await controller.removeSelectedAttendanceAdjustment(), isTrue);
+    expect(controller.calendarStatusCategoryForDate(date), 'leave');
+    expect(controller.approvedLeaveDates,
+        contains(DateTime(date.year, date.month, date.day)));
   });
 
   test('removing Full Day restores punches and refreshes selected date',
@@ -595,7 +786,7 @@ void main() {
     await controller.loadInsights();
     expect(controller.isSelectedFullDayRegularized, isTrue);
 
-    final removed = await controller.removeFullDayRegularization();
+    final removed = await controller.removeSelectedAttendanceAdjustment();
 
     expect(removed, isTrue);
     expect(api.fullDayDeleteRequests, [(42, _dateOnly(date))]);
@@ -605,7 +796,7 @@ void main() {
     expect(api.attendanceDetailRequests, contains((42, _dateOnly(date))));
     expect(
       controller.attendanceActionMessage.value,
-      'Full Day regularization removed. Original attendance restored.',
+      'Attendance correction removed. Original attendance restored.',
     );
   });
 
@@ -639,7 +830,7 @@ void main() {
     await controller.loadInsights();
     expect(controller.isSelectedFullDayRegularized, isTrue);
 
-    final removed = await controller.removeFullDayRegularization();
+    final removed = await controller.removeSelectedAttendanceAdjustment();
 
     expect(removed, isTrue);
     expect(controller.isSelectedFullDayRegularized, isFalse);
@@ -676,7 +867,9 @@ void main() {
         requestOptions:
             RequestOptions(path: '/attendance/admin/42/adjustments/'),
         statusCode: 404,
-        data: {'detail': 'No Full Day regularization exists for this date.'},
+        data: {
+          'detail': 'No manual attendance correction exists for this date.'
+        },
       ),
     );
     final controller = EmployeeInsightsController(api)
@@ -684,13 +877,13 @@ void main() {
       ..selectedDate.value = date;
 
     await controller.loadInsights();
-    final removed = await controller.removeFullDayRegularization();
+    final removed = await controller.removeSelectedAttendanceAdjustment();
 
     expect(removed, isFalse);
     expect(controller.isSelectedFullDayRegularized, isTrue);
     expect(
       controller.attendanceActionError.value,
-      'No Full Day regularization exists for this date.',
+      'No manual attendance correction exists for this date.',
     );
     expect(controller.attendanceActionMessage.value, isEmpty);
   });
@@ -722,10 +915,10 @@ void main() {
       ..selectedDate.value = date;
 
     await controller.loadInsights();
-    final firstDelete = controller.removeFullDayRegularization();
+    final firstDelete = controller.removeSelectedAttendanceAdjustment();
 
     expect(controller.isAttendanceActionBusy.value, isTrue);
-    expect(await controller.removeFullDayRegularization(), isFalse);
+    expect(await controller.removeSelectedAttendanceAdjustment(), isFalse);
     expect(api.fullDayDeleteRequests, [(42, _dateOnly(date))]);
 
     deleteGate.complete();
@@ -906,6 +1099,13 @@ class _EmployeeManagementApi extends EmployeeManagementApi {
   _EmployeeManagementApi(this.attendanceLogResponse) : super(Dio());
 
   dynamic attendanceLogResponse;
+  dynamic leaveApprovalsResponse = {
+    'data': {'count': 0, 'page': 1, 'page_size': 100, 'results': []},
+  };
+  dynamic holidayResponse = {
+    'data': {'count': 0, 'results': []},
+  };
+  final leaveApprovalRequests = <(int, int, String)>[];
   dynamic shiftHistoryResponse = {
     'data': {'total_pages': 1, 'results': []},
   };
@@ -918,11 +1118,18 @@ class _EmployeeManagementApi extends EmployeeManagementApi {
   final fullDayDeleteRequests = <(int, String)>[];
   Completer<void>? fullDayDeleteGate;
   Object? fullDayDeleteError;
+  String adjustmentRestoreCode = 'A';
   final leaveMarkRequests = <Map<String, dynamic>>[];
 
   @override
   Future<dynamic> getEmployee(int employeeId) async => {
-        'data': {'id': employeeId, 'full_name': 'Selected Employee'},
+        'data': {
+          'id': employeeId,
+          'full_name': 'Selected Employee',
+          'employee_code': 'EMP-$employeeId',
+          'branch': 9,
+          'organization': 5,
+        },
       };
 
   @override
@@ -974,6 +1181,25 @@ class _EmployeeManagementApi extends EmployeeManagementApi {
       'code': code,
       'reason': reason,
     });
+    final data = attendanceLogResponse['data'] as Map;
+    final days = data['dates'] as List;
+    final day = days.cast<Map>().firstWhere(
+          (item) => item['date'] == attendanceDate,
+        );
+    day
+      ..['classification'] = code
+      ..['classification_display'] = switch (code) {
+        'FD' => 'Full Day',
+        'A' => 'Absent',
+        'HD' => 'Half Day',
+        _ => code,
+      }
+      ..['adjusted'] = true;
+    if (code == 'FD') {
+      day['credited_working_seconds'] = 8 * 60 * 60;
+    } else {
+      day.remove('credited_working_seconds');
+    }
     return {
       'success': true,
       'message': 'Saved 1 attendance adjustment.',
@@ -982,7 +1208,7 @@ class _EmployeeManagementApi extends EmployeeManagementApi {
   }
 
   @override
-  Future<dynamic> removeFullDayAdjustment({
+  Future<dynamic> removeAttendanceAdjustment({
     required int employeeId,
     required String attendanceDate,
   }) async {
@@ -996,15 +1222,21 @@ class _EmployeeManagementApi extends EmployeeManagementApi {
         );
     day
       ..remove('adjusted')
-      ..['classification'] = 'A'
-      ..['classification_display'] = 'Absent';
+      ..remove('credited_working_seconds')
+      ..['classification'] = adjustmentRestoreCode
+      ..['classification_display'] = switch (adjustmentRestoreCode) {
+        'FD' => 'Full Day',
+        'A' => 'Absent',
+        'LV' => 'Leave',
+        _ => adjustmentRestoreCode,
+      };
     return {
       'success': true,
-      'message': 'Full Day regularization removed.',
+      'message': 'Manual attendance correction removed.',
       'data': {
         'employee_id': employeeId,
         'attendance_date': attendanceDate,
-        'restored_code': 'A',
+        'restored_code': adjustmentRestoreCode,
       },
     };
   }
@@ -1052,6 +1284,19 @@ class _EmployeeManagementApi extends EmployeeManagementApi {
     attendanceLogEmployeeIds.add(employeeId);
     return attendanceLogResponse;
   }
+
+  @override
+  Future<dynamic> getLeaveApprovals({
+    required int page,
+    required int pageSize,
+    required String search,
+  }) async {
+    leaveApprovalRequests.add((page, pageSize, search));
+    return leaveApprovalsResponse;
+  }
+
+  @override
+  Future<dynamic> getAttendanceHolidays() async => holidayResponse;
 
   @override
   Future<dynamic> getShiftHistory(

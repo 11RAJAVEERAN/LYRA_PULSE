@@ -236,6 +236,8 @@ abstract final class AppColors {
   static const Color calendarLegendSandwichLeave = Color(0xFF9B8150);
   static const Color attendancePresent = Color(0xFF20A05A);
   static const Color attendanceAbsent = Color(0xFFD83D45);
+  static const Color employeeCalendarLeave = Color(0xFF1976D2);
+  static const Color employeeCalendarHoliday = Color(0xFF7E57C2);
   static const Color attendanceLeave = Color(0xFF8C59D5);
   static const Color attendanceHalfDay = Color(0xFFE0A000);
   static const Color attendanceWeekOff = Color(0xFF60717A);

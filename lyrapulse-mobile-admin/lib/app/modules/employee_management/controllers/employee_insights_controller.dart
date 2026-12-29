@@ -19,6 +19,8 @@ class EmployeeInsightsController extends GetxController {
   final isRefreshing = false.obs;
   final errorMessage = ''.obs;
   final attendanceDays = <AttendanceDayModel>[].obs;
+  final approvedLeaveDates = <DateTime>{}.obs;
+  final holidayDates = <DateTime>{}.obs;
   final shiftAssignments = <Map<String, dynamic>>[].obs;
   final shiftDetails = <int, Map<String, dynamic>>{}.obs;
   final selectedMonth = DateTime(DateTime.now().year, DateTime.now().month).obs;
@@ -55,6 +57,9 @@ class EmployeeInsightsController extends GetxController {
   bool get isSelectedFullDayRegularized =>
       isFullDayRegularized(selectedAttendanceDay);
 
+  bool get hasSelectedAttendanceAdjustment =>
+      selectedAttendanceDay?.raw['adjusted'] == true;
+
   bool isFullDayRegularized(AttendanceDayModel? day) {
     if (day?.raw['adjusted'] != true) return false;
     final classification =
@@ -66,7 +71,7 @@ class EmployeeInsightsController extends GetxController {
       _workdayForDate(date)?.requiredSeconds;
 
   int? get selectedFullDayWorkingSeconds =>
-      selectedFullDaySchedule.value?.workingSeconds;
+      selectedAttendanceDay?.creditedWorkingSeconds ?? 8 * 60 * 60;
 
   int? get selectedFullDayBreakSeconds =>
       selectedFullDaySchedule.value?.breakSeconds;
@@ -81,14 +86,16 @@ class EmployeeInsightsController extends GetxController {
 
   int? get selectedBranchId {
     final logBranch = attendanceLog.value?['branch_id'];
-    final directId = int.tryParse('$logBranch');
-    if (directId != null && directId > 0) return directId;
-    final employeeBranch = employeeDetails['branch'];
-    if (employeeBranch is Map) {
-      final id = int.tryParse('${employeeBranch['id']}');
-      if (id != null && id > 0) return id;
-    }
-    return null;
+    return _positiveId(logBranch) ?? _positiveId(employeeDetails['branch']);
+  }
+
+  int? get _employeeOrganizationId {
+    final branch = employeeDetails['branch'];
+    final branchOrganization = branch is Map
+        ? branch['organization_id'] ?? branch['organization']
+        : null;
+    return _positiveId(employeeDetails['organization']) ??
+        _positiveId(branchOrganization);
   }
 
   @override
@@ -156,6 +163,8 @@ class EmployeeInsightsController extends GetxController {
     final d = selectedMonth.value;
     selectedMonth.value = DateTime(d.year, d.month - 1);
     attendanceDays.clear();
+    approvedLeaveDates.clear();
+    holidayDates.clear();
     _loadMonthAttendanceForNavigation();
   }
 
@@ -164,6 +173,8 @@ class EmployeeInsightsController extends GetxController {
     final d = selectedMonth.value;
     selectedMonth.value = DateTime(d.year, d.month + 1);
     attendanceDays.clear();
+    approvedLeaveDates.clear();
+    holidayDates.clear();
     _loadMonthAttendanceForNavigation();
   }
 
@@ -190,44 +201,182 @@ class EmployeeInsightsController extends GetxController {
     final month = selectedMonth.value;
     final start = DateTime(month.year, month.month, 1);
     final lastDay = DateTime(month.year, month.month + 1, 0);
-    final today = DateTime.now();
+    final today = _clock();
     final todayDate = DateTime(today.year, today.month, today.day);
-    if (start.isAfter(todayDate)) {
-      attendanceDays.clear();
-      attendanceLog.value = null;
-      return;
+    final employeeCodeValue = employeeCode.trim();
+    final attendanceFuture = start.isAfter(todayDate)
+        ? Future<dynamic>.value(null)
+        : _api.getAttendanceLog(
+            employeeId: current.id,
+            startDate: _isoDate(start),
+            endDate: _isoDate(lastDay.isAfter(todayDate) ? todayDate : lastDay),
+            selectedDate:
+                _isoDate(lastDay.isAfter(todayDate) ? todayDate : lastDay),
+          );
+    final responses = await Future.wait<dynamic>([
+      attendanceFuture,
+      _api.getAttendanceHolidays(),
+      _api.getLeaveApprovals(
+        page: 1,
+        pageSize: 100,
+        search: employeeCodeValue,
+      ),
+    ]);
+
+    final attendanceResponse = responses[0];
+    Map<String, dynamic>? attendanceData;
+    var parsedDays = <AttendanceDayModel>[];
+    if (attendanceResponse != null) {
+      attendanceData = _unwrapMap(attendanceResponse);
+      final logEmployee = attendanceData['employee'];
+      if (logEmployee is Map &&
+          logEmployee['id'] != null &&
+          int.tryParse('${logEmployee['id']}') != current.id) {
+        throw const FormatException(
+          'The attendance log belongs to a different employee.',
+        );
+      }
+      final rawDays = attendanceData['dates'];
+      if (rawDays is! List || rawDays.any((item) => item is! Map)) {
+        throw const FormatException(
+          'The attendance log did not contain valid date records.',
+        );
+      }
+      parsedDays = rawDays
+          .map(
+            (item) => AttendanceDayModel.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ),
+          )
+          .toList();
     }
-    final end = lastDay.isAfter(todayDate) ? todayDate : lastDay;
-    final response = await _api.getAttendanceLog(
-      employeeId: current.id,
-      startDate: _isoDate(start),
-      endDate: _isoDate(end),
-      selectedDate: _isoDate(end),
+
+    final leaveDates = await _loadApprovedLeaveDates(
+      responses[2],
+      employeeCode: employeeCodeValue,
+      month: month,
     );
-    final data = _unwrapMap(response);
-    final logEmployee = data['employee'];
-    if (logEmployee is Map &&
-        logEmployee['id'] != null &&
-        int.tryParse('${logEmployee['id']}') != current.id) {
-      throw const FormatException(
-        'The attendance log belongs to a different employee.',
-      );
-    }
-    final rawDays = data['dates'];
-    if (rawDays is! List || rawDays.any((item) => item is! Map)) {
-      throw const FormatException(
-        'The attendance log did not contain valid date records.',
-      );
-    }
-    final parsedDays = rawDays
-        .map(
-          (item) => AttendanceDayModel.fromJson(
-            Map<String, dynamic>.from(item as Map),
-          ),
-        )
-        .toList();
-    attendanceLog.value = data;
+    final resolvedHolidayDates = _parseHolidayDates(
+      responses[1],
+      month: month,
+      organizationId: _employeeOrganizationId,
+      branchId: selectedBranchId,
+    );
+
+    attendanceLog.value = attendanceData;
     attendanceDays.assignAll(parsedDays);
+    approvedLeaveDates
+      ..clear()
+      ..addAll(leaveDates);
+    holidayDates
+      ..clear()
+      ..addAll(resolvedHolidayDates);
+  }
+
+  Future<Set<DateTime>> _loadApprovedLeaveDates(
+    dynamic firstResponse, {
+    required String employeeCode,
+    required DateTime month,
+  }) async {
+    if (employeeCode.isEmpty) {
+      throw const FormatException(
+        'The selected employee has no code for matching approved leave.',
+      );
+    }
+    final monthStart = DateTime(month.year, month.month, 1);
+    final monthEnd = DateTime(month.year, month.month + 1, 0);
+    final dates = <DateTime>{};
+    var response = firstResponse;
+
+    while (true) {
+      final data = _unwrapMap(response);
+      final rows = data['results'];
+      final count = _asInt(data['count']);
+      final page = _asInt(data['page']);
+      final pageSize = _asInt(data['page_size']);
+      if (rows is! List ||
+          rows.any((item) => item is! Map) ||
+          count == null ||
+          page == null ||
+          pageSize == null ||
+          page < 1 ||
+          pageSize < 1) {
+        throw const FormatException(
+          'The leave approvals API returned an invalid paginated response.',
+        );
+      }
+
+      for (final row in rows) {
+        final leave = Map<String, dynamic>.from(row as Map);
+        if (leave['employee_code'] != employeeCode ||
+            leave['status'] != 'APPROVED') {
+          continue;
+        }
+        final leaveStart = _parseDateOnly(leave['start_date']);
+        final leaveEnd = _parseDateOnly(leave['end_date']);
+        if (leaveStart == null ||
+            leaveEnd == null ||
+            leaveEnd.isBefore(leaveStart)) {
+          throw const FormatException(
+            'An approved leave record has an invalid date range.',
+          );
+        }
+        final firstDay =
+            leaveStart.isAfter(monthStart) ? leaveStart : monthStart;
+        final lastDay = leaveEnd.isBefore(monthEnd) ? leaveEnd : monthEnd;
+        for (var date = firstDay;
+            !date.isAfter(lastDay);
+            date = date.add(const Duration(days: 1))) {
+          dates.add(date);
+        }
+      }
+
+      final totalPages = (count + pageSize - 1) ~/ pageSize;
+      if (page >= totalPages) break;
+      response = await _api.getLeaveApprovals(
+        page: page + 1,
+        pageSize: pageSize,
+        search: employeeCode,
+      );
+    }
+    return dates;
+  }
+
+  static Set<DateTime> _parseHolidayDates(
+    dynamic response, {
+    required DateTime month,
+    required int? organizationId,
+    required int? branchId,
+  }) {
+    final data = _unwrapMap(response);
+    final rows = data['results'];
+    if (rows is! List || rows.any((item) => item is! Map)) {
+      throw const FormatException(
+        'The holiday calendar API did not contain valid results.',
+      );
+    }
+
+    final dates = <DateTime>{};
+    for (final row in rows) {
+      final holiday = Map<String, dynamic>.from(row as Map);
+      final holidayOrganizationId = _positiveId(holiday['organization_id']);
+      final holidayBranchId = _positiveId(holiday['branch_id']);
+      if (holidayOrganizationId == null ||
+          holidayOrganizationId != organizationId ||
+          (holidayBranchId != null && holidayBranchId != branchId)) {
+        continue;
+      }
+      final date = _parseDateOnly(holiday['holiday_date']);
+      if (date == null) {
+        throw const FormatException(
+          'A holiday record has an invalid date.',
+        );
+      }
+      if (date.year == month.year && date.month == month.month) {
+        dates.add(date);
+      }
+    }
+    return dates;
   }
 
   Future<void> _loadShiftSchedules(int employeeId) async {
@@ -445,16 +594,16 @@ class EmployeeInsightsController extends GetxController {
     }
   }
 
-  Future<bool> removeFullDayRegularization() async {
+  Future<bool> removeSelectedAttendanceAdjustment() async {
     if (isAttendanceActionBusy.value) return false;
     if (!canEditSelectedDate) {
       attendanceActionError.value =
           'You do not have permission to change attendance for this date.';
       return false;
     }
-    if (!isSelectedFullDayRegularized) {
+    if (!hasSelectedAttendanceAdjustment) {
       attendanceActionError.value =
-          'No manual Full Day regularization exists for this date.';
+          'No manual attendance correction exists for this date.';
       return false;
     }
     final current = employee.value;
@@ -469,18 +618,18 @@ class EmployeeInsightsController extends GetxController {
     attendanceActionError.value = '';
     attendanceActionMessage.value = '';
     try {
-      await _api.removeFullDayAdjustment(
+      await _api.removeAttendanceAdjustment(
         employeeId: current.id,
         attendanceDate: _isoDate(date),
       );
       attendanceActionMessage.value =
-          'Full Day regularization removed. Original attendance restored.';
+          'Attendance correction removed. Original attendance restored.';
       await _refreshAfterAttendanceChange();
       return attendanceActionError.value.isEmpty;
     } catch (error) {
       attendanceActionError.value = _errorMessage(
         error,
-        fallback: 'Unable to remove the Full Day regularization.',
+        fallback: 'Unable to remove the attendance correction.',
       );
       return false;
     } finally {
@@ -566,9 +715,40 @@ class EmployeeInsightsController extends GetxController {
     return null;
   }
 
+  String? calendarStatusCategoryForDate(DateTime date) {
+    final key = _dateKey(date);
+    final day = dayFor(key);
+    final backendCategory = day == null ? null : statusCategory(day.status);
+    if (day?.raw['adjusted'] == true && backendCategory != null) {
+      return backendCategory;
+    }
+    if (day?.hasCheckIn == true) return 'present';
+
+    final hasLeave =
+        approvedLeaveDates.contains(key) || backendCategory == 'leave';
+    final hasHoliday =
+        holidayDates.contains(key) || backendCategory == 'holiday';
+    if (hasLeave && hasHoliday) return 'conflict';
+    if (hasLeave) return 'leave';
+    if (hasHoliday) return 'holiday';
+    return day == null ? null : 'absent';
+  }
+
+  bool hasCalendarDataForSelectedMonth() {
+    final month = selectedMonth.value;
+    return selectedMonthDays.isNotEmpty ||
+        approvedLeaveDates.any(
+          (date) => date.year == month.year && date.month == month.month,
+        ) ||
+        holidayDates.any(
+          (date) => date.year == month.year && date.month == month.month,
+        );
+  }
+
   String? statusCategoryForDay(AttendanceDayModel? day) {
     if (day == null) return null;
     final category = statusCategory(day.status);
+    if (day.raw['adjusted'] == true && category != null) return category;
     if (!day.hasCheckIn) {
       if (category != null) return category;
       final workday = _workdayForDate(day.date);
@@ -591,7 +771,9 @@ class EmployeeInsightsController extends GetxController {
   }
 
   bool hasPunchErrorForDay(AttendanceDayModel? day) {
-    if (day == null || !day.hasCheckIn) return false;
+    if (day == null || !day.hasCheckIn || day.raw['adjusted'] == true) {
+      return false;
+    }
     final category = statusCategory(day.status);
     if (const {
       'leave',
@@ -621,7 +803,9 @@ class EmployeeInsightsController extends GetxController {
   }
 
   bool hasLateForDay(AttendanceDayModel? day) {
-    if (day == null || !day.hasCheckIn) return false;
+    if (day == null || !day.hasCheckIn || day.raw['adjusted'] == true) {
+      return false;
+    }
     final category = statusCategory(day.status);
     if (category == 'late') return true;
     if (const {
@@ -912,17 +1096,24 @@ class EmployeeInsightsController extends GetxController {
     final categoriesByDate = <DateTime, String>{};
     final punchErrorDates = <DateTime>{};
     final lateDates = <DateTime>{};
-    for (final item in selectedMonthDays) {
-      final statusCategoryValue = statusCategoryForDay(item);
-      if (statusCategoryValue != null) {
-        final category = switch (statusCategoryValue) {
-          'late' => 'present',
-          'sandwich_leave' => 'leave',
-          _ => statusCategoryValue,
-        };
-        final date = DateTime(item.date.year, item.date.month, item.date.day);
-        categoriesByDate.putIfAbsent(date, () => category);
+    final dates = <DateTime>{
+      for (final item in selectedMonthDays) _dateKey(item.date),
+      for (final date in approvedLeaveDates)
+        if (date.year == selectedMonth.value.year &&
+            date.month == selectedMonth.value.month)
+          date,
+      for (final date in holidayDates)
+        if (date.year == selectedMonth.value.year &&
+            date.month == selectedMonth.value.month)
+          date,
+    };
+    for (final date in dates) {
+      final category = calendarStatusCategoryForDate(date);
+      if (category != null && category != 'conflict') {
+        categoriesByDate[date] = category;
       }
+    }
+    for (final item in selectedMonthDays) {
       if (hasPunchErrorForDay(item)) {
         punchErrorDates
             .add(DateTime(item.date.year, item.date.month, item.date.day));
@@ -1005,44 +1196,42 @@ class EmployeeInsightsController extends GetxController {
     return null;
   }
 
-  
-Future<void> openMoreDetail(String key) async {
-  final id = employee.value?.id;
+  Future<void> openMoreDetail(String key) async {
+    final id = employee.value?.id;
 
-  if (id == null || id <= 0) {
-    Get.snackbar(
-      'Error',
-      'Employee ID not found.',
-    );
-    return;
-  }
-
-  if (key == 'basic') {
-    Get.toNamed(
-      EmployeeManagementRoutes.employeeProfile,
-      arguments: id,
-    );
-    return;
-  }
-
-  try {
-    if (key == 'shift') {
-      await _api.getShiftHistory(id);
-      Get.snackbar('Manage Shift', 'Shift history loaded.');
-    } else if (key == 'documents') {
-      await _api.getDocuments(id);
-      Get.snackbar('Document Library', 'Employee documents loaded.');
-    } else {
+    if (id == null || id <= 0) {
       Get.snackbar(
-        key,
-        'இந்த feature-க்கு API route வழங்கப்படவில்லை.',
+        'Error',
+        'Employee ID not found.',
       );
+      return;
     }
-  } catch (_) {
-    Get.snackbar(key, 'Unable to load this information.');
-  }
-}
 
+    if (key == 'basic') {
+      Get.toNamed(
+        EmployeeManagementRoutes.employeeProfile,
+        arguments: id,
+      );
+      return;
+    }
+
+    try {
+      if (key == 'shift') {
+        await _api.getShiftHistory(id);
+        Get.snackbar('Manage Shift', 'Shift history loaded.');
+      } else if (key == 'documents') {
+        await _api.getDocuments(id);
+        Get.snackbar('Document Library', 'Employee documents loaded.');
+      } else {
+        Get.snackbar(
+          key,
+          'இந்த feature-க்கு API route வழங்கப்படவில்லை.',
+        );
+      }
+    } catch (_) {
+      Get.snackbar(key, 'Unable to load this information.');
+    }
+  }
 
   static Map<String, dynamic> _unwrapMap(dynamic raw) {
     if (raw is Map) {
@@ -1077,6 +1266,20 @@ Future<void> openMoreDetail(String key) async {
       '${date.year.toString().padLeft(4, '0')}-'
       '${date.month.toString().padLeft(2, '0')}-'
       '${date.day.toString().padLeft(2, '0')}';
+
+  static DateTime _dateKey(DateTime date) =>
+      DateTime(date.year, date.month, date.day);
+
+  static int? _asInt(dynamic value) {
+    if (value is num) return value.toInt();
+    return value == null ? null : int.tryParse('$value');
+  }
+
+  static int? _positiveId(dynamic value) {
+    if (value is Map) value = value['id'] ?? value['pk'];
+    final parsed = _asInt(value);
+    return parsed != null && parsed > 0 ? parsed : null;
+  }
 
   static DateTime? _parseDateOnly(dynamic value) {
     if (value == null) return null;
