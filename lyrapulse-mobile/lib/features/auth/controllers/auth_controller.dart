@@ -14,10 +14,12 @@ import '../../../data/models/employee_model.dart';
 import '../../../data/repositories/auth_repository.dart';
 
 class AuthController extends GetxController {
-  /// Demo OTP auto-fill: always on in debug, and in other builds only when
-  /// built with --dart-define=SHOW_DEV_OTP=true.
+  /// Demo OTP auto-fill: on by default in every build. The backend sends
+  /// dev_otp only when DEBUG=True and SMS_PROVIDER=mock. For a production
+  /// build, turn it off with --dart-define=SHOW_DEV_OTP=false.
   static const bool _allowDevOtp =
-      kDebugMode || bool.fromEnvironment('SHOW_DEV_OTP');
+      kDebugMode ||
+      bool.fromEnvironment('SHOW_DEV_OTP', defaultValue: true);
 
   final _authRepository = Get.find<AuthRepository>();
   final _secureStorage = Get.find<SecureStorageService>();

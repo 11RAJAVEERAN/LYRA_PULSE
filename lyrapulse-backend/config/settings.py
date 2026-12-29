@@ -1,3 +1,4 @@
+
 import os
 import socket
 from datetime import timedelta
@@ -9,12 +10,28 @@ from corsheaders.defaults import default_headers
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
-SECRET_KEY = os.getenv("SECRET_KEY", "dev-only-change-this-secret-key-before-production-lyra-pulse")
-DEBUG = os.getenv("DEBUG", "True").lower() == "true"
-ALLOWED_HOSTS = [host.strip() for host in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if host.strip()]
+SECRET_KEY = os.getenv(
+    "SECRET_KEY",
+    "dev-only-change-this-secret-key-before-production-lyra-pulse",
+)
 
+DEBUG = os.getenv("DEBUG", "True").lower() == "true"
+
+# Allowed hosts from .env
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.getenv(
+        "ALLOWED_HOSTS",
+        "localhost,127.0.0.1",
+    ).split(",")
+    if host.strip()
+]
+
+# Automatically allow local network IP addresses
 try:
-    for address_info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+    for address_info in socket.getaddrinfo(
+        socket.gethostname(), None, socket.AF_INET
+    ):
         address = address_info[4][0]
         if address not in ALLOWED_HOSTS:
             ALLOWED_HOSTS.append(address)
@@ -26,10 +43,12 @@ try:
     probe.connect(("8.8.8.8", 80))
     address = probe.getsockname()[0]
     probe.close()
+
     if address not in ALLOWED_HOSTS:
         ALLOWED_HOSTS.append(address)
 except OSError:
     pass
+
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -53,10 +72,11 @@ INSTALLED_APPS = [
     "apps.devices",
     "apps.fingerprints",
     "apps.attendance",
-      "apps.leaves",
+    "apps.leaves",
     "apps.reports",
     "apps.shifts",
 ]
+
 
 MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",
@@ -68,6 +88,7 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
+
 
 ROOT_URLCONF = "config.urls"
 
@@ -89,6 +110,8 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 
+
+# Database configuration
 if os.getenv("DB_NAME"):
     DATABASES = {
         "default": {
@@ -108,23 +131,29 @@ else:
         }
     }
 
+
 AUTH_PASSWORD_VALIDATORS = []
+
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "Asia/Kolkata"
 USE_I18N = True
 USE_TZ = True
 
+
 STATIC_URL = "static/"
 
-# Public media (attendance photos live under MEDIA_ROOT/attendance/...).
-# Served by Django only when DEBUG=True; in production serve MEDIA_ROOT
-# from the web server / object storage.
+# Public media
 MEDIA_URL = "/media/"
-MEDIA_ROOT = Path(os.getenv("MEDIA_ROOT", str(BASE_DIR / "media")))
+MEDIA_ROOT = Path(
+    os.getenv("MEDIA_ROOT", str(BASE_DIR / "media"))
+)
+
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 AUTH_USER_MODEL = "accounts.User"
 
+
+# Django REST Framework
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
         "rest_framework_simplejwt.authentication.JWTAuthentication",
@@ -136,6 +165,8 @@ REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }
 
+
+# JWT configuration
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=30),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
@@ -144,6 +175,8 @@ SIMPLE_JWT = {
     "AUTH_HEADER_TYPES": ("Bearer",),
 }
 
+
+# API Documentation
 SPECTACULAR_SETTINGS = {
     "TITLE": "Lyra Pulse API",
     "DESCRIPTION": "Employee attendance and HR management backend.",
@@ -151,53 +184,82 @@ SPECTACULAR_SETTINGS = {
     "SERVE_INCLUDE_SCHEMA": False,
 }
 
-CORS_ALLOWED_ORIGINS = [
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
 
-    # Flutter Web
-    "http://localhost:53162",
-    "http://127.0.0.1:53162",
+# CORS configuration from .env
+CORS_ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv(
+        "CORS_ALLOWED_ORIGINS",
+        (
+            "http://localhost:5173,"
+            "http://127.0.0.1:5173,"
+            "http://localhost:3000,"
+            "http://127.0.0.1:3000,"
+            "http://localhost:53162,"
+            "http://127.0.0.1:53162"
+        ),
+    ).split(",")
+    if origin.strip()
 ]
 
-# Allow the idempotency-key header used by Flutter attendance requests.
+
+# Allow idempotency-key header
 CORS_ALLOW_HEADERS = (
     *default_headers,
     "idempotency-key",
 )
 
-# Lets the admin web app read the CSV filename on attendance export downloads.
-CORS_EXPOSE_HEADERS = ["Content-Disposition"]
+
+# CSV export filename header
+CORS_EXPOSE_HEADERS = [
+    "Content-Disposition",
+]
+
 
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = "DENY"
+
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
 
-# Private (non-public) storage for employee legal documents;
-# served only via the authenticated download API.
+
+# Private media storage
 PRIVATE_MEDIA_ROOT = Path(
-    os.getenv("PRIVATE_MEDIA_ROOT", str(BASE_DIR / "private_media"))
+    os.getenv(
+        "PRIVATE_MEDIA_ROOT",
+        str(BASE_DIR / "private_media"),
+    )
 )
 
+
+# SMS and OTP configuration
 SMS_PROVIDER = os.getenv("SMS_PROVIDER", "mock")
+
 OTP_EXPIRY_SECONDS = 300
 OTP_RESEND_COOLDOWN_SECONDS = 30
 OTP_MAX_ATTEMPTS = 5
 
-# Devices are Online when a valid heartbeat was received within this interval.
+
+# Device online threshold
 DEVICE_ONLINE_THRESHOLD_SECONDS = max(
     1,
-    int(os.getenv("DEVICE_ONLINE_THRESHOLD_SECONDS", "300")),
+    int(
+        os.getenv(
+            "DEVICE_ONLINE_THRESHOLD_SECONDS",
+            "300",
+        )
+    ),
 )
 
+
+# Logging
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
     "handlers": {
-        "console": {"class": "logging.StreamHandler"},
+        "console": {
+            "class": "logging.StreamHandler",
+        },
     },
     "loggers": {
         "django": {
