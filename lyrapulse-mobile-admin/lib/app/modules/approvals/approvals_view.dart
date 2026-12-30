@@ -35,7 +35,7 @@ class ApprovalsView extends GetView<ApprovalsController> {
             ),
             TabBar(
               controller: controller.tabController,
-              labelColor: AppColors.textPrimary,
+              labelColor: AppColors.primary,
               unselectedLabelColor: AppColors.textSecondary,
               indicatorColor: AppColors.primary,
               indicatorWeight: 3,

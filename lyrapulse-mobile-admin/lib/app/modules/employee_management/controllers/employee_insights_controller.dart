@@ -797,7 +797,13 @@ class EmployeeInsightsController extends GetxController {
     final workedSeconds = day.completedWorkingSeconds;
     final observedSeconds =
         workedSeconds ?? day.observedWorkingSecondsAt(_clock());
-    return !_clock().isBefore(workday.shiftEnd!) &&
+    // A late employee who is still punched in has until the adjusted end.
+    final stillPunchedIn =
+        day.sessions.isNotEmpty && day.sessions.last['check_out_at'] == null;
+    final deadline = stillPunchedIn
+        ? _adjustedShiftEnd(day, workday) ?? workday.shiftEnd!
+        : workday.shiftEnd!;
+    return !_clock().isBefore(deadline) &&
         observedSeconds != null &&
         observedSeconds < workday.requiredSeconds!;
   }
@@ -829,6 +835,17 @@ class EmployeeInsightsController extends GetxController {
     return checkIn != null && checkIn.toLocal().isAfter(workday.shiftStart!);
   }
 
+  /// Shift end pushed forward by the check-in delay. Null when the day has
+  /// no check-in or no assigned working shift.
+  DateTime? adjustedShiftEndForDay(AttendanceDayModel? day) {
+    if (day == null || !day.hasCheckIn) return null;
+    final workday = _workdayForDate(day.date);
+    if (workday == null || !workday.isWorking || workday.isWeekOff) {
+      return null;
+    }
+    return _adjustedShiftEnd(day, workday);
+  }
+
   bool isFullShiftComplete(AttendanceDayModel? day) {
     if (day == null || !day.hasCheckIn) return false;
     final category = statusCategory(day.status);
@@ -844,12 +861,51 @@ class EmployeeInsightsController extends GetxController {
     }
     final workday = _workdayForDate(day.date);
     final workedSeconds = day.completedWorkingSeconds;
-    return workday != null &&
-        workday.isWorking &&
-        !workday.isWeekOff &&
-        workday.requiredSeconds != null &&
-        workedSeconds != null &&
-        workedSeconds >= workday.requiredSeconds!;
+    if (workday == null ||
+        !workday.isWorking ||
+        workday.isWeekOff ||
+        workday.requiredSeconds == null ||
+        workedSeconds == null ||
+        workedSeconds < workday.requiredSeconds!) {
+      return false;
+    }
+    // A manual correction overrides punch timings.
+    if (day.raw['adjusted'] == true) return true;
+
+    final adjustedEnd = _adjustedShiftEnd(day, workday);
+    if (adjustedEnd == null || _clock().isBefore(adjustedEnd)) return false;
+    if (day.sessions.isEmpty) return true;
+    final checkOut = _parseLocalMinute(day.sessions.last['check_out_at']);
+    return checkOut != null && !checkOut.isBefore(adjustedEnd);
+  }
+
+  static DateTime? _adjustedShiftEnd(
+    AttendanceDayModel day,
+    _AssignedWorkday workday,
+  ) {
+    final shiftStart = workday.shiftStart;
+    final shiftEnd = workday.shiftEnd;
+    final checkIn = _parseLocalMinute(day.checkIn);
+    if (shiftStart == null || shiftEnd == null || checkIn == null) {
+      return null;
+    }
+    // Early check-in does not move the shift end earlier.
+    final delay = checkIn.difference(shiftStart);
+    return delay > Duration.zero ? shiftEnd.add(delay) : shiftEnd;
+  }
+
+  /// Local time without seconds, so 9:05:40 counts as 9:05.
+  static DateTime? _parseLocalMinute(dynamic value) {
+    if (value == null) return null;
+    final parsed = DateTime.tryParse('$value')?.toLocal();
+    if (parsed == null) return null;
+    return DateTime(
+      parsed.year,
+      parsed.month,
+      parsed.day,
+      parsed.hour,
+      parsed.minute,
+    );
   }
 
   Future<void> _loadSelectedFullDaySchedule(

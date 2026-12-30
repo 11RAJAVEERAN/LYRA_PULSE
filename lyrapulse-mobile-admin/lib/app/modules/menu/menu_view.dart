@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -11,57 +12,84 @@ import '../employee_management/employee_management_routes.dart';
 class MoreView extends GetView<MoreController> {
   const MoreView({super.key});
 
-  static final _border = AppColors.muted.withOpacity(0.18);
-  static final _soft = AppColors.primary.withOpacity(0.10);
+  static const Color _navy = Color(0xFF172554);
+  static const Color _purple = Color(0xFF6D5CE7);
+  static const Color _background = Color(0xFFF5F7FC);
+  static const Color _border = Color(0xFFE8ECF4);
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: _background,
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(
             AppDimensions.pagePadding,
-            12,
+            16,
             AppDimensions.pagePadding,
-            AppDimensions.pagePadding,
+            28,
           ),
           children: [
             _header(context),
-            const SizedBox(height: 20),
+            const SizedBox(height: 22),
             _profileCard(),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
             _orgCard(),
+            const SizedBox(height: 26),
+
+            _sectionLabel(
+              'ORGANIZATION',
+              Icons.business_center_rounded,
+            ),
             const SizedBox(height: 12),
-            // _referCard(),
-            // const SizedBox(height: 24),
-            _sectionLabel('ORGANIZATION'),
-            const SizedBox(height: 10),
+
             _group([
               _Item(
                 Icons.people_alt_rounded,
                 'Employee List',
                 'View and manage employees',
+                const Color(0xFF4F46E5),
                 () => Get.toNamed(EmployeeManagementRoutes.employees),
               ),
-              _Item(Icons.business_rounded, 'Branches', 'Manage your branches',
-                  () => Get.toNamed(Routes.branches)),
               _Item(
-                  Icons.apartment_rounded,
-                  'Departments',
-                  'Teams and departments',
-                  () => Get.toNamed(Routes.departments)),
+                Icons.business_rounded,
+                'Branches',
+                'Manage your branches',
+                const Color(0xFF0891B2),
+                () => Get.toNamed(Routes.branches),
+              ),
               _Item(
-                  Icons.badge_rounded,
-                  'Designations',
-                  'Roles and designations',
-                  () => Get.toNamed(Routes.designations)),
+                Icons.apartment_rounded,
+                'Departments',
+                'Teams and departments',
+                const Color(0xFF8B5CF6),
+                () => Get.toNamed(Routes.departments),
+              ),
+              _Item(
+                Icons.badge_rounded,
+                'Designations',
+                'Roles and designations',
+                const Color(0xFFDB8B27),
+                () => Get.toNamed(Routes.designations),
+              ),
             ]),
-            const SizedBox(height: 24),
-            _sectionLabel('ATTENDANCE'),
-            const SizedBox(height: 10),
+
+            const SizedBox(height: 26),
+
+            _sectionLabel(
+              'ATTENDANCE',
+              Icons.access_time_rounded,
+            ),
+            const SizedBox(height: 12),
+
             _group([
-              _Item(Icons.access_time_filled_rounded, 'Shifts',
-                  'Plan employee shifts', () => Get.toNamed(Routes.shifts)),
+              _Item(
+                Icons.access_time_filled_rounded,
+                'Shifts',
+                'Plan employee shifts',
+                const Color(0xFF0D9488),
+                () => Get.toNamed(Routes.shifts),
+              ),
             ]),
           ],
         ),
@@ -69,34 +97,366 @@ class MoreView extends GetView<MoreController> {
     );
   }
 
+  // Header
+
   Widget _header(BuildContext context) {
     return Row(
       children: [
         Expanded(
-          child: Text('Menu',
-              style: AppTextStyles.headline.copyWith(
-                fontSize: AppTextStyles.size25,
-                color: AppColors.textPrimary,
-              )),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Text(
+              //   'Settings & More',
+              //   style: AppTextStyles.bodySmall.copyWith(
+              //     color: AppColors.textSecondary,
+              //     fontSize: 12,
+              //   ),
+              // ),
+              // const SizedBox(height: 3),
+              Text(
+                'Menu',
+                style: AppTextStyles.headline.copyWith(
+                  fontSize: 27,
+                  fontWeight: FontWeight.w800,
+                  color: _navy,
+                ),
+              ),
+            ],
+          ),
         ),
         OutlinedButton.icon(
           onPressed: () => _showLogoutConfirmation(context),
-          icon: const Icon(Icons.logout_rounded, size: 20),
+          icon: const Icon(Icons.logout_rounded, size: 17),
           label: Text(
             'Logout',
-            style: AppTextStyles.label.copyWith(fontSize: AppTextStyles.size12),
+            style: AppTextStyles.label.copyWith(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
           ),
           style: OutlinedButton.styleFrom(
-            foregroundColor: AppColors.danger,
-            backgroundColor: AppColors.danger.withValues(alpha: 0.06),
-            side: BorderSide(color: AppColors.danger.withValues(alpha: 0.35)),
-            shape: const StadiumBorder(),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            foregroundColor: const Color(0xFFDC3545),
+            backgroundColor: Colors.white,
+            side: const BorderSide(
+              color: Color(0xFFF1D5D9),
+            ),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 11,
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(13),
+            ),
           ),
         ),
       ],
     );
   }
+
+  // Profile Card
+
+  Widget _profileCard() {
+    return Container(
+      padding: const EdgeInsets.all(17),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [
+            Color(0xFF263B82),
+            Color(0xFF6254D9),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [
+          BoxShadow(
+            color: _purple.withValues(alpha: 0.20),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 57,
+            height: 57,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.30),
+              ),
+            ),
+            child: Obx(
+              () => Text(
+                controller.initials,
+                style: AppTextStyles.title.copyWith(
+                  fontSize: 19,
+                  color: Colors.white,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'ADMINISTRATOR',
+                  style: AppTextStyles.label.copyWith(
+                    color: Colors.white70,
+                    fontSize: 10,
+                    letterSpacing: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Obx(
+                  () => Text(
+                    controller.name.toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.title.copyWith(
+                      color: Colors.white,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Obx(
+                  () => Text(
+                    controller.idText.isEmpty
+                        ? 'Admin Account'
+                        : 'ID: ${controller.idText}',
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: Colors.white70,
+                      fontSize: 11,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Icon(
+            Icons.verified_user_rounded,
+            color: Colors.white70,
+            size: 23,
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Organization Card
+
+  Widget _orgCard() {
+    return Obx(
+      () => InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: controller.toggleOrg,
+        child: Container(
+          padding: const EdgeInsets.all(15),
+          decoration: _cardDecoration(),
+          child: Row(
+            children: [
+              _iconBox(
+                Icons.apartment_rounded,
+                const Color(0xFF2563EB),
+                size: 49,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'YOUR ORGANIZATION',
+                      style: AppTextStyles.label.copyWith(
+                        fontSize: 10,
+                        letterSpacing: 1.1,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      controller.orgName.isEmpty
+                          ? '-'
+                          : controller.orgName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.title.copyWith(
+                        fontSize: 14,
+                        color: _navy,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              AnimatedRotation(
+                turns: controller.orgExpanded.value ? 0.5 : 0,
+                duration: const Duration(milliseconds: 250),
+                child: const Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  color: Color(0xFF64748B),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // Section Title
+
+  Widget _sectionLabel(String title, IconData icon) {
+    return Row(
+      children: [
+        Icon(
+          icon,
+          color: _purple,
+          size: 17,
+        ),
+        const SizedBox(width: 8),
+        Text(
+          title,
+          style: AppTextStyles.label.copyWith(
+            color: _navy,
+            fontSize: 12,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 1.1,
+          ),
+        ),
+      ],
+    );
+  }
+
+  // Menu Group
+
+  Widget _group(List<_Item> items) {
+    return Container(
+      decoration: _cardDecoration(),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          for (int i = 0; i < items.length; i++) ...[
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: items[i].onTap,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 15,
+                    vertical: 15,
+                  ),
+                  child: Row(
+                    children: [
+                      _iconBox(
+                        items[i].icon,
+                        items[i].color,
+                        size: 47,
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              items[i].title,
+                              style: AppTextStyles.title.copyWith(
+                                fontSize: 14,
+                                color: _navy,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              items[i].subtitle,
+                              style: AppTextStyles.bodySmall.copyWith(
+                                fontSize: 11,
+                                color: const Color(0xFF8993A6),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        width: 29,
+                        height: 29,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF3F5FA),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(
+                          Icons.arrow_forward_ios_rounded,
+                          size: 13,
+                          color: Color(0xFF8792A5),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (i != items.length - 1)
+              const Divider(
+                height: 1,
+                thickness: 1,
+                indent: 76,
+                color: _border,
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  // Icon Box
+
+  Widget _iconBox(
+    IconData icon,
+    Color color, {
+    double size = 48,
+  }) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(15),
+      ),
+      child: Icon(
+        icon,
+        color: color,
+        size: 23,
+      ),
+    );
+  }
+
+  BoxDecoration _cardDecoration() {
+    return BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(
+        color: _border,
+        width: 1,
+      ),
+      boxShadow: [
+        BoxShadow(
+          color: const Color(0xFF172554).withValues(alpha: 0.035),
+          blurRadius: 14,
+          offset: const Offset(0, 5),
+        ),
+      ],
+    );
+  }
+
+  // Logout Confirmation
 
   Future<void> _showLogoutConfirmation(BuildContext context) {
     return showModalBottomSheet<void>(
@@ -105,244 +465,37 @@ class MoreView extends GetView<MoreController> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       barrierColor: AppColors.black54,
-      builder: (_) => _LogoutConfirmationSheet(controller: controller),
-    );
-  }
-
-  BoxDecoration get _cardDeco => BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: _border),
-      );
-
-  Widget _profileCard() {
-    return InkWell(
-      borderRadius: BorderRadius.circular(20),
-      onTap: () {}, // view profile route inga podunga
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: _cardDeco,
-        child: Row(
-          children: [
-            Container(
-              width: 55,
-              height: 55,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: AppColors.primary,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Obx(() => Text(
-                    controller.initials,
-                    style: AppTextStyles.title.copyWith(
-                        fontSize: AppTextStyles.size14,
-                        color: AppColors.surface),
-                  )),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Obx(() => Text(controller.name.toUpperCase(),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.title
-                          .copyWith(fontSize: AppTextStyles.size14))),
-                  const SizedBox(height: 4),
-                  Obx(() => Row(
-                        children: [
-                          if (controller.idText.isNotEmpty) ...[
-                            Text('ID: ${controller.idText}',
-                                style: AppTextStyles.bodySmall
-                                    .copyWith(fontSize: AppTextStyles.size11)),
-                            Text('  ·  ',
-                                style: AppTextStyles.bodySmall
-                                    .copyWith(fontSize: AppTextStyles.size11)),
-                          ],
-                          Text('View profile',
-                              style: AppTextStyles.label.copyWith(
-                                fontSize: AppTextStyles.size12,
-                                color: AppColors.primary,
-                              )),
-                        ],
-                      )),
-                ],
-              ),
-            ),
-            const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _iconBox(IconData icon, {double size = 48}) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: _soft,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Icon(icon, color: AppColors.primary, size: 22),
-    );
-  }
-
-  Widget _orgCard() {
-    return Obx(() => InkWell(
-          borderRadius: BorderRadius.circular(20),
-          onTap: controller.toggleOrg,
-          child: Container(
-            padding: const EdgeInsets.all(12),
-            decoration: _cardDeco,
-            child: Row(
-              children: [
-                _iconBox(Icons.apps_rounded),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('ORGANIZATION',
-                          style: AppTextStyles.label.copyWith(
-                            fontSize: AppTextStyles.size12,
-                            letterSpacing: 1.2,
-                            color: AppColors.textSecondary,
-                          )),
-                      const SizedBox(height: 2),
-                      Text(
-                          controller.orgName.isEmpty ? '-' : controller.orgName,
-                          style: AppTextStyles.title
-                              .copyWith(fontSize: AppTextStyles.size14)),
-                    ],
-                  ),
-                ),
-                AnimatedRotation(
-                  turns: controller.orgExpanded.value ? 0.5 : 0,
-                  duration: const Duration(milliseconds: 200),
-                  child: const Icon(Icons.keyboard_arrow_down_rounded,
-                      color: AppColors.muted),
-                ),
-              ],
-            ),
-          ),
-        ));
-  }
-
-  // Widget _referCard() {
-  //   return InkWell(
-  //     borderRadius: BorderRadius.circular(20),
-  //     onTap: () {}, // refer & earn route inga podunga
-  //     child: Container(
-  //       padding: const EdgeInsets.all(14),
-  //       decoration: BoxDecoration(
-  //         borderRadius: BorderRadius.circular(20),
-  //         gradient: LinearGradient(
-  //           colors: [AppColors.primary, AppColors.primary.withOpacity(0.85)],
-  //           begin: Alignment.centerLeft,
-  //           end: Alignment.centerRight,
-  //         ),
-  //         boxShadow: [
-  //           BoxShadow(
-  //               color: AppColors.primary.withOpacity(0.25),
-  //               blurRadius: 16,
-  //               offset: const Offset(0, 6)),
-  //         ],
-  //       ),
-  //       child: Row(
-  //         children: [
-  //           Container(
-  //             width: 52,
-  //             height: 52,
-  //             decoration: BoxDecoration(
-  //               color: AppColors.surface.withOpacity(0.2),
-  //               borderRadius: BorderRadius.circular(14),
-  //             ),
-  //             child:
-  //                 const Icon(Icons.card_giftcard_rounded, color: AppColors.surface),
-  //           ),
-  //           const SizedBox(width: 14),
-  //           Expanded(
-  //             child: Column(
-  //               crossAxisAlignment: CrossAxisAlignment.start,
-  //               children: [
-  //                 Text('Refer & Earn',
-  //                     style: AppTextStyles.title
-  //                         .copyWith(fontSize: AppTextStyles.size14, color: AppColors.surface)),
-  //                 const SizedBox(height: 2),
-  //                 Text('Invite businesses & earn cashback',
-  //                     style: AppTextStyles.bodySmall.copyWith(
-  //                       fontSize: AppTextStyles.size11,
-  //                       color: AppColors.surface.withOpacity(0.9),
-  //                     )),
-  //               ],
-  //             ),
-  //           ),
-  //           const Icon(Icons.chevron_right_rounded, color: AppColors.surface),
-  //         ],
-  //       ),
-  //     ),
-  //   );
-  // }
-
-  Widget _sectionLabel(String text) => Padding(
-        padding: const EdgeInsets.only(left: 6),
-        child: Text(text,
-            style: AppTextStyles.label.copyWith(
-              fontSize: AppTextStyles.size12,
-              letterSpacing: 1.4,
-              color: AppColors.textSecondary,
-            )),
-      );
-
-  Widget _group(List<_Item> items) {
-    return Container(
-      decoration: _cardDeco,
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
-          for (var i = 0; i < items.length; i++) ...[
-            InkWell(
-              onTap: items[i].onTap,
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                child: Row(
-                  children: [
-                    _iconBox(items[i].icon, size: 46),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(items[i].title,
-                              style: AppTextStyles.title
-                                  .copyWith(fontSize: AppTextStyles.size14)),
-                          const SizedBox(height: 2),
-                          Text(items[i].subtitle,
-                              style: AppTextStyles.bodySmall
-                                  .copyWith(fontSize: AppTextStyles.size11)),
-                        ],
-                      ),
-                    ),
-                    const Icon(Icons.chevron_right_rounded,
-                        color: AppColors.muted),
-                  ],
-                ),
-              ),
-            ),
-            if (i != items.length - 1)
-              Divider(height: 1, indent: 78, color: _border),
-          ],
-        ],
+      builder: (_) => _LogoutConfirmationSheet(
+        controller: controller,
       ),
     );
   }
 }
 
+// Menu Item Model
+
+class _Item {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Color color;
+  final VoidCallback onTap;
+
+  _Item(
+    this.icon,
+    this.title,
+    this.subtitle,
+    this.color,
+    this.onTap,
+  );
+}
+
+// Logout Confirmation Sheet
+
 class _LogoutConfirmationSheet extends StatelessWidget {
-  const _LogoutConfirmationSheet({required this.controller});
+  const _LogoutConfirmationSheet({
+    required this.controller,
+  });
 
   final MoreController controller;
 
@@ -350,6 +503,7 @@ class _LogoutConfirmationSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     return Obx(() {
       final isLoggingOut = controller.isLoggingOut.value;
+
       return PopScope(
         canPop: !isLoggingOut,
         child: SafeArea(
@@ -358,8 +512,10 @@ class _LogoutConfirmationSheet extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
             decoration: const BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(
+                top: Radius.circular(28),
+              ),
             ),
             child: SingleChildScrollView(
               child: Column(
@@ -369,22 +525,22 @@ class _LogoutConfirmationSheet extends StatelessWidget {
                     width: 42,
                     height: 5,
                     decoration: BoxDecoration(
-                      color: AppColors.borderStrong.withValues(alpha: .55),
+                      color: const Color(0xFFDCE1EA),
                       borderRadius: BorderRadius.circular(5),
                     ),
                   ),
                   const SizedBox(height: 24),
                   Container(
-                    width: 84,
-                    height: 84,
+                    width: 76,
+                    height: 76,
                     decoration: const BoxDecoration(
-                      color: AppColors.errorBackground,
+                      color: Color(0xFFFFEEEE),
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(
                       Icons.logout_rounded,
-                      color: AppColors.error,
-                      size: 38,
+                      color: Color(0xFFDC3545),
+                      size: 34,
                     ),
                   ),
                   const SizedBox(height: 20),
@@ -392,7 +548,7 @@ class _LogoutConfirmationSheet extends StatelessWidget {
                     'Log out of your account?',
                     textAlign: TextAlign.center,
                     style: AppTextStyles.sectionHeading.copyWith(
-                      color: AppColors.textPrimary,
+                      color: _LogoutColors.navy,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -406,7 +562,9 @@ class _LogoutConfirmationSheet extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 20),
-                  _LoggedInAccountCard(controller: controller),
+                  _LoggedInAccountCard(
+                    controller: controller,
+                  ),
                   if (controller.logoutErrorMessage.value.isNotEmpty) ...[
                     const SizedBox(height: 12),
                     Align(
@@ -427,52 +585,43 @@ class _LogoutConfirmationSheet extends StatelessWidget {
                             ? null
                             : () => Navigator.of(context).pop(),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: AppColors.primaryBlue,
-                          backgroundColor: AppColors.surface,
-                          side: const BorderSide(
-                            color: AppColors.primaryBlue,
-                            width: 1.2,
-                          ),
+                          foregroundColor: _LogoutColors.navy,
                           minimumSize: const Size.fromHeight(52),
+                          side: const BorderSide(
+                            color: Color(0xFFCBD5E1),
+                          ),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
                           ),
                         ),
-                        child: Text('Cancel',
-                            style: AppTextStyles.button.copyWith(
-                              color: AppColors.primaryBlue,
-                            )),
+                        child: Text(
+                          'Cancel',
+                          style: AppTextStyles.button.copyWith(
+                            color: _LogoutColors.navy,
+                          ),
+                        ),
                       );
+
                       final logoutButton = ElevatedButton(
-                        onPressed: isLoggingOut ? null : controller.logout,
+                        onPressed: isLoggingOut
+                            ? null
+                            : controller.logout,
                         style: ElevatedButton.styleFrom(
-                          foregroundColor: AppColors.surface,
-                          backgroundColor: AppColors.error,
-                          disabledBackgroundColor:
-                              AppColors.error.withValues(alpha: .65),
+                          foregroundColor: Colors.white,
+                          backgroundColor: const Color(0xFFDC3545),
                           minimumSize: const Size.fromHeight(52),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
                           ),
                         ),
                         child: isLoggingOut
-                            ? Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  const SizedBox(
-                                    width: 17,
-                                    height: 17,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: AppColors.surface,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Text(
-                                    'Signing out',
-                                    style: AppTextStyles.button,
-                                  ),
-                                ],
+                            ? const SizedBox(
+                                width: 19,
+                                height: 19,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
                               )
                             : Text(
                                 'Logout',
@@ -482,7 +631,8 @@ class _LogoutConfirmationSheet extends StatelessWidget {
 
                       if (constraints.maxWidth < 340) {
                         return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          crossAxisAlignment:
+                              CrossAxisAlignment.stretch,
                           children: [
                             cancelButton,
                             const SizedBox(height: 10),
@@ -490,6 +640,7 @@ class _LogoutConfirmationSheet extends StatelessWidget {
                           ],
                         );
                       }
+
                       return Row(
                         children: [
                           Expanded(child: cancelButton),
@@ -509,8 +660,16 @@ class _LogoutConfirmationSheet extends StatelessWidget {
   }
 }
 
+class _LogoutColors {
+  static const Color navy = Color(0xFF172554);
+}
+
+// Logged In Account Card
+
 class _LoggedInAccountCard extends StatelessWidget {
-  const _LoggedInAccountCard({required this.controller});
+  const _LoggedInAccountCard({
+    required this.controller,
+  });
 
   final MoreController controller;
 
@@ -519,23 +678,26 @@ class _LoggedInAccountCard extends StatelessWidget {
     return Obx(() {
       final name = controller.name.trim();
       final email = controller.email.trim();
+
       return Container(
         width: double.infinity,
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: AppColors.surfaceMuted,
+          color: const Color(0xFFF5F7FC),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.surfaceBorder),
+          border: Border.all(
+            color: const Color(0xFFE5EAF2),
+          ),
         ),
         child: Row(
           children: [
             CircleAvatar(
               radius: 24,
-              backgroundColor: AppColors.primaryBlue.withValues(alpha: .10),
+              backgroundColor: const Color(0xFFE9E8FF),
               child: Text(
                 controller.initials,
                 style: AppTextStyles.title.copyWith(
-                  color: AppColors.primaryBlue,
+                  color: const Color(0xFF5145CD),
                 ),
               ),
             ),
@@ -549,7 +711,7 @@ class _LoggedInAccountCard extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTextStyles.label.copyWith(
-                      color: AppColors.textPrimary,
+                      color: const Color(0xFF172554),
                     ),
                   ),
                   const SizedBox(height: 3),
@@ -558,7 +720,7 @@ class _LoggedInAccountCard extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTextStyles.bodySmall.copyWith(
-                      color: AppColors.textSecondary,
+                      color: const Color(0xFF8993A6),
                     ),
                   ),
                 ],
@@ -569,12 +731,4 @@ class _LoggedInAccountCard extends StatelessWidget {
       );
     });
   }
-}
-
-class _Item {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-  _Item(this.icon, this.title, this.subtitle, this.onTap);
 }
