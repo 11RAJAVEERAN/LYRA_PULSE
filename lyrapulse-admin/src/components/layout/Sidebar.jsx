@@ -84,6 +84,16 @@ const isPathActive = (path, pathname) => Boolean(matchPath({ path, end: false },
 
 const MOTION_MS = 180
 
+// Brand gradient used by the primary buttons (e.g. Add Employee), with white text and icon.
+const filledSx = {
+  background: (theme) => theme.palette.lyra.primaryGradient,
+  color: 'common.white',
+  '& .MuiListItemIcon-root': { color: 'common.white' },
+}
+
+// Width of the strip at the right edge of the menu that reveals the scrollbar.
+const SCROLLBAR_ZONE_PX = 14
+
 const navButtonSx = (collapsed) => ({
   position: 'relative',
   minHeight: '2.5rem',
@@ -98,20 +108,28 @@ const navButtonSx = (collapsed) => ({
   '& .MuiListItemIcon-root': { color: 'text.secondary', transition: 'color 150ms ease' },
   '& .MuiListItemText-root': { ml: 0.5 },
   '& .MuiListItemText-primary': { fontSize: '0.875rem', fontWeight: 500, lineHeight: 1.4286, letterSpacing: 0 },
-  // Selected item: a subtle translucent highlight plus a thin brand-blue indicator line on the left edge.
-  '&.active': {
-    bgcolor: 'action.selected',
-    color: 'text.primary',
-    '& .MuiListItemIcon-root': { color: 'info.main' },
-    '& .MuiListItemText-primary': { fontWeight: 600 },
-    '&:before': { content: '""', position: 'absolute', left: 0, top: '50%', height: '1.375rem', transform: 'translateY(-50%)', width: 3, borderRadius: '0 3px 3px 0', bgcolor: 'info.main' },
-  },
-  '&.active:hover': { bgcolor: 'action.selected' },
+  // Selected item: filled with the brand gradient. Hovered item: light highlight.
+  '&.active': { ...filledSx, '& .MuiListItemText-primary': { fontWeight: 600 } },
   '&:hover': { bgcolor: 'action.hover', color: 'text.primary', '& .MuiListItemIcon-root': { color: 'text.primary' } },
-  '&.active:hover .MuiListItemIcon-root': { color: 'info.main' },
+  '&.active:hover': filledSx,
+  '&.active:hover .MuiListItemIcon-root': { color: 'common.white' },
   '&:active:not(.active)': { bgcolor: 'action.selected' },
   '&:focus-visible': { outline: '2px solid', outlineColor: 'info.main', outlineOffset: -2 },
 })
+
+// Sub-menu rows: the selected page is shown with brand-blue text only, because its parent group carries the fill.
+const childButtonSx = {
+  ...navButtonSx(false),
+  minHeight: '2.25rem',
+  mb: 0,
+  px: 1.5,
+  '& .MuiListItemText-root': { ml: 0 },
+  '& .MuiListItemText-primary': { fontSize: '0.8125rem', fontWeight: 500 },
+  '&.active': { background: 'transparent', color: 'info.main' },
+  '&.active:hover': { bgcolor: 'action.hover', color: 'info.main' },
+  '&.active .MuiListItemText-primary': { fontWeight: 600 },
+  '&.active:before': { display: 'none' },
+}
 
 // Vertical tree connector for the sub-menu: each row draws its share of the trunk plus a short horizontal branch,
 // and the last row stops the trunk at its branch so the tree ends in an elbow.
@@ -172,6 +190,14 @@ export function Sidebar({ collapsed, onToggle, onNavigate, belowHeader = false }
   const [isHovered, setIsHovered] = useState(false)
   const visuallyCollapsed = collapsed && !isHovered
   const [syncedKey, setSyncedKey] = useState(activeGroupsKey)
+  const [showScrollbar, setShowScrollbar] = useState(false)
+
+  // The scrollbar appears only while the pointer is over it, not while it is elsewhere in the sidebar.
+  const trackScrollbar = (event) => {
+    if (event.buttons === 1) return // keep it as it is while the thumb is being dragged
+    const { right } = event.currentTarget.getBoundingClientRect()
+    setShowScrollbar(event.clientX >= right - SCROLLBAR_ZONE_PX)
+  }
 
   // When the route moves into a group (e.g. browser back/forward), open it. Adjusted during render, not in an effect.
   if (syncedKey !== activeGroupsKey) {
@@ -215,7 +241,21 @@ export function Sidebar({ collapsed, onToggle, onNavigate, belowHeader = false }
         flexDirection: 'column',
       }}
     >
-      <List component="div" sx={{ px: 1.25, py: 2, flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden' }}>
+      <List
+        component="div"
+        onMouseMove={trackScrollbar}
+        onMouseLeave={() => setShowScrollbar(false)}
+        sx={{
+          px: 1.25,
+          py: 2,
+          flex: 1,
+          minHeight: 0,
+          overflowY: 'auto',
+          overflowX: 'hidden',
+          scrollbarWidth: 'thin',
+          scrollbarColor: (theme) => `${showScrollbar ? theme.palette.text.disabled : 'transparent'} transparent`,
+        }}
+      >
         {visibleItems.map((item) => {
           const { label, icon: Icon } = item
 
@@ -232,8 +272,8 @@ export function Sidebar({ collapsed, onToggle, onNavigate, belowHeader = false }
                 aria-label={visuallyCollapsed ? label : undefined}
                 sx={{
                   ...navButtonSx(visuallyCollapsed),
-                  // Parent of the current page: no fill (only the child reads as the selected page), just a stronger label and brand icon.
-                  ...(childActive ? { color: 'text.primary', '& .MuiListItemIcon-root': { color: 'info.main' }, '& .MuiListItemText-primary': { fontWeight: 600 } } : null),
+                  // Parent of the current page: filled with the brand gradient.
+                  ...(childActive ? { ...filledSx, '&:hover': filledSx, '& .MuiListItemText-primary': { fontWeight: 600 } } : null),
                 }}
               >
                 <ListItemIcon sx={{ color: 'inherit', minWidth: visuallyCollapsed ? 0 : 36, justifyContent: 'center' }}>
@@ -261,14 +301,14 @@ export function Sidebar({ collapsed, onToggle, onNavigate, belowHeader = false }
                               <Typography variant="caption" color="text.secondary" sx={{ display: 'block', pl: 1.5, pt: 1, pb: 0.5, fontWeight: 700 }}>{child.label}</Typography>
                               {child.children.map((leaf, leafIndex) => (
                                 <Box key={leaf.path} sx={{ ...treeRowSx(leafIndex === child.children.length - 1), ml: 1.5 }}>
-                                  <ListItemButton component={NavLink} to={leaf.path} onClick={onNavigate} sx={{ ...navButtonSx(false), minHeight: '2.25rem', mb: 0, px: 1.5, '& .MuiListItemText-root': { ml: 0 }, '& .MuiListItemText-primary': { fontSize: '0.8125rem', fontWeight: 500 }, '&.active .MuiListItemText-primary': { fontWeight: 600 }, '&.active:before': { display: 'none' } }}>
+                                  <ListItemButton component={NavLink} to={leaf.path} onClick={onNavigate} sx={childButtonSx}>
                                     <ListItemText primary={leaf.label} primaryTypographyProps={{ variant: 'body2', noWrap: true }} />
                                   </ListItemButton>
                                 </Box>
                               ))}
                             </>
                           ) : (
-                            <ListItemButton component={NavLink} to={child.path} onClick={onNavigate} sx={{ ...navButtonSx(false), minHeight: '2.25rem', mb: 0, px: 1.5, '& .MuiListItemText-root': { ml: 0 }, '& .MuiListItemText-primary': { fontSize: '0.8125rem', fontWeight: 500 }, '&.active .MuiListItemText-primary': { fontWeight: 600 }, '&.active:before': { display: 'none' } }}>
+                            <ListItemButton component={NavLink} to={child.path} onClick={onNavigate} sx={childButtonSx}>
                               <ListItemText primary={child.label} primaryTypographyProps={{ variant: 'body2', noWrap: true }} />
                             </ListItemButton>
                           )}

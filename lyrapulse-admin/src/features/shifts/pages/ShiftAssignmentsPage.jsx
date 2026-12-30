@@ -9,6 +9,7 @@ import { EmptyState } from '../../../components/common/EmptyState'
 import { ErrorState } from '../../../components/common/ErrorState'
 import { PageHeader } from '../../../components/common/PageHeader'
 import { SearchInput } from '../../../components/common/SearchInput'
+import { headCellSx } from '../../employees/components/ColumnHeader'
 import { StatusChip } from '../../../components/common/StatusChip'
 import { AssignmentHistoryDrawer } from '../components/AssignmentHistoryDrawer'
 import { ShiftAssignmentDialog } from '../components/ShiftAssignmentDialog'
@@ -241,14 +242,14 @@ export function ShiftAssignmentsPage() {
       ) : filteredEmployees.length === 0 ? (
         <EmptyState compact title={normalizedSearch || status !== 'all' ? 'No employees match these filters' : 'No employees found'} description="Try changing the filters or clearing the search." />
       ) : (
-        <TableContainer sx={{ overflowX: 'auto', maxHeight: 'max(calc(100vh - 300px), 448px)', '& .MuiTableHead-root .MuiTableCell-head': { position: 'sticky', top: 0, zIndex: 2 } }}>
-          <Table size="small" sx={{ minWidth: canAssign ? 1600 : 1550, tableLayout: 'fixed', '& .MuiTableBody-root .MuiTableRow-root': { height: '4rem', '& > .MuiTableCell-root': { py: 1.25, px: 1.5, fontSize: '0.875rem', verticalAlign: 'middle', whiteSpace: 'nowrap' } } }} aria-label="Employee shift assignments">
-            <TableHead><TableRow sx={{ bgcolor: 'info.light', height: '3rem' }}>
-              {canAssign ? <TableCell padding="checkbox" sx={{ width: 48 }}>
+        <TableContainer sx={{ overflowX: 'auto', maxHeight: 'min(690px, max(calc(100vh - 300px), 448px))', '& .MuiTableHead-root .MuiTableCell-head': { position: 'sticky', top: 0, zIndex: 2 } }}>
+          <Table size="small" sx={{ minWidth: canAssign ? 1600 : 1550, tableLayout: 'fixed', '& .MuiTableBody-root .MuiTableRow-root': { height: '4rem', '& > .MuiTableCell-root': { py: 1.25, px: { xs: 1, xl: 1.5 }, fontSize: '0.875rem', verticalAlign: 'middle', whiteSpace: 'nowrap' } } }} aria-label="Employee shift assignments">
+            <TableHead><TableRow sx={{ bgcolor: 'info.light' }}>
+              {canAssign ? <TableCell padding="checkbox" sx={{ width: 48, '&.MuiTableCell-paddingCheckbox': { px: 1 }, bgcolor: headCellSx.bgcolor, borderBottom: headCellSx.borderBottom, borderColor: headCellSx.borderColor }}>
                 <Checkbox size="small" checked={allVisibleSelected} indeterminate={!allVisibleSelected && someVisibleSelected}
                   disabled={pageSelectable.length === 0} onChange={togglePageSelection} inputProps={{ 'aria-label': 'Select all employees on this page' }} />
               </TableCell> : null}
-              {['Employee', 'Designation', 'Branch', 'Assigned Shift', 'Working Days', 'Effective From', 'Week Off', 'Status', 'Actions'].map((label, index) => <TableCell key={label} align={label === 'Status' ? 'center' : undefined} sx={{ width: [210, 180, 155, 245, 180, 185, 115, 110, 110][index], fontWeight: 700, whiteSpace: 'nowrap', color: 'primary.main' }}>{label}</TableCell>)}
+              {['Employee', 'Designation', 'Branch', 'Assigned Shift', 'Working Days', 'Effective From', 'Week Off', 'Status', 'Actions'].map((label, index) => <TableCell key={label} align={label === 'Status' ? 'center' : undefined} sx={{ ...headCellSx, width: [210, 180, 155, 245, 180, 185, 115, 110, 110][index] }}>{label}</TableCell>)}
             </TableRow></TableHead>
             <TableBody>
               {pageRows.map((employee) => {

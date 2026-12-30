@@ -28,7 +28,7 @@ export const colors = {
   errorBackground: '#FEF2F2',
   info: '#2563EB',
   infoDark: '#1D4ED8',
-  infoBackground: '#EFF6FF',
+  infoBackground: '#D8E8FF',
   sidebarText: '#CBD5E1',
   sidebarMuted: '#94A3B8',
   sidebarActive: 'rgba(37, 99, 235, 0.24)',
