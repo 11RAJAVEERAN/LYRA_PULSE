@@ -147,7 +147,7 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
                 style: _inter(
                   AppTextStyles.screenTitle.copyWith(
                     color: AppColors.employeeInk,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: AppTextStyles.weightExtraBold,
                   ),
                 ),
               ),
@@ -210,7 +210,7 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
                 style: _inter(
                   AppTextStyles.label.copyWith(
                     color: AppColors.primaryBlue,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: AppTextStyles.weightBold,
                   ),
                 ),
               ),
@@ -258,7 +258,7 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
               style: _inter(
                 AppTextStyles.cardTitle.copyWith(
                   color: AppColors.employeeInk,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: AppTextStyles.weightSemiBold,
                 ),
               ),
             ),
@@ -298,7 +298,7 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
         ? controller.selectedFullDayWorkingSeconds
         : _readInt(details['working_seconds']) ?? day?.workingSeconds;
     final breakSeconds = fullDayRegularized
-        ? controller.selectedFullDayBreakSeconds
+        ? null
         : _readInt(details['break_seconds']) ?? day?.breakSeconds;
     final breakDisplay = fullDayRegularized
         ? null
@@ -340,7 +340,7 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
                 AppTextStyles.label.copyWith(
                   color: AppColors.textSecondary,
                   letterSpacing: 1.4,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: AppTextStyles.weightSemiBold,
                 ),
               ),
             ),
@@ -389,7 +389,7 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
                       AppTextStyles.label.copyWith(
                         color: AppColors.textSecondary,
                         letterSpacing: 1.2,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: AppTextStyles.weightSemiBold,
                       ),
                     ),
                   ),
@@ -399,7 +399,7 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
                   style: _inter(
                     AppTextStyles.cardTitle.copyWith(
                       color: AppColors.employeeInk,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: AppTextStyles.weightExtraBold,
                     ),
                   ),
                 ),
@@ -415,21 +415,27 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
     return Expanded(
       child: Column(
         children: [
-          Container(
-            height: 76,
-            width: double.infinity,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: AppColors.surfaceMuted,
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: Text(
-              value,
-              style: _inter(
-                AppTextStyles.screenTitle.copyWith(
-                  fontSize: 36,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.employeeInk,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 76),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: AppColors.surfaceMuted,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  value,
+                  style: _inter(
+                    AppTextStyles.screenTitle.copyWith(
+                      fontSize: AppTextStyles.size36,
+                      fontWeight: AppTextStyles.weightExtraBold,
+                      color: AppColors.employeeInk,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -441,7 +447,7 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
               AppTextStyles.bodySmall.copyWith(
                 color: AppColors.textSecondary,
                 letterSpacing: 1.2,
-                fontWeight: FontWeight.w600,
+                fontWeight: AppTextStyles.weightSemiBold,
               ),
             ),
           ),
@@ -502,7 +508,7 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
                 style: _inter(
                   AppTextStyles.sectionHeading.copyWith(
                     color: AppColors.employeeInk,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: AppTextStyles.weightBold,
                   ),
                 ),
               ),
@@ -577,7 +583,7 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
           style: _inter(
             AppTextStyles.sectionHeading.copyWith(
               color: AppColors.employeeInk,
-              fontWeight: FontWeight.w800,
+              fontWeight: AppTextStyles.weightExtraBold,
             ),
           ),
         ),
@@ -610,7 +616,8 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
           child: Text(
             'Add Punch',
             style: _inter(
-              AppTextStyles.button.copyWith(fontWeight: FontWeight.w600),
+              AppTextStyles.button
+                  .copyWith(fontWeight: AppTextStyles.weightSemiBold),
             ),
           ),
         ),
@@ -1030,7 +1037,7 @@ class _QuickActionsSheetState extends State<_QuickActionsSheet> {
                             style: _inter(
                               AppTextStyles.cardTitle.copyWith(
                                 color: AppColors.employeeInk,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: AppTextStyles.weightBold,
                               ),
                             ),
                           ),
@@ -1231,7 +1238,7 @@ class _QuickActionsSheetState extends State<_QuickActionsSheet> {
                           style: _inter(
                             AppTextStyles.button.copyWith(
                               color: AppColors.primaryBlue,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: AppTextStyles.weightSemiBold,
                             ),
                           ),
                         ),
@@ -1266,7 +1273,7 @@ class _QuickActionsSheetState extends State<_QuickActionsSheet> {
                                 'Save',
                                 style: _inter(
                                   AppTextStyles.button.copyWith(
-                                    fontWeight: FontWeight.w600,
+                                    fontWeight: AppTextStyles.weightSemiBold,
                                   ),
                                 ),
                               ),
@@ -1313,7 +1320,7 @@ class _QuickActionsSheetState extends State<_QuickActionsSheet> {
             AppTextStyles.label.copyWith(
               color: AppColors.textSecondary,
               letterSpacing: 1.4,
-              fontWeight: FontWeight.w600,
+              fontWeight: AppTextStyles.weightSemiBold,
             ),
           ),
         ),
@@ -1354,7 +1361,7 @@ class _OptionTile extends StatelessWidget {
           ),
         ),
         child: Material(
-          color: Colors.transparent,
+          color: AppColors.transparent,
           child: InkWell(
             onTap: enabled ? onTap : null,
             borderRadius: BorderRadius.circular(16),
@@ -1381,7 +1388,7 @@ class _OptionTile extends StatelessWidget {
                           style: _inter(
                             AppTextStyles.cardTitle.copyWith(
                               color: AppColors.employeeInk,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: AppTextStyles.weightSemiBold,
                             ),
                           ),
                         ),

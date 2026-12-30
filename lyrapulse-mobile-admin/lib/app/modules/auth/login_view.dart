@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -36,7 +35,7 @@ class LoginView extends GetView<AuthController> {
             'Sign In',
             style: AppTextStyles.headline.copyWith(
               fontSize: AppTextStyles.size20,
-              fontWeight: FontWeight.w600,
+              fontWeight: AppTextStyles.weightSemiBold,
               color: AppColors.authTitle,
             ),
           ),
@@ -57,7 +56,7 @@ class LoginView extends GetView<AuthController> {
             'Mobile Number',
             style: AppTextStyles.label.copyWith(
               fontSize: AppTextStyles.size13,
-              fontWeight: FontWeight.w600,
+              fontWeight: AppTextStyles.weightSemiBold,
               color: AppColors.authTitle,
             ),
           ),
@@ -77,22 +76,19 @@ class LoginView extends GetView<AuthController> {
             child: Row(
               children: [
                 const SizedBox(width: 12),
-
                 Text(
                   '+91',
                   style: AppTextStyles.body.copyWith(
-                  fontSize: AppTextStyles.size14,
-                  fontWeight: FontWeight.w500,
+                    fontSize: AppTextStyles.size14,
+                    fontWeight: AppTextStyles.weightMedium,
                     color: AppColors.authTitle,
                   ),
                 ),
-
                 const Icon(
                   Icons.keyboard_arrow_down,
                   color: AppColors.authTextMuted,
                   size: 21,
                 ),
-
                 Container(
                   width: 1,
                   height: 32,
@@ -101,7 +97,6 @@ class LoginView extends GetView<AuthController> {
                   ),
                   color: AppColors.authFieldBorder,
                 ),
-
                 Expanded(
                   child: TextField(
                     controller: controller.idCtrl,
@@ -112,7 +107,7 @@ class LoginView extends GetView<AuthController> {
                     ],
                     style: AppTextStyles.body.copyWith(
                       fontSize: AppTextStyles.size14,
-                      fontWeight: FontWeight.w500,
+                      fontWeight: AppTextStyles.weightMedium,
                       color: AppColors.authTitle,
                       letterSpacing: 1,
                     ),
@@ -136,7 +131,6 @@ class LoginView extends GetView<AuthController> {
                     ),
                   ),
                 ),
-
                 const SizedBox(width: 12),
               ],
             ),
@@ -150,9 +144,10 @@ class LoginView extends GetView<AuthController> {
               width: double.infinity,
               height: AppDimensions.buttonHeight,
               child: ElevatedButton(
-                onPressed: controller.canSubmit.value && !controller.loading.value
-                    ? controller.sendOtp
-                    : null,
+                onPressed:
+                    controller.canSubmit.value && !controller.loading.value
+                        ? controller.sendOtp
+                        : null,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.authBlue,
                   foregroundColor: AppColors.surface,
@@ -199,7 +194,7 @@ class LoginView extends GetView<AuthController> {
                     text: 'Terms & Conditions',
                     style: AppTextStyles.bodySmall.copyWith(
                       color: AppColors.primary,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: AppTextStyles.weightSemiBold,
                     ),
                   ),
                   const TextSpan(text: '\nand '),
@@ -207,7 +202,7 @@ class LoginView extends GetView<AuthController> {
                     text: 'Privacy Policy',
                     style: AppTextStyles.bodySmall.copyWith(
                       color: AppColors.primary,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: AppTextStyles.weightSemiBold,
                     ),
                   ),
                 ],

@@ -37,7 +37,7 @@ class StatCard extends StatelessWidget {
                   Text('$value',
                       style: AppTextStyles.title.copyWith(
                         fontSize: AppTextStyles.size18,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: AppTextStyles.weightSemiBold,
                       )),
                   Text(label,
                       style: AppTextStyles.bodySmall.copyWith(

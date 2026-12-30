@@ -62,7 +62,7 @@ class EmployeeDetailView extends GetView<EmployeeDetailController> {
                           textAlign: TextAlign.center,
                           style: AppTextStyles.title.copyWith(
                             fontSize: AppTextStyles.size16,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: AppTextStyles.weightSemiBold,
                           )),
                       if (sub.isNotEmpty) ...[
                         const SizedBox(height: 3),

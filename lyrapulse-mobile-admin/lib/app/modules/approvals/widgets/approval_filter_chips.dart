@@ -33,7 +33,7 @@ class ApprovalFilterChips extends GetView<ApprovalsController> {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 decoration: BoxDecoration(
                   color: isSel
-                      ? AppColors.primary.withOpacity(0.10)
+                      ? AppColors.primary.withValues(alpha: 0.10)
                       : AppColors.surface,
                   borderRadius: BorderRadius.circular(24),
                   border: Border.all(

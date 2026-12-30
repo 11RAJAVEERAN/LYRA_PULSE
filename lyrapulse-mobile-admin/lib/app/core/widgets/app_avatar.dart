@@ -20,16 +20,15 @@ class AppAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = _colors[name.hashCode.abs() % _colors.length];
-    final initial = name.trim().isEmpty || name == '-'
-        ? '?'
-        : name.trim()[0].toUpperCase();
+    final initial =
+        name.trim().isEmpty || name == '-' ? '?' : name.trim()[0].toUpperCase();
     return CircleAvatar(
       radius: radius,
       backgroundColor: c.withValues(alpha: 0.14),
       child: Text(initial,
           style: AppTextStyles.label.copyWith(
             color: c,
-            fontWeight: FontWeight.w600,
+            fontWeight: AppTextStyles.weightSemiBold,
             fontSize: radius * 0.7,
           )),
     );

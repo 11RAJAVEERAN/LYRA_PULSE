@@ -1,19 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../controllers/employee_profile_controller.dart';
 import 'employee_profile_tabs.dart';
 
 // Controller displayValue() keys.
 const String _phoneKey = 'phone_number';
 const String _emailKey = 'email';
-
-TextStyle _inter(double size, FontWeight weight, Color color) =>
-    GoogleFonts.inter(fontSize: size, fontWeight: weight, color: color);
 
 Color get _muted => AppColors.textPrimary.withValues(alpha: 0.55);
 
@@ -26,7 +23,7 @@ class EmployeeProfileView extends GetView<EmployeeProfileController> {
       backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: AppColors.background,
-        surfaceTintColor: Colors.transparent,
+        surfaceTintColor: AppColors.transparent,
         foregroundColor: AppColors.textPrimary,
         elevation: 0,
         scrolledUnderElevation: 0,
@@ -47,14 +44,14 @@ class EmployeeProfileView extends GetView<EmployeeProfileController> {
       children: [
         Text(
           'Employee',
-          style: _inter(22, FontWeight.w700, AppColors.textPrimary),
+          style: AppTextStyles.screenTitle,
         ),
         if (profile != null)
           Text(
             '${controller.displayValue('name') ?? ''} · Emp ${profile.id}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: _inter(13, FontWeight.w400, _muted),
+            style: AppTextStyles.bodySmall.copyWith(color: _muted),
           ),
       ],
     );
@@ -71,7 +68,7 @@ class EmployeeProfileView extends GetView<EmployeeProfileController> {
       minimumSize: const Size(0, 42),
       padding: const EdgeInsets.symmetric(horizontal: 18),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      textStyle: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600),
+      textStyle: AppTextStyles.button,
     );
 
     return Padding(
@@ -84,7 +81,7 @@ class EmployeeProfileView extends GetView<EmployeeProfileController> {
               onPressed: isSaving ? null : controller.cancelEditing,
               child: Text(
                 'Cancel',
-                style: _inter(14, FontWeight.w600, _muted),
+                style: AppTextStyles.textButton.copyWith(color: _muted),
               ),
             ),
             const SizedBox(width: 4),
@@ -98,9 +95,7 @@ class EmployeeProfileView extends GetView<EmployeeProfileController> {
               tooltip: 'Refresh profile',
               onPressed:
                   isRefreshing || isSaving ? null : controller.refreshProfile,
-              icon: isRefreshing
-                  ? const _Spinner()
-                  : const Icon(Icons.refresh),
+              icon: isRefreshing ? const _Spinner() : const Icon(Icons.refresh),
             ),
             FilledButton.icon(
               style: buttonStyle,
@@ -238,7 +233,9 @@ class _ProfileCard extends StatelessWidget {
                 backgroundColor: AppColors.secondary,
                 child: Text(
                   initial,
-                  style: _inter(22, FontWeight.w700, AppColors.surface),
+                  style: AppTextStyles.screenTitle.copyWith(
+                    color: AppColors.surface,
+                  ),
                 ),
               ),
               const SizedBox(width: 16),
@@ -248,13 +245,12 @@ class _ProfileCard extends StatelessWidget {
                   children: [
                     Text(
                       name,
-                      style:
-                          _inter(20, FontWeight.w700, AppColors.textPrimary),
+                      style: AppTextStyles.headline,
                     ),
                     const SizedBox(height: 4),
                     Text(
                       designation,
-                      style: _inter(14, FontWeight.w400, _muted),
+                      style: AppTextStyles.body.copyWith(color: _muted),
                     ),
                     const SizedBox(height: 10),
                     Wrap(
@@ -341,7 +337,10 @@ class _Chip extends StatelessWidget {
             Icon(Icons.circle, size: 7, color: foreground),
             const SizedBox(width: 6),
           ],
-          Text(label, style: _inter(12, FontWeight.w600, foreground)),
+          Text(
+            label,
+            style: AppTextStyles.status.copyWith(color: foreground),
+          ),
         ],
       ),
     );
@@ -370,7 +369,7 @@ class _ContactButton extends StatelessWidget {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
         ),
-        textStyle: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600),
+        textStyle: AppTextStyles.button,
       ),
       icon: Icon(icon, size: 19, color: AppColors.primary),
       label: Text(label),
@@ -421,7 +420,7 @@ class _Banner extends StatelessWidget {
           Expanded(
             child: Text(
               message,
-              style: _inter(12, FontWeight.w500, foreground),
+              style: AppTextStyles.bodySmall.copyWith(color: foreground),
             ),
           ),
           if (showRetry)
@@ -455,7 +454,7 @@ class _LoadError extends StatelessWidget {
             Text(
               message,
               textAlign: TextAlign.center,
-              style: _inter(14, FontWeight.w400, AppColors.textPrimary),
+              style: AppTextStyles.body,
             ),
             if (onRetry != null) ...[
               const SizedBox(height: 16),

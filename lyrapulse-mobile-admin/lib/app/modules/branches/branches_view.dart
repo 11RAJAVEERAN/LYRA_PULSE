@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import '../../core/utils/formatters.dart';
 import '../../core/utils/helpers.dart';
 import '../../core/widgets/list_state_view.dart';
 import '../../core/widgets/master_tile.dart';

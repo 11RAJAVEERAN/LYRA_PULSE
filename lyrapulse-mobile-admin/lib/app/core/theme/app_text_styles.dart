@@ -22,8 +22,16 @@ abstract final class AppTextStyles {
   static const double size24 = 24;
   static const double size25 = 25;
   static const double size26 = 26;
+  static const double size27 = 27;
   static const double size28 = 28;
   static const double size32 = 32;
+  static const double size36 = 36;
+
+  static const FontWeight weightRegular = FontWeight.w400;
+  static const FontWeight weightMedium = FontWeight.w500;
+  static const FontWeight weightSemiBold = FontWeight.w600;
+  static const FontWeight weightBold = FontWeight.w700;
+  static const FontWeight weightExtraBold = FontWeight.w800;
 
   static final TextStyle display = GoogleFonts.inter(
     fontSize: size28,

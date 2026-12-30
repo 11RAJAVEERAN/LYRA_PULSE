@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -27,32 +26,38 @@ class AuthScaffold extends StatelessWidget {
                 fit: BoxFit.cover,
               ),
             ),
-
           SafeArea(
             child: showBackgroundImage
-                ? Column(
-                    children: [
-                      const Expanded(child: SizedBox()),
-                      Container(
-                        width: double.infinity,
-                        height:
-                            MediaQuery.of(context).size.height * 0.41,
-                        padding: const EdgeInsets.fromLTRB(
-                          AppDimensions.pagePadding,
-                          16,
-                          AppDimensions.pagePadding,
-                          12,
-                        ),
-                        decoration: const BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.only(
-                            topLeft: Radius.circular(AppDimensions.cardRadius),
-                            topRight: Radius.circular(AppDimensions.cardRadius),
+                ? LayoutBuilder(
+                    builder: (context, constraints) {
+                      final panelHeight = constraints.maxHeight *
+                          (constraints.maxHeight < 640 ? 0.64 : 0.41);
+                      return Column(
+                        children: [
+                          const Expanded(child: SizedBox()),
+                          Container(
+                            width: double.infinity,
+                            height: panelHeight,
+                            padding: const EdgeInsets.fromLTRB(
+                              AppDimensions.pagePadding,
+                              16,
+                              AppDimensions.pagePadding,
+                              12,
+                            ),
+                            decoration: const BoxDecoration(
+                              color: AppColors.surface,
+                              borderRadius: BorderRadius.only(
+                                topLeft:
+                                    Radius.circular(AppDimensions.cardRadius),
+                                topRight:
+                                    Radius.circular(AppDimensions.cardRadius),
+                              ),
+                            ),
+                            child: SingleChildScrollView(child: child),
                           ),
-                        ),
-                        child: child,
-                      ),
-                    ],
+                        ],
+                      );
+                    },
                   )
                 : SizedBox.expand(
                     child: Container(

@@ -36,7 +36,7 @@ class ApprovalCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border.withOpacity(0.6)),
+        border: Border.all(color: AppColors.border.withValues(alpha: 0.6)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -45,11 +45,11 @@ class ApprovalCard extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 22,
-                backgroundColor: AppColors.primary.withOpacity(0.12),
+                backgroundColor: AppColors.primary.withValues(alpha: 0.12),
                 child: Text(
                   item.initials,
                   style: AppTextStyles.label.copyWith(
-                    fontWeight: FontWeight.w700,
+                    fontWeight: AppTextStyles.weightBold,
                     color: AppColors.primary,
                   ),
                 ),
@@ -79,7 +79,7 @@ class ApprovalCard extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: _statusColor.withOpacity(0.12),
+                  color: _statusColor.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
@@ -94,7 +94,7 @@ class ApprovalCard extends StatelessWidget {
           const SizedBox(height: 14),
           Row(
             children: [
-              Icon(Icons.event_note_outlined,
+              const Icon(Icons.event_note_outlined,
                   size: 18, color: AppColors.textSecondary),
               const SizedBox(width: 8),
               Expanded(
@@ -110,7 +110,7 @@ class ApprovalCard extends StatelessWidget {
           const SizedBox(height: 8),
           Row(
             children: [
-              Icon(Icons.calendar_today_outlined,
+              const Icon(Icons.calendar_today_outlined,
                   size: 16, color: AppColors.textSecondary),
               const SizedBox(width: 8),
               Expanded(
@@ -179,7 +179,7 @@ class ApprovalCard extends StatelessWidget {
                           style: OutlinedButton.styleFrom(
                             foregroundColor: AppColors.error,
                             side: BorderSide(
-                                color: AppColors.error.withOpacity(0.5)),
+                                color: AppColors.error.withValues(alpha: 0.5)),
                             minimumSize: const Size.fromHeight(44),
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12)),

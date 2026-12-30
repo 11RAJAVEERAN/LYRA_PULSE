@@ -135,12 +135,14 @@ class HomeView extends GetView<HomeController> {
                         ),
                         child: Row(
                           children: [
-                            const Icon(Icons.search, color: AppColors.textSecondary),
+                            const Icon(Icons.search,
+                                color: AppColors.textSecondary),
                             const SizedBox(width: 10),
                             Expanded(
                               child: TextField(
                                 onChanged: controller.setSearch,
-                                style: AppTextStyles.body.copyWith(fontSize: AppTextStyles.size14),
+                                style: AppTextStyles.body
+                                    .copyWith(fontSize: AppTextStyles.size14),
                                 decoration: InputDecoration(
                                   hintText: 'Search Employees',
                                   hintStyle: AppTextStyles.bodySmall.copyWith(
@@ -295,7 +297,7 @@ class HomeView extends GetView<HomeController> {
                       child: Text(HomeController.tabTitles[tab],
                           style: AppTextStyles.title.copyWith(
                             fontSize: AppTextStyles.size18,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: AppTextStyles.weightSemiBold,
                           )),
                     ),
                     Text('${shown.length} people',
@@ -331,47 +333,46 @@ class HomeView extends GetView<HomeController> {
                       style: TextButton.styleFrom(
                         foregroundColor: AppColors.primaryBlue,
                         textStyle: AppTextStyles.body.copyWith(
-                          fontWeight: FontWeight.w600,
+                          fontWeight: AppTextStyles.weightSemiBold,
                         ),
                       ),
-                      child:
-Center(
-  child: TextButton.icon(
-    onPressed: controller.toggleEmployeeList,
-    style: TextButton.styleFrom(
-      backgroundColor: AppColors.primaryBlue,
-      foregroundColor: AppColors.surface,
-      padding: const EdgeInsets.symmetric(
-        horizontal: 24,
-        vertical: 12,
-      ),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
-      elevation: 2,
-      shadowColor: AppColors.primaryBlue.withValues(alpha: 0.25),
-    ),
-    icon: Icon(
-      controller.showAllEmployees.value
-          ? Icons.keyboard_arrow_up_rounded
-          : Icons.groups_rounded,
-      size: 20,
-      color: AppColors.surface,
-    ),
-    label: Text(
-      controller.showAllEmployees.value
-          ? 'Show Less'
-          : 'View All Employees',
-      style: const TextStyle(
-        fontSize: AppTextStyles.size13,
-        fontWeight: FontWeight.w700,
-        color: AppColors.surface,
-        letterSpacing: 0.3,
-      ),
-    ),
-  ),
-),
-
+                      child: Center(
+                        child: TextButton.icon(
+                          onPressed: controller.toggleEmployeeList,
+                          style: TextButton.styleFrom(
+                            backgroundColor: AppColors.primaryBlue,
+                            foregroundColor: AppColors.surface,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 24,
+                              vertical: 12,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            elevation: 2,
+                            shadowColor:
+                                AppColors.primaryBlue.withValues(alpha: 0.25),
+                          ),
+                          icon: Icon(
+                            controller.showAllEmployees.value
+                                ? Icons.keyboard_arrow_up_rounded
+                                : Icons.groups_rounded,
+                            size: 20,
+                            color: AppColors.surface,
+                          ),
+                          label: Text(
+                            controller.showAllEmployees.value
+                                ? 'Show Less'
+                                : 'View All Employees',
+                            style: AppTextStyles.label.copyWith(
+                              fontSize: AppTextStyles.size13,
+                              fontWeight: AppTextStyles.weightBold,
+                              color: AppColors.surface,
+                              letterSpacing: 0.3,
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
               ],

@@ -166,7 +166,7 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
                     style: _inter(
                       AppTextStyles.sectionHeading.copyWith(
                         color: ink,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: AppTextStyles.weightBold,
                       ),
                     ),
                   ),
@@ -191,8 +191,8 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
                         style: _inter(
                           AppTextStyles.bodySmall.copyWith(
                             color: AppColors.textSecondary,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
+                            fontSize: AppTextStyles.size11,
+                            fontWeight: AppTextStyles.weightSemiBold,
                             letterSpacing: .6,
                           ),
                         ),
@@ -220,8 +220,7 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
               }
               final date = DateTime(month.year, month.month, day);
               final attendance = controller.dayFor(date);
-              final category =
-                  controller.calendarStatusCategoryForDate(date);
+              final category = controller.calendarStatusCategoryForDate(date);
               final hasPunchError = controller.hasPunchErrorForDay(attendance);
               final hasLate = controller.hasLateForDay(attendance);
               final hasRecordConflict = category == 'conflict';
@@ -251,9 +250,9 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
                 button: true,
                 label: '${DateFormat('EEE d MMM yyyy').format(date)}, '
                     '$statusLabel${hasLate ? ', Late' : ''}'
-                '${hasPunchError ? ', Punch Error' : ''}',
+                    '${hasPunchError ? ', Punch Error' : ''}',
                 child: Material(
-                  color: Colors.transparent,
+                  color: AppColors.transparent,
                   child: InkWell(
                     onTap: () => controller.openRegularization(date),
                     borderRadius: BorderRadius.circular(14),
@@ -284,9 +283,10 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
                             '$day',
                             style: _inter(
                               AppTextStyles.label.copyWith(
-                                fontSize: 15,
-                                fontWeight:
-                                    isToday ? FontWeight.w800 : FontWeight.w600,
+                                fontSize: AppTextStyles.size15,
+                                fontWeight: isToday
+                                    ? AppTextStyles.weightExtraBold
+                                    : AppTextStyles.weightSemiBold,
                                 color: category == null ? ink : statusColor,
                               ),
                             ),
@@ -294,9 +294,7 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
                           const SizedBox(height: 5),
                           SizedBox(
                             height: 14,
-                            child: hasPunchError ||
-                                    hasLate ||
-                                    hasRecordConflict
+                            child: hasPunchError || hasLate || hasRecordConflict
                                 ? Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
@@ -507,7 +505,7 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
                   style: _inter(
                     AppTextStyles.sectionHeading.copyWith(
                       color: color,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: AppTextStyles.weightExtraBold,
                     ),
                   ),
                 ),
@@ -754,7 +752,7 @@ class _LegendItem extends StatelessWidget {
           style: GoogleFonts.inter(
             textStyle: AppTextStyles.bodySmall.copyWith(
               color: AppColors.employeeText,
-              fontWeight: FontWeight.w500,
+              fontWeight: AppTextStyles.weightMedium,
             ),
           ),
         ),

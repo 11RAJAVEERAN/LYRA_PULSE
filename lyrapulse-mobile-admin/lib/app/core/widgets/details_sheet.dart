@@ -43,7 +43,7 @@ void showDetailsSheet(String title, Map<String, dynamic> data) {
                 child: Text(title,
                     style: AppTextStyles.title.copyWith(
                       fontSize: AppTextStyles.size16,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: AppTextStyles.weightSemiBold,
                     )),
               ),
             ),

@@ -18,7 +18,7 @@ class SectionTitle extends StatelessWidget {
             child: Text(text,
                 style: AppTextStyles.title.copyWith(
                   fontSize: AppTextStyles.size15,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: AppTextStyles.weightSemiBold,
                 )),
           ),
           if (trailing != null) trailing!,
@@ -53,7 +53,7 @@ class InfoRow extends StatelessWidget {
                   textAlign: TextAlign.right,
                   style: AppTextStyles.bodySmall.copyWith(
                     color: AppColors.textPrimary,
-                    fontWeight: FontWeight.w500,
+                    fontWeight: AppTextStyles.weightMedium,
                   ))),
         ],
       ),

@@ -8,7 +8,7 @@ class ApprovalsLoading extends StatelessWidget {
         width: w,
         height: h,
         decoration: BoxDecoration(
-          color: AppColors.border.withOpacity(0.5),
+          color: AppColors.border.withValues(alpha: 0.5),
           borderRadius: BorderRadius.circular(8),
         ),
       );
@@ -34,7 +34,7 @@ class ApprovalsLoading extends StatelessWidget {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: AppColors.border.withOpacity(0.5),
+                  color: AppColors.border.withValues(alpha: 0.5),
                   shape: BoxShape.circle,
                 ),
               ),

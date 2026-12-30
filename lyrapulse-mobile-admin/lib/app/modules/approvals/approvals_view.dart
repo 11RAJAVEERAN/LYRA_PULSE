@@ -40,8 +40,8 @@ class ApprovalsView extends GetView<ApprovalsController> {
               indicatorColor: AppColors.primary,
               indicatorWeight: 3,
               dividerColor: AppColors.border,
-              labelStyle:
-                  AppTextStyles.tab.copyWith(fontWeight: FontWeight.w600),
+              labelStyle: AppTextStyles.tab
+                  .copyWith(fontWeight: AppTextStyles.weightSemiBold),
               unselectedLabelStyle: AppTextStyles.tab,
               tabs:
                   ApprovalStatus.values.map((s) => Tab(text: s.label)).toList(),
@@ -167,7 +167,7 @@ class _SearchRow extends StatelessWidget {
                   hintText: 'Search Employee',
                   hintStyle: AppTextStyles.bodySmall,
                   prefixIcon:
-                      Icon(Icons.search, color: AppColors.textSecondary),
+                      const Icon(Icons.search, color: AppColors.textSecondary),
                   border: InputBorder.none,
                   contentPadding: const EdgeInsets.symmetric(vertical: 15),
                 ),
@@ -181,7 +181,7 @@ class _SearchRow extends StatelessWidget {
             child: InkWell(
               borderRadius: BorderRadius.circular(14),
               onTap: () => controller.pickDateRange(context),
-              child: SizedBox(
+              child: const SizedBox(
                 width: 52,
                 height: 52,
                 child: Icon(Icons.edit_calendar_outlined,

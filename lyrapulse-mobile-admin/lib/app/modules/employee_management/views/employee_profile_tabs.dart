@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_text_styles.dart';
 import '../controllers/employee_profile_controller.dart';
 import '../widgets/employee_profile_field.dart';
 import '../widgets/employee_profile_section.dart';
@@ -10,13 +10,10 @@ import '../widgets/employee_profile_section.dart';
 const _sensitiveMessage =
     'Sensitive details are not available for this account.';
 
-TextStyle _inter(double size, FontWeight weight, Color color) =>
-    GoogleFonts.inter(fontSize: size, fontWeight: weight, color: color);
+TextStyle get _bodyStyle =>
+    AppTextStyles.body.copyWith(fontWeight: AppTextStyles.weightMedium);
 
-TextStyle get _bodyStyle => _inter(14, FontWeight.w500, AppColors.textPrimary);
-
-TextStyle get _hintStyle =>
-    _inter(12, FontWeight.w400, AppColors.textSecondary);
+TextStyle get _hintStyle => AppTextStyles.bodySmall;
 
 class EmployeeProfileTabs extends GetView<EmployeeProfileController> {
   const EmployeeProfileTabs({super.key});
@@ -137,10 +134,8 @@ class EmployeeProfileTabs extends GetView<EmployeeProfileController> {
         ),
         child: Text(
           title,
-          style: _inter(
-            13,
-            FontWeight.w600,
-            selected ? AppColors.surface : AppColors.textPrimary,
+          style: AppTextStyles.label.copyWith(
+            color: selected ? AppColors.surface : AppColors.textPrimary,
           ),
         ),
       ),
@@ -221,8 +216,7 @@ class EmployeeProfileTabs extends GetView<EmployeeProfileController> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           for (var i = 0; i < rows.length; i++) ...[
-            if (i > 0)
-              const Divider(height: 1, color: AppColors.surfaceBorder),
+            if (i > 0) const Divider(height: 1, color: AppColors.surfaceBorder),
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 14),
               child: rows[i],
@@ -246,13 +240,19 @@ class EmployeeProfileTabs extends GetView<EmployeeProfileController> {
         Text.rich(
           TextSpan(
             text: field.label.toUpperCase(),
-            style: _inter(11, FontWeight.w500, AppColors.textSecondary)
-                .copyWith(letterSpacing: 0.8),
+            style: AppTextStyles.label.copyWith(
+              fontSize: AppTextStyles.size11,
+              fontWeight: AppTextStyles.weightMedium,
+              color: AppColors.textSecondary,
+              letterSpacing: 0.8,
+            ),
             children: [
               if (field.isRequired)
-                const TextSpan(
+                TextSpan(
                   text: ' *',
-                  style: TextStyle(color: AppColors.error),
+                  style: AppTextStyles.label.copyWith(
+                    color: AppColors.error,
+                  ),
                 ),
             ],
           ),
@@ -267,7 +267,7 @@ class EmployeeProfileTabs extends GetView<EmployeeProfileController> {
             Expanded(
               child: Text(
                 value.trim().isEmpty ? '-' : value,
-                style: _inter(15, FontWeight.w600, AppColors.textPrimary),
+                style: AppTextStyles.cardTitle,
               ),
             ),
           ],
@@ -522,7 +522,9 @@ class EmployeeProfileTabs extends GetView<EmployeeProfileController> {
 
     return InputDecoration(
       labelText: label,
-      labelStyle: _inter(14, FontWeight.w400, AppColors.textSecondary),
+      labelStyle: AppTextStyles.body.copyWith(
+        color: AppColors.textSecondary,
+      ),
       helperText: helperText,
       helperStyle: _hintStyle,
       suffixIcon: suffixIcon,

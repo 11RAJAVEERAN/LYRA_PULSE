@@ -384,7 +384,7 @@ class _EmployeeCard extends StatelessWidget {
                   employee.initials,
                   style: AppTextStyles.label.copyWith(
                     color: AppColors.surface,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: AppTextStyles.weightBold,
                     fontSize: AppTextStyles.size17,
                   ),
                 ),

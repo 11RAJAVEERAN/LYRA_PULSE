@@ -15,7 +15,8 @@ class MasterTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final title = textOf(pick(item, ['name', 'title', 'code'], 'ID ${item['id']}'));
+    final title =
+        textOf(pick(item, ['name', 'title', 'code'], 'ID ${item['id']}'));
     String? status;
     if (item['status'] != null) {
       status = '${item['status']}';
@@ -46,7 +47,7 @@ class MasterTile extends StatelessWidget {
                     Text(title,
                         style: AppTextStyles.label.copyWith(
                           color: AppColors.textPrimary,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: AppTextStyles.weightSemiBold,
                           fontSize: AppTextStyles.size14,
                         )),
                     if (subtitle.isNotEmpty) ...[

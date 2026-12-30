@@ -38,7 +38,7 @@ class AttendanceTile extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: AppTextStyles.label.copyWith(
                           color: AppColors.textPrimary,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: AppTextStyles.weightSemiBold,
                           fontSize: AppTextStyles.size13,
                         )),
                     const SizedBox(height: 4),

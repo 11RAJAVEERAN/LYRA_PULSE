@@ -35,7 +35,7 @@ class EmptyState extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: AppTextStyles.title.copyWith(
                   fontSize: AppTextStyles.size14,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: AppTextStyles.weightSemiBold,
                 )),
             if (subtitle != null) ...[
               const SizedBox(height: 4),

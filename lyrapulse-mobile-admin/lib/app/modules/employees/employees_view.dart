@@ -72,7 +72,8 @@ class _EmployeeTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final name = personName(item);
     final parts = <String>[
-      textOf(pick(item, ['employee_code', 'emp_code', 'code', 'employee_id'], '')),
+      textOf(
+          pick(item, ['employee_code', 'emp_code', 'code', 'employee_id'], '')),
       textOf(pick(item, ['designation_name', 'designation'], '')),
       textOf(pick(item, ['department_name', 'department'], '')),
     ].where((s) => s.isNotEmpty).toList();
@@ -102,7 +103,7 @@ class _EmployeeTile extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTextStyles.label.copyWith(
-                          fontWeight: FontWeight.w600,
+                          fontWeight: AppTextStyles.weightSemiBold,
                           fontSize: AppTextStyles.size14,
                         )),
                     if (parts.isNotEmpty) ...[

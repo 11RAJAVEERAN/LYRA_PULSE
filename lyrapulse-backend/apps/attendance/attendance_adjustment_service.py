@@ -522,11 +522,19 @@ def apply_attendance_adjustments(actor, changes):
         )
         if adjustment is not None and old_code == item["code"]:
             continue
-        credited_working_seconds = (
-            8 * 60 * 60
-            if item["code"] == AttendanceAdjustment.Code.FULL_DAY
-            else None
-        )
+        credited_working_seconds = None
+        if item["code"] == AttendanceAdjustment.Code.FULL_DAY:
+            from .calculation_service import calculate_attendance_day
+
+            calculation = calculate_attendance_day(
+                employee_map[item["employee_id"]],
+                item["attendance_date"],
+                [],
+            )
+            if calculation.scheduled_net_work_minutes is not None:
+                credited_working_seconds = (
+                    calculation.scheduled_net_work_minutes * 60
+                )
         if adjustment:
             adjustment.code = item["code"]
             adjustment.credited_working_seconds = credited_working_seconds

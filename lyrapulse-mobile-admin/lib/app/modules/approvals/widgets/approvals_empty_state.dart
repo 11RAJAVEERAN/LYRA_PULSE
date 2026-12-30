@@ -31,7 +31,7 @@ class ApprovalsEmptyState extends StatelessWidget {
               width: 120,
               height: 120,
               decoration: BoxDecoration(
-                color: AppColors.primary.withOpacity(0.08),
+                color: AppColors.primary.withValues(alpha: 0.08),
                 shape: BoxShape.circle,
               ),
               child: Icon(icon, size: 52, color: AppColors.primary),
@@ -63,7 +63,7 @@ class ApprovalsEmptyState extends StatelessWidget {
                 ),
                 style: TextButton.styleFrom(
                   foregroundColor: AppColors.primary,
-                  backgroundColor: AppColors.primary.withOpacity(0.10),
+                  backgroundColor: AppColors.primary.withValues(alpha: 0.10),
                   padding:
                       const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                   shape: RoundedRectangleBorder(

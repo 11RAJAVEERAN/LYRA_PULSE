@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -16,7 +15,6 @@ class SplashView extends GetView<SplashController> {
       backgroundColor: AppColors.splashPageBackground,
       body: Stack(
         children: [
-
           // Background
           Container(
             decoration: const BoxDecoration(
@@ -78,7 +76,6 @@ class SplashView extends GetView<SplashController> {
                   height: constraints.maxHeight,
                   child: Column(
                     children: [
-
                       const Spacer(flex: 3),
 
                       // Fingerprint logo
@@ -98,7 +95,7 @@ class SplashView extends GetView<SplashController> {
                               text: 'Lyra ',
                               style: AppTextStyles.display.copyWith(
                                 fontSize: AppTextStyles.size32,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: AppTextStyles.weightBold,
                                 color: AppColors.splashNavy,
                                 letterSpacing: -1.5,
                               ),
@@ -107,7 +104,7 @@ class SplashView extends GetView<SplashController> {
                               text: 'Pulse',
                               style: AppTextStyles.display.copyWith(
                                 fontSize: AppTextStyles.size32,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: AppTextStyles.weightBold,
                                 color: AppColors.splashBrandBlue,
                                 letterSpacing: -1.5,
                               ),
@@ -127,9 +124,7 @@ class SplashView extends GetView<SplashController> {
                             height: 1,
                             color: AppColors.splashRuleBlue,
                           ),
-
                           const SizedBox(width: 12),
-
                           Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 20,
@@ -154,9 +149,7 @@ class SplashView extends GetView<SplashController> {
                               ),
                             ),
                           ),
-
                           const SizedBox(width: 12),
-
                           Container(
                             width: 44,
                             height: 1,
@@ -172,7 +165,7 @@ class SplashView extends GetView<SplashController> {
                         'Manage  •  Monitor  •  Grow',
                         style: AppTextStyles.bodySmall.copyWith(
                           fontSize: AppTextStyles.size11,
-                          fontWeight: FontWeight.w500,
+                          fontWeight: AppTextStyles.weightMedium,
                           letterSpacing: 1,
                           color: AppColors.splashTagline,
                         ),
@@ -205,18 +198,16 @@ class SplashView extends GetView<SplashController> {
                               style: AppTextStyles.bodySmall.copyWith(
                                 color: AppColors.splashNavy,
                                 fontSize: AppTextStyles.size9,
-                                fontWeight: FontWeight.w500,
+                                fontWeight: AppTextStyles.weightMedium,
                               ),
                             ),
-
                             const SizedBox(height: 4),
-
                             Text(
                               'L Y R A T E C H',
                               style: AppTextStyles.label.copyWith(
                                 color: AppColors.splashNavy,
                                 fontSize: AppTextStyles.size11,
-                                fontWeight: FontWeight.w600,
+                                fontWeight: AppTextStyles.weightSemiBold,
                                 letterSpacing: 1.5,
                               ),
                             ),
@@ -267,7 +258,7 @@ class TopWavePainter extends CustomPainter {
     canvas.drawPath(path, paint);
 
     final secondPaint = Paint()
-      ..color = AppColors.splashWaveGlow.withOpacity(0.45);
+      ..color = AppColors.splashWaveGlow.withValues(alpha: 0.45);
 
     final secondPath = Path()
       ..moveTo(size.width * 0.35, 0)
@@ -294,7 +285,6 @@ class TopWavePainter extends CustomPainter {
 class BottomWavePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-
     final firstPath = Path()
       ..moveTo(size.width, size.height * 0.05)
       ..lineTo(size.width, size.height)
@@ -376,7 +366,7 @@ class DotPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = AppColors.splashDotBlue.withOpacity(0.32);
+      ..color = AppColors.splashDotBlue.withValues(alpha: 0.32);
 
     for (double x = 5; x < size.width; x += 14) {
       for (double y = 5; y < size.height; y += 14) {

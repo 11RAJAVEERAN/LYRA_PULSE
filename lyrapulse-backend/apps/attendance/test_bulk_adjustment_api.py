@@ -5,9 +5,22 @@ from django.utils import timezone
 from openpyxl import load_workbook
 
 from apps.leaves.models import LeaveRequest
-from apps.shifts.models import AssignmentWeekOff, Shift, ShiftAssignment
+from apps.shifts.models import (
+    AssignmentWeekOff,
+    Shift,
+    ShiftAssignment,
+    ShiftDaySchedule,
+    ShiftScheduleRevision,
+)
 
-from .models import Attendance, AttendanceAdjustment, AttendanceAdjustmentAudit
+from .models import (
+    Attendance,
+    AttendanceAdjustment,
+    AttendanceAdjustmentAudit,
+    AttendancePolicy,
+    AttendancePolicyBreak,
+    AttendancePolicyVersion,
+)
 from .test_admin_api import AdminAttendanceTestCase
 
 
@@ -102,7 +115,7 @@ class BulkAttendanceAdjustmentApiTests(AdminAttendanceTestCase):
             attendance_date=self.today,
         ).count(), attendance_count)
 
-    def test_full_day_adjustment_credits_eight_hours(self):
+    def test_full_day_adjustment_without_schedule_does_not_invent_credit(self):
         response = self.api(self.admin_all).post(SAVE, {"changes": [
             {
                 "employee_id": self.arun.pk,
@@ -115,7 +128,7 @@ class BulkAttendanceAdjustmentApiTests(AdminAttendanceTestCase):
             employee=self.arun,
             attendance_date=self.today,
         )
-        self.assertEqual(adjustment.credited_working_seconds, 8 * 60 * 60)
+        self.assertIsNone(adjustment.credited_working_seconds)
 
         log = self.get(
             "/api/v1/attendance/admin/log/",
@@ -127,7 +140,86 @@ class BulkAttendanceAdjustmentApiTests(AdminAttendanceTestCase):
         )
         self.assertEqual(log.status_code, 200, log.content)
         day = log.json()["data"]["dates"][0]
-        self.assertEqual(day["credited_working_seconds"], 8 * 60 * 60)
+        self.assertIsNone(day["credited_working_seconds"])
+        self.assertEqual(day["classification"], "FD")
+
+    def test_full_day_adjustment_credits_policy_scheduled_duration(self):
+        self.arun_att.check_out_at = timezone.make_aware(
+            dt.datetime.combine(self.today, dt.time(10, 12)),
+        )
+        self.arun_att.save(update_fields=("check_out_at", "updated_at"))
+        shift = Shift.objects.create(branch=self.branch_a, name="Policy credit shift")
+        ShiftAssignment.objects.create(
+            employee=self.arun,
+            shift=shift,
+            effective_from=self.today,
+        )
+        revision = ShiftScheduleRevision.objects.create(
+            shift=shift,
+            effective_from=self.today,
+            created_by=self.superadmin,
+        )
+        ShiftDaySchedule.objects.create(
+            revision=revision,
+            weekday=self.today.strftime("%A").upper(),
+            is_working=True,
+            start_time=dt.time(9),
+            end_time=dt.time(17),
+        )
+        policy = AttendancePolicy.objects.create(
+            organization=self.org,
+            name="Policy credit",
+            scope=AttendancePolicy.Scope.SHIFT,
+            shift=shift,
+            created_by=self.superadmin,
+            status=AttendancePolicy.Status.PUBLISHED,
+        )
+        version = AttendancePolicyVersion.objects.create(
+            policy=policy,
+            version=1,
+            effective_from=self.today,
+            created_by=self.superadmin,
+        )
+        AttendancePolicyBreak.objects.create(
+            version=version,
+            shift=shift,
+            name="Unpaid break",
+            break_type=AttendancePolicyBreak.BreakType.UNPAID,
+            start_time=dt.time(12),
+            end_time=dt.time(12, 30),
+        )
+        version.status = AttendancePolicyVersion.Status.PUBLISHED
+        version.published_by = self.superadmin
+        version.published_at = timezone.now()
+        version.save()
+
+        response = self.api(self.admin_all).post(SAVE, {"changes": [
+            {
+                "employee_id": self.arun.pk,
+                "attendance_date": self.today.isoformat(),
+                "code": "FD",
+            },
+        ]}, format="json")
+        self.assertEqual(response.status_code, 200, response.content)
+
+        adjustment = AttendanceAdjustment.objects.get(
+            employee=self.arun,
+            attendance_date=self.today,
+        )
+        self.assertEqual(adjustment.credited_working_seconds, 7 * 60 * 60 + 30 * 60)
+
+        log = self.get(
+            "/api/v1/attendance/admin/log/",
+            self.admin_all,
+            employee_id=self.arun.pk,
+            start_date=self.today.isoformat(),
+            end_date=self.today.isoformat(),
+            selected_date=self.today.isoformat(),
+        )
+        self.assertEqual(log.status_code, 200, log.content)
+        day = log.json()["data"]["dates"][0]
+        self.assertEqual(day["working_seconds"], 60 * 60)
+        self.assertEqual(day["credited_working_seconds"], 7 * 60 * 60 + 30 * 60)
         self.assertEqual(day["classification"], "FD")
 
     def test_absent_adjustment_overrides_punches_and_delete_restores_present(self):

@@ -29,7 +29,7 @@ class EmployeeProfileField extends StatelessWidget {
             label,
             style: AppTextStyles.bodySmall.copyWith(
               color: AppColors.textSecondary,
-              fontWeight: FontWeight.w500,
+              fontWeight: AppTextStyles.weightMedium,
             ),
           ),
           const SizedBox(height: 6),
@@ -39,7 +39,7 @@ class EmployeeProfileField extends StatelessWidget {
             Text(
               displayValue,
               style: AppTextStyles.body.copyWith(
-                fontWeight: FontWeight.w600,
+                fontWeight: AppTextStyles.weightSemiBold,
               ),
             ),
         ],

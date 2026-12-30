@@ -696,7 +696,7 @@ class AddEmployeeView extends GetView<AddEmployeeController> {
                   (choice) => SizedBox(
                     width: 142,
                     child: Material(
-                      color: Colors.transparent,
+                      color: AppColors.transparent,
                       child: RadioListTile<T>(
                         dense: true,
                         contentPadding: EdgeInsets.zero,
@@ -856,7 +856,7 @@ class AddEmployeeView extends GetView<AddEmployeeController> {
     required bool enabled,
   }) {
     return Material(
-      color: Colors.transparent,
+      color: AppColors.transparent,
       child: SwitchListTile.adaptive(
         contentPadding: EdgeInsets.zero,
         title: Text(label, style: AppTextStyles.body),

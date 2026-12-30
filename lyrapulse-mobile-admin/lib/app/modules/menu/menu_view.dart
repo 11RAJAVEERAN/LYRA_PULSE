@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -12,10 +11,10 @@ import '../employee_management/employee_management_routes.dart';
 class MoreView extends GetView<MoreController> {
   const MoreView({super.key});
 
-  static const Color _navy = Color(0xFF172554);
-  static const Color _purple = Color(0xFF6D5CE7);
-  static const Color _background = Color(0xFFF5F7FC);
-  static const Color _border = Color(0xFFE8ECF4);
+  static const Color _navy = AppColors.primary;
+  static const Color _purple = AppColors.secondary;
+  static const Color _background = AppColors.background;
+  static const Color _border = AppColors.surfaceBorder;
 
   @override
   Widget build(BuildContext context) {
@@ -36,58 +35,53 @@ class MoreView extends GetView<MoreController> {
             const SizedBox(height: 14),
             _orgCard(),
             const SizedBox(height: 26),
-
             _sectionLabel(
               'ORGANIZATION',
               Icons.business_center_rounded,
             ),
             const SizedBox(height: 12),
-
             _group([
               _Item(
                 Icons.people_alt_rounded,
                 'Employee List',
                 'View and manage employees',
-                const Color(0xFF4F46E5),
+                AppColors.secondary,
                 () => Get.toNamed(EmployeeManagementRoutes.employees),
               ),
               _Item(
                 Icons.business_rounded,
                 'Branches',
                 'Manage your branches',
-                const Color(0xFF0891B2),
+                AppColors.accent,
                 () => Get.toNamed(Routes.branches),
               ),
               _Item(
                 Icons.apartment_rounded,
                 'Departments',
                 'Teams and departments',
-                const Color(0xFF8B5CF6),
+                AppColors.avatarPurple,
                 () => Get.toNamed(Routes.departments),
               ),
               _Item(
                 Icons.badge_rounded,
                 'Designations',
                 'Roles and designations',
-                const Color(0xFFDB8B27),
+                AppColors.warning,
                 () => Get.toNamed(Routes.designations),
               ),
             ]),
-
             const SizedBox(height: 26),
-
             _sectionLabel(
               'ATTENDANCE',
               Icons.access_time_rounded,
             ),
             const SizedBox(height: 12),
-
             _group([
               _Item(
                 Icons.access_time_filled_rounded,
                 'Shifts',
                 'Plan employee shifts',
-                const Color(0xFF0D9488),
+                AppColors.insightShiftIcon,
                 () => Get.toNamed(Routes.shifts),
               ),
             ]),
@@ -106,21 +100,9 @@ class MoreView extends GetView<MoreController> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Text(
-              //   'Settings & More',
-              //   style: AppTextStyles.bodySmall.copyWith(
-              //     color: AppColors.textSecondary,
-              //     fontSize: 12,
-              //   ),
-              // ),
-              // const SizedBox(height: 3),
               Text(
                 'Menu',
-                style: AppTextStyles.headline.copyWith(
-                  fontSize: 27,
-                  fontWeight: FontWeight.w800,
-                  color: _navy,
-                ),
+                style: AppTextStyles.screenTitle.copyWith(color: _navy),
               ),
             ],
           ),
@@ -130,16 +112,13 @@ class MoreView extends GetView<MoreController> {
           icon: const Icon(Icons.logout_rounded, size: 17),
           label: Text(
             'Logout',
-            style: AppTextStyles.label.copyWith(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-            ),
+            style: AppTextStyles.textButton,
           ),
           style: OutlinedButton.styleFrom(
-            foregroundColor: const Color(0xFFDC3545),
-            backgroundColor: Colors.white,
+            foregroundColor: AppColors.error,
+            backgroundColor: AppColors.surface,
             side: const BorderSide(
-              color: Color(0xFFF1D5D9),
+              color: AppColors.leaveRejectedBackground,
             ),
             padding: const EdgeInsets.symmetric(
               horizontal: 14,
@@ -162,8 +141,8 @@ class MoreView extends GetView<MoreController> {
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           colors: [
-            Color(0xFF263B82),
-            Color(0xFF6254D9),
+            AppColors.primaryDark,
+            AppColors.secondaryDark,
           ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -184,20 +163,16 @@ class MoreView extends GetView<MoreController> {
             height: 57,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.18),
+              color: AppColors.surface.withValues(alpha: 0.18),
               borderRadius: BorderRadius.circular(18),
               border: Border.all(
-                color: Colors.white.withValues(alpha: 0.30),
+                color: AppColors.surface.withValues(alpha: 0.30),
               ),
             ),
             child: Obx(
               () => Text(
                 controller.initials,
-                style: AppTextStyles.title.copyWith(
-                  fontSize: 19,
-                  color: Colors.white,
-                  fontWeight: FontWeight.w800,
-                ),
+                style: AppTextStyles.title.copyWith(color: AppColors.surface),
               ),
             ),
           ),
@@ -208,9 +183,8 @@ class MoreView extends GetView<MoreController> {
               children: [
                 Text(
                   'ADMINISTRATOR',
-                  style: AppTextStyles.label.copyWith(
-                    color: Colors.white70,
-                    fontSize: 10,
+                  style: AppTextStyles.status.copyWith(
+                    color: AppColors.employeeMenuGradientText,
                     letterSpacing: 1.4,
                   ),
                 ),
@@ -220,10 +194,8 @@ class MoreView extends GetView<MoreController> {
                     controller.name.toUpperCase(),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.title.copyWith(
-                      color: Colors.white,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
+                    style: AppTextStyles.cardTitle.copyWith(
+                      color: AppColors.surface,
                     ),
                   ),
                 ),
@@ -234,8 +206,7 @@ class MoreView extends GetView<MoreController> {
                         ? 'Admin Account'
                         : 'ID: ${controller.idText}',
                     style: AppTextStyles.bodySmall.copyWith(
-                      color: Colors.white70,
-                      fontSize: 11,
+                      color: AppColors.employeeMenuGradientText,
                     ),
                   ),
                 ),
@@ -244,7 +215,7 @@ class MoreView extends GetView<MoreController> {
           ),
           const Icon(
             Icons.verified_user_rounded,
-            color: Colors.white70,
+            color: AppColors.employeeMenuGradientText,
             size: 23,
           ),
         ],
@@ -266,7 +237,7 @@ class MoreView extends GetView<MoreController> {
             children: [
               _iconBox(
                 Icons.apartment_rounded,
-                const Color(0xFF2563EB),
+                AppColors.primaryBlue,
                 size: 49,
               ),
               const SizedBox(width: 14),
@@ -276,23 +247,17 @@ class MoreView extends GetView<MoreController> {
                   children: [
                     Text(
                       'YOUR ORGANIZATION',
-                      style: AppTextStyles.label.copyWith(
-                        fontSize: 10,
+                      style: AppTextStyles.status.copyWith(
                         letterSpacing: 1.1,
                         color: AppColors.textSecondary,
                       ),
                     ),
                     const SizedBox(height: 5),
                     Text(
-                      controller.orgName.isEmpty
-                          ? '-'
-                          : controller.orgName,
+                      controller.orgName.isEmpty ? '-' : controller.orgName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.title.copyWith(
-                        fontSize: 14,
-                        color: _navy,
-                      ),
+                      style: AppTextStyles.title.copyWith(color: _navy),
                     ),
                   ],
                 ),
@@ -302,7 +267,7 @@ class MoreView extends GetView<MoreController> {
                 duration: const Duration(milliseconds: 250),
                 child: const Icon(
                   Icons.keyboard_arrow_down_rounded,
-                  color: Color(0xFF64748B),
+                  color: AppColors.textSecondary,
                 ),
               ),
             ],
@@ -327,8 +292,6 @@ class MoreView extends GetView<MoreController> {
           title,
           style: AppTextStyles.label.copyWith(
             color: _navy,
-            fontSize: 12,
-            fontWeight: FontWeight.w800,
             letterSpacing: 1.1,
           ),
         ),
@@ -346,7 +309,7 @@ class MoreView extends GetView<MoreController> {
         children: [
           for (int i = 0; i < items.length; i++) ...[
             Material(
-              color: Colors.transparent,
+              color: AppColors.transparent,
               child: InkWell(
                 onTap: items[i].onTap,
                 child: Padding(
@@ -368,18 +331,13 @@ class MoreView extends GetView<MoreController> {
                           children: [
                             Text(
                               items[i].title,
-                              style: AppTextStyles.title.copyWith(
-                                fontSize: 14,
-                                color: _navy,
-                                fontWeight: FontWeight.w700,
-                              ),
+                              style: AppTextStyles.title.copyWith(color: _navy),
                             ),
                             const SizedBox(height: 4),
                             Text(
                               items[i].subtitle,
                               style: AppTextStyles.bodySmall.copyWith(
-                                fontSize: 11,
-                                color: const Color(0xFF8993A6),
+                                color: AppColors.employeeMutedText,
                               ),
                             ),
                           ],
@@ -389,13 +347,13 @@ class MoreView extends GetView<MoreController> {
                         width: 29,
                         height: 29,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF3F5FA),
+                          color: AppColors.surfaceMuted,
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: const Icon(
                           Icons.arrow_forward_ios_rounded,
                           size: 13,
-                          color: Color(0xFF8792A5),
+                          color: AppColors.muted,
                         ),
                       ),
                     ],
@@ -440,7 +398,7 @@ class MoreView extends GetView<MoreController> {
 
   BoxDecoration _cardDecoration() {
     return BoxDecoration(
-      color: Colors.white,
+      color: AppColors.surface,
       borderRadius: BorderRadius.circular(20),
       border: Border.all(
         color: _border,
@@ -448,7 +406,7 @@ class MoreView extends GetView<MoreController> {
       ),
       boxShadow: [
         BoxShadow(
-          color: const Color(0xFF172554).withValues(alpha: 0.035),
+          color: AppColors.primary.withValues(alpha: 0.035),
           blurRadius: 14,
           offset: const Offset(0, 5),
         ),
@@ -463,7 +421,7 @@ class MoreView extends GetView<MoreController> {
       context: context,
       useSafeArea: true,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
+      backgroundColor: AppColors.transparent,
       barrierColor: AppColors.black54,
       builder: (_) => _LogoutConfirmationSheet(
         controller: controller,
@@ -512,7 +470,7 @@ class _LogoutConfirmationSheet extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
             decoration: const BoxDecoration(
-              color: Colors.white,
+              color: AppColors.surface,
               borderRadius: BorderRadius.vertical(
                 top: Radius.circular(28),
               ),
@@ -525,7 +483,7 @@ class _LogoutConfirmationSheet extends StatelessWidget {
                     width: 42,
                     height: 5,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFDCE1EA),
+                      color: AppColors.border,
                       borderRadius: BorderRadius.circular(5),
                     ),
                   ),
@@ -534,12 +492,12 @@ class _LogoutConfirmationSheet extends StatelessWidget {
                     width: 76,
                     height: 76,
                     decoration: const BoxDecoration(
-                      color: Color(0xFFFFEEEE),
+                      color: AppColors.errorBackground,
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(
                       Icons.logout_rounded,
-                      color: Color(0xFFDC3545),
+                      color: AppColors.error,
                       size: 34,
                     ),
                   ),
@@ -548,7 +506,7 @@ class _LogoutConfirmationSheet extends StatelessWidget {
                     'Log out of your account?',
                     textAlign: TextAlign.center,
                     style: AppTextStyles.sectionHeading.copyWith(
-                      color: _LogoutColors.navy,
+                      color: AppColors.primary,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -585,10 +543,10 @@ class _LogoutConfirmationSheet extends StatelessWidget {
                             ? null
                             : () => Navigator.of(context).pop(),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: _LogoutColors.navy,
+                          foregroundColor: AppColors.primary,
                           minimumSize: const Size.fromHeight(52),
                           side: const BorderSide(
-                            color: Color(0xFFCBD5E1),
+                            color: AppColors.sidebarText,
                           ),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
@@ -597,18 +555,16 @@ class _LogoutConfirmationSheet extends StatelessWidget {
                         child: Text(
                           'Cancel',
                           style: AppTextStyles.button.copyWith(
-                            color: _LogoutColors.navy,
+                            color: AppColors.primary,
                           ),
                         ),
                       );
 
                       final logoutButton = ElevatedButton(
-                        onPressed: isLoggingOut
-                            ? null
-                            : controller.logout,
+                        onPressed: isLoggingOut ? null : controller.logout,
                         style: ElevatedButton.styleFrom(
-                          foregroundColor: Colors.white,
-                          backgroundColor: const Color(0xFFDC3545),
+                          foregroundColor: AppColors.surface,
+                          backgroundColor: AppColors.error,
                           minimumSize: const Size.fromHeight(52),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
@@ -620,7 +576,7 @@ class _LogoutConfirmationSheet extends StatelessWidget {
                                 height: 19,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  color: Colors.white,
+                                  color: AppColors.surface,
                                 ),
                               )
                             : Text(
@@ -631,8 +587,7 @@ class _LogoutConfirmationSheet extends StatelessWidget {
 
                       if (constraints.maxWidth < 340) {
                         return Column(
-                          crossAxisAlignment:
-                              CrossAxisAlignment.stretch,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             cancelButton,
                             const SizedBox(height: 10),
@@ -660,10 +615,6 @@ class _LogoutConfirmationSheet extends StatelessWidget {
   }
 }
 
-class _LogoutColors {
-  static const Color navy = Color(0xFF172554);
-}
-
 // Logged In Account Card
 
 class _LoggedInAccountCard extends StatelessWidget {
@@ -683,21 +634,21 @@ class _LoggedInAccountCard extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: const Color(0xFFF5F7FC),
+          color: AppColors.background,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: const Color(0xFFE5EAF2),
+            color: AppColors.surfaceBorder,
           ),
         ),
         child: Row(
           children: [
             CircleAvatar(
               radius: 24,
-              backgroundColor: const Color(0xFFE9E8FF),
+              backgroundColor: AppColors.secondarySoft,
               child: Text(
                 controller.initials,
                 style: AppTextStyles.title.copyWith(
-                  color: const Color(0xFF5145CD),
+                  color: AppColors.secondary,
                 ),
               ),
             ),
@@ -711,7 +662,7 @@ class _LoggedInAccountCard extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTextStyles.label.copyWith(
-                      color: const Color(0xFF172554),
+                      color: AppColors.primary,
                     ),
                   ),
                   const SizedBox(height: 3),
@@ -720,7 +671,7 @@ class _LoggedInAccountCard extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTextStyles.bodySmall.copyWith(
-                      color: const Color(0xFF8993A6),
+                      color: AppColors.employeeMutedText,
                     ),
                   ),
                 ],

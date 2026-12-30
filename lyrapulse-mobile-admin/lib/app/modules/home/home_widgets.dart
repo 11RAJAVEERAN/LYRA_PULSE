@@ -1,4 +1,3 @@
-
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -46,7 +45,7 @@ class SmallLabel extends StatelessWidget {
           color: AppColors.textSecondary,
           fontSize: AppTextStyles.size12,
           letterSpacing: 1,
-          fontWeight: FontWeight.w500,
+          fontWeight: AppTextStyles.weightMedium,
         ),
       );
 }
@@ -74,7 +73,7 @@ class StatBlock extends StatelessWidget {
             style: AppTextStyles.title.copyWith(
               color: color,
               fontSize: AppTextStyles.size24,
-              fontWeight: FontWeight.w600,
+              fontWeight: AppTextStyles.weightSemiBold,
             ),
           ),
           const SizedBox(height: 4),
@@ -176,7 +175,7 @@ class FilterCard extends StatelessWidget {
                           color: AppColors.textSecondary,
                           fontSize: AppTextStyles.size10,
                           letterSpacing: 0.8,
-                          fontWeight: FontWeight.w500,
+                          fontWeight: AppTextStyles.weightMedium,
                         ),
                       ),
                       Text(
@@ -185,7 +184,7 @@ class FilterCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: AppTextStyles.label.copyWith(
                           fontSize: AppTextStyles.size14,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: AppTextStyles.weightSemiBold,
                           color: AppColors.textPrimary,
                         ),
                       ),
@@ -240,7 +239,7 @@ class DonutChart extends StatelessWidget {
                   style: AppTextStyles.title.copyWith(
                     color: centerColor,
                     fontSize: AppTextStyles.size22,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: AppTextStyles.weightSemiBold,
                   ),
                 ),
                 Text(
@@ -289,7 +288,7 @@ class _DonutPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke
       ..strokeCap = StrokeCap.round
-      ..color = AppColors.border.withOpacity(0.55)
+      ..color = AppColors.border.withValues(alpha: 0.55)
       ..isAntiAlias = true;
 
     canvas.drawCircle(center, radius, trackPaint);
@@ -326,7 +325,7 @@ class _DonutPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = stroke + 2
         ..strokeCap = StrokeCap.round
-        ..color = colors[i].withOpacity(0.10)
+        ..color = colors[i].withValues(alpha: 0.10)
         ..maskFilter = const MaskFilter.blur(
           BlurStyle.normal,
           4,
@@ -360,7 +359,6 @@ class _DonutPainter extends CustomPainter {
   }
 }
 
-
 // ---------------- Legend Row ----------------
 
 class LegendRow extends StatelessWidget {
@@ -389,9 +387,7 @@ class LegendRow extends StatelessWidget {
             vertical: 8,
           ),
           decoration: BoxDecoration(
-            color: selected
-                ? AppColors.surface
-                : AppColors.transparent,
+            color: selected ? AppColors.surface : AppColors.transparent,
             borderRadius: BorderRadius.circular(AppDimensions.inputRadius),
           ),
           child: Row(
@@ -412,8 +408,8 @@ class LegendRow extends StatelessWidget {
                     color: AppColors.textPrimary,
                     fontSize: AppTextStyles.size13,
                     fontWeight: selected
-                        ? FontWeight.w600
-                        : FontWeight.w400,
+                        ? AppTextStyles.weightSemiBold
+                        : AppTextStyles.weightRegular,
                   ),
                 ),
               ),
@@ -422,7 +418,7 @@ class LegendRow extends StatelessWidget {
                 style: AppTextStyles.bodySmall.copyWith(
                   color: AppColors.textPrimary,
                   fontSize: AppTextStyles.size13,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: AppTextStyles.weightSemiBold,
                 ),
               ),
             ],
@@ -461,18 +457,13 @@ class PersonTile extends StatelessWidget {
   ];
 
   static String initials(String n) {
-    final p = n
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((s) => s.isNotEmpty)
-        .toList();
+    final p =
+        n.trim().split(RegExp(r'\s+')).where((s) => s.isNotEmpty).toList();
 
     if (p.isEmpty || n.trim() == '-') return '?';
 
     if (p.length == 1) {
-      return p[0]
-          .substring(0, p[0].length >= 2 ? 2 : 1)
-          .toUpperCase();
+      return p[0].substring(0, p[0].length >= 2 ? 2 : 1).toUpperCase();
     }
 
     return (p[0][0] + p[1][0]).toUpperCase();
@@ -499,7 +490,7 @@ class PersonTile extends StatelessWidget {
                   initials(name),
                   style: AppTextStyles.label.copyWith(
                     color: AppColors.surface,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: AppTextStyles.weightSemiBold,
                     fontSize: AppTextStyles.size16,
                   ),
                 ),
@@ -516,7 +507,7 @@ class PersonTile extends StatelessWidget {
                       style: AppTextStyles.label.copyWith(
                         color: AppColors.textPrimary,
                         fontSize: AppTextStyles.size14,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: AppTextStyles.weightSemiBold,
                       ),
                     ),
                     if (code.isNotEmpty)
@@ -551,7 +542,7 @@ class PersonTile extends StatelessWidget {
                   style: AppTextStyles.bodySmall.copyWith(
                     color: AppColors.textPrimary,
                     fontSize: AppTextStyles.size12,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: AppTextStyles.weightSemiBold,
                   ),
                 ),
                 if (late) ...[
@@ -601,7 +592,7 @@ void showOptionSheet(String title, List<SheetOption> options) {
               style: AppTextStyles.title.copyWith(
                 color: AppColors.textPrimary,
                 fontSize: AppTextStyles.size16,
-                fontWeight: FontWeight.w600,
+                fontWeight: AppTextStyles.weightSemiBold,
               ),
             ),
             const SizedBox(height: 6),
@@ -616,8 +607,8 @@ void showOptionSheet(String title, List<SheetOption> options) {
                         o.label,
                         style: AppTextStyles.body.copyWith(
                           fontWeight: o.selected
-                              ? FontWeight.w600
-                              : FontWeight.w400,
+                              ? AppTextStyles.weightSemiBold
+                              : AppTextStyles.weightRegular,
                           color: o.selected
                               ? AppColors.primary
                               : AppColors.textPrimary,
