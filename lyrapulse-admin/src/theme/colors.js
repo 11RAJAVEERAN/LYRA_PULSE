@@ -7,7 +7,7 @@ export const colors = {
   secondaryDark: '#4338CA',
   secondarySoft: '#EEF2FF',
   accent: '#06B6D4',
-  background: '#F5F7FB',
+  background: '#F4F6FA',
   surface: '#FFFFFF',
   surfaceMuted: '#F8FAFC',
   textPrimary: '#0F172A',
