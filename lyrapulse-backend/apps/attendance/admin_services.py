@@ -71,6 +71,7 @@ class AttendanceRow:
     attendance_date: dt.date
     attendance: Optional[Attendance]
     sessions: list = field(default_factory=list)
+    adjustment: Optional[AttendanceAdjustment] = None
 
     @property
     def status(self):
@@ -328,4 +329,14 @@ def get_day_row(user, employee_id, day):
     if employee is None:
         return None
     sessions = list(Attendance.objects.select_related("branch").filter(employee=employee, attendance_date=day).prefetch_related("actions").order_by("check_in_at", "pk"))
-    return AttendanceRow(employee, day, sessions[-1] if sessions else None, sessions)
+    adjustment = AttendanceAdjustment.objects.filter(
+        employee=employee,
+        attendance_date=day,
+    ).first()
+    return AttendanceRow(
+        employee,
+        day,
+        sessions[-1] if sessions else None,
+        sessions,
+        adjustment,
+    )

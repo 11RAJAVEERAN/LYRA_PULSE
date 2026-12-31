@@ -21,8 +21,6 @@ class EmployeeInsightsController extends GetxController {
   final attendanceDays = <AttendanceDayModel>[].obs;
   final approvedLeaveDates = <DateTime>{}.obs;
   final holidayDates = <DateTime>{}.obs;
-  final shiftAssignments = <Map<String, dynamic>>[].obs;
-  final shiftDetails = <int, Map<String, dynamic>>{}.obs;
   final selectedMonth = DateTime(DateTime.now().year, DateTime.now().month).obs;
   final employee = Rxn<EmployeeModel>();
   final employeeDetails = <String, dynamic>{}.obs;
@@ -67,7 +65,7 @@ class EmployeeInsightsController extends GetxController {
   }
 
   int? assignedShiftDurationSecondsFor(DateTime date) =>
-      _workdayForDate(date)?.requiredSeconds;
+      dayFor(date)?.scheduledWorkingSeconds;
 
   int? get selectedFullDayWorkingSeconds =>
       _asSeconds(selectedDayDetails['credited_working_seconds']) ??
@@ -121,7 +119,6 @@ class EmployeeInsightsController extends GetxController {
       final employeeResponse = await _api.getEmployee(current.id);
       employeeDetails.assignAll(_unwrapMap(employeeResponse));
       await _loadMonthAttendance();
-      await _loadShiftSchedules(current.id);
     } catch (error) {
       errorMessage.value = _errorMessage(
         error,
@@ -143,7 +140,6 @@ class EmployeeInsightsController extends GetxController {
       isRefreshing.value = true;
       errorMessage.value = '';
       await _loadMonthAttendance();
-      await _loadShiftSchedules(current.id);
       final date = selectedDate.value;
       if (date != null) await loadSelectedDate();
     } catch (error) {
@@ -201,14 +197,20 @@ class EmployeeInsightsController extends GetxController {
     final today = _clock();
     final todayDate = DateTime(today.year, today.month, today.day);
     final employeeCodeValue = employeeCode.trim();
+    final endDate = lastDay.isAfter(todayDate) ? todayDate : lastDay;
+    final selected = selectedDate.value;
+    final selectedLogDate = selected != null &&
+            !selected.isBefore(start) &&
+            !selected.isAfter(endDate)
+        ? selected
+        : endDate;
     final attendanceFuture = start.isAfter(todayDate)
         ? Future<dynamic>.value(null)
         : _api.getAttendanceLog(
             employeeId: current.id,
             startDate: _isoDate(start),
-            endDate: _isoDate(lastDay.isAfter(todayDate) ? todayDate : lastDay),
-            selectedDate:
-                _isoDate(lastDay.isAfter(todayDate) ? todayDate : lastDay),
+            endDate: _isoDate(endDate),
+            selectedDate: _isoDate(selectedLogDate),
           );
     final responses = await Future.wait<dynamic>([
       attendanceFuture,
@@ -237,6 +239,16 @@ class EmployeeInsightsController extends GetxController {
       if (rawDays is! List || rawDays.any((item) => item is! Map)) {
         throw const FormatException(
           'The attendance log did not contain valid date records.',
+        );
+      }
+      if (rawDays.any((item) {
+        final calculation = (item as Map)['calculation'];
+        final primaryStatus =
+            calculation is Map ? calculation['primary_status'] : null;
+        return primaryStatus is! String || primaryStatus.trim().isEmpty;
+      })) {
+        throw const FormatException(
+          'The attendance log did not include backend attendance status calculations.',
         );
       }
       parsedDays = rawDays
@@ -376,66 +388,6 @@ class EmployeeInsightsController extends GetxController {
     return dates;
   }
 
-  Future<void> _loadShiftSchedules(int employeeId) async {
-    const pageSize = 100;
-    final assignments = <Map<String, dynamic>>[];
-    var page = 1;
-    var totalPages = 1;
-
-    while (page <= totalPages) {
-      final response = await _api.getShiftHistory(
-        employeeId,
-        page: page,
-        pageSize: pageSize,
-      );
-      final data = _unwrapMap(response);
-      final results = data['results'];
-      if (results is! List || results.any((item) => item is! Map)) {
-        throw const FormatException(
-          'Shift assignment history did not contain valid results.',
-        );
-      }
-      assignments.addAll(
-        results.map(
-          (item) => Map<String, dynamic>.from(item as Map),
-        ),
-      );
-      totalPages = int.tryParse('${data['total_pages']}') ?? page;
-      page++;
-    }
-
-    final shiftIds = <int>{};
-    for (final assignment in assignments) {
-      final shift = assignment['shift'];
-      final shiftId = shift is Map ? int.tryParse('${shift['id']}') : null;
-      if (shiftId == null || shiftId <= 0) {
-        throw const FormatException(
-          'Shift assignment history did not include a valid shift ID.',
-        );
-      }
-      if (_parseDateOnly(assignment['effective_from']) == null) {
-        throw const FormatException(
-          'Shift assignment history did not include a valid effective date.',
-        );
-      }
-      shiftIds.add(shiftId);
-    }
-
-    final schedules = <int, Map<String, dynamic>>{};
-    for (final shiftId in shiftIds) {
-      final detail = _unwrapMap(await _api.getShift(shiftId));
-      if (detail['schedule_history'] is! List) {
-        throw const FormatException(
-          'Shift details did not include schedule history.',
-        );
-      }
-      schedules[shiftId] = detail;
-    }
-
-    shiftAssignments.assignAll(assignments);
-    shiftDetails.assignAll(schedules);
-  }
-
   void openRegularization(DateTime date) {
     selectedDate.value = DateTime(date.year, date.month, date.day);
     selectedDayDetails.clear();
@@ -464,6 +416,7 @@ class EmployeeInsightsController extends GetxController {
     try {
       isRegularizationLoading.value = true;
       attendanceActionError.value = '';
+      selectedDayDetails.clear();
       final response = await _api.getAttendance(
         current.id,
         date: _isoDate(date),
@@ -508,26 +461,30 @@ class EmployeeInsightsController extends GetxController {
     attendanceActionError.value = '';
     attendanceActionMessage.value = '';
     try {
-      if (code == 'FD') {
-        await _resolveSelectedAttendancePolicy(current.id, date);
-      }
       await _api.applyAttendanceAdjustment(
         employeeId: current.id,
         attendanceDate: _isoDate(date),
         code: code,
         reason: 'Regularization from mobile attendance insights',
       );
+      final refreshed = await _refreshAfterAttendanceChange();
+      if (!refreshed) return false;
+      if (code == 'FD') {
+        if (!isSelectedFullDayRegularized) {
+          attendanceActionError.value =
+              'The attendance GET response did not confirm Full Day status.';
+          return false;
+        }
+        if (selectedFullDayWorkingSeconds == null) {
+          attendanceActionError.value =
+              'The attendance GET response did not include the saved Full Day '
+              'credit.';
+          return false;
+        }
+      }
       attendanceActionMessage.value = code == 'FD'
           ? 'Full Day has been marked.'
           : 'Attendance classification updated.';
-      await _refreshAfterAttendanceChange();
-      if (code == 'FD' &&
-          selectedFullDayWorkingSeconds == null &&
-          attendanceActionError.value.isEmpty) {
-        attendanceActionError.value =
-            'Full Day was saved, but the attendance response did not include '
-            'the credited working duration.';
-      }
       return true;
     } catch (error) {
       attendanceActionError.value = _errorMessage(
@@ -623,10 +580,16 @@ class EmployeeInsightsController extends GetxController {
         employeeId: current.id,
         attendanceDate: _isoDate(date),
       );
+      final refreshed = await _refreshAfterAttendanceChange();
+      if (!refreshed) return false;
+      if (hasSelectedAttendanceAdjustment) {
+        attendanceActionError.value =
+            'The attendance GET response still shows the manual correction.';
+        return false;
+      }
       attendanceActionMessage.value =
           'Attendance correction removed. Original attendance restored.';
-      await _refreshAfterAttendanceChange();
-      return attendanceActionError.value.isEmpty;
+      return true;
     } catch (error) {
       attendanceActionError.value = _errorMessage(
         error,
@@ -694,14 +657,16 @@ class EmployeeInsightsController extends GetxController {
     }
   }
 
-  Future<void> _refreshAfterAttendanceChange() async {
+  Future<bool> _refreshAfterAttendanceChange() async {
     try {
       await _loadMonthAttendance();
       await loadSelectedDate();
+      return attendanceActionError.value.isEmpty;
     } catch (error) {
       attendanceActionError.value =
           'Saved successfully, but attendance could not refresh: '
           '${_errorMessage(error, fallback: 'Please refresh manually.')}';
+      return false;
     }
   }
 
@@ -723,15 +688,28 @@ class EmployeeInsightsController extends GetxController {
     if (day?.raw['adjusted'] == true && backendCategory != null) {
       return backendCategory;
     }
-    if (day?.hasCheckIn == true) return 'present';
-
     final hasLeave =
         approvedLeaveDates.contains(key) || backendCategory == 'leave';
     final hasHoliday =
         holidayDates.contains(key) || backendCategory == 'holiday';
+    if (day?.hasCheckIn == true) {
+      if (backendCategory == 'present') return 'present';
+      if (hasLeave && hasHoliday) return 'conflict';
+      if (hasLeave) return 'leave';
+      if (hasHoliday) return 'holiday';
+      if (backendCategory == 'absent') return 'absent';
+      if (backendCategory == 'week_off') return null;
+      return 'incomplete';
+    }
+
     if (hasLeave && hasHoliday) return 'conflict';
     if (hasLeave) return 'leave';
     if (hasHoliday) return 'holiday';
+    if (backendCategory == 'present') return 'present';
+    if (backendCategory == 'absent') return 'absent';
+    if (const {'half_day', 'review', 'punch_error'}.contains(backendCategory)) {
+      return 'incomplete';
+    }
     return day == null ? null : 'absent';
   }
 
@@ -750,301 +728,32 @@ class EmployeeInsightsController extends GetxController {
     if (day == null) return null;
     final category = statusCategory(day.status);
     if (day.raw['adjusted'] == true && category != null) return category;
-    if (!day.hasCheckIn) {
-      if (category != null) return category;
-      final workday = _workdayForDate(day.date);
-      if (workday == null) return null;
-      if (workday.isWeekOff || !workday.isWorking) return 'week_off';
-      return 'absent';
+    if (category == 'present' || category == 'absent') return category;
+    if (const {'half_day', 'review', 'punch_error'}.contains(category)) {
+      return 'incomplete';
     }
-
-    if (const {
-      'leave',
-      'sandwich_leave',
-      'holiday',
-      'week_off',
-      'half_day',
-    }.contains(category)) {
-      return category;
-    }
-
-    return 'present';
+    if (category != null) return category;
+    return day.hasCheckIn ? 'incomplete' : 'absent';
   }
 
-  bool hasPunchErrorForDay(AttendanceDayModel? day) {
-    if (day == null || !day.hasCheckIn || day.raw['adjusted'] == true) {
-      return false;
+  String? attendanceIssueForDay(AttendanceDayModel? day) {
+    if (day == null || day.raw['adjusted'] == true) return null;
+    if (day.hasMissingPunch) return 'Punch Error';
+    if (day.hasCalculationReason('MINIMUM_WORKING_DURATION_NOT_MET')) {
+      return 'Insufficient Hours';
     }
-    final category = statusCategory(day.status);
-    if (const {
-      'leave',
-      'sandwich_leave',
-      'holiday',
-      'week_off',
-      'half_day',
-    }.contains(category)) {
-      return false;
-    }
-
-    final workday = _workdayForDate(day.date);
-    if (workday == null ||
-        !workday.isWorking ||
-        workday.isWeekOff ||
-        workday.requiredSeconds == null ||
-        workday.shiftEnd == null) {
-      return false;
-    }
-
-    final workedSeconds = day.completedWorkingSeconds;
-    final observedSeconds =
-        workedSeconds ?? day.observedWorkingSecondsAt(_clock());
-    // A late employee who is still punched in has until the adjusted end.
-    final stillPunchedIn =
-        day.sessions.isNotEmpty && day.sessions.last['check_out_at'] == null;
-    final deadline = stillPunchedIn
-        ? _adjustedShiftEnd(day, workday) ?? workday.shiftEnd!
-        : workday.shiftEnd!;
-    return !_clock().isBefore(deadline) &&
-        observedSeconds != null &&
-        observedSeconds < workday.requiredSeconds!;
+    return null;
   }
+
+  bool hasPunchErrorForDay(AttendanceDayModel? day) =>
+      attendanceIssueForDay(day) == 'Punch Error';
 
   bool hasLateForDay(AttendanceDayModel? day) {
-    if (day == null || !day.hasCheckIn || day.raw['adjusted'] == true) {
-      return false;
-    }
-    final category = statusCategory(day.status);
-    if (category == 'late') return true;
-    if (const {
-      'leave',
-      'sandwich_leave',
-      'holiday',
-      'week_off',
-      'half_day',
-    }.contains(category)) {
-      return false;
-    }
-
-    final workday = _workdayForDate(day.date);
-    if (workday == null ||
-        !workday.isWorking ||
-        workday.isWeekOff ||
-        workday.shiftStart == null) {
-      return false;
-    }
-    final checkIn = DateTime.tryParse(day.checkIn ?? '');
-    return checkIn != null && checkIn.toLocal().isAfter(workday.shiftStart!);
-  }
-
-  /// Shift end pushed forward by the check-in delay. Null when the day has
-  /// no check-in or no assigned working shift.
-  DateTime? adjustedShiftEndForDay(AttendanceDayModel? day) {
-    if (day == null || !day.hasCheckIn) return null;
-    final workday = _workdayForDate(day.date);
-    if (workday == null || !workday.isWorking || workday.isWeekOff) {
-      return null;
-    }
-    return _adjustedShiftEnd(day, workday);
+    return day != null && day.raw['adjusted'] != true && day.isLate;
   }
 
   bool isFullShiftComplete(AttendanceDayModel? day) {
-    if (day == null || !day.hasCheckIn) return false;
-    final category = statusCategory(day.status);
-    if (const {
-      'absent',
-      'leave',
-      'sandwich_leave',
-      'holiday',
-      'week_off',
-      'half_day',
-    }.contains(category)) {
-      return false;
-    }
-    final workday = _workdayForDate(day.date);
-    final workedSeconds = day.completedWorkingSeconds;
-    if (workday == null ||
-        !workday.isWorking ||
-        workday.isWeekOff ||
-        workday.requiredSeconds == null ||
-        workedSeconds == null ||
-        workedSeconds < workday.requiredSeconds!) {
-      return false;
-    }
-    // A manual correction overrides punch timings.
-    if (day.raw['adjusted'] == true) return true;
-
-    final adjustedEnd = _adjustedShiftEnd(day, workday);
-    if (adjustedEnd == null || _clock().isBefore(adjustedEnd)) return false;
-    if (day.sessions.isEmpty) return true;
-    final checkOut = _parseLocalMinute(day.sessions.last['check_out_at']);
-    return checkOut != null && !checkOut.isBefore(adjustedEnd);
-  }
-
-  static DateTime? _adjustedShiftEnd(
-    AttendanceDayModel day,
-    _AssignedWorkday workday,
-  ) {
-    final shiftStart = workday.shiftStart;
-    final shiftEnd = workday.shiftEnd;
-    final checkIn = _parseLocalMinute(day.checkIn);
-    if (shiftStart == null || shiftEnd == null || checkIn == null) {
-      return null;
-    }
-    // Early check-in does not move the shift end earlier.
-    final delay = checkIn.difference(shiftStart);
-    return delay > Duration.zero ? shiftEnd.add(delay) : shiftEnd;
-  }
-
-  /// Local time without seconds, so 9:05:40 counts as 9:05.
-  static DateTime? _parseLocalMinute(dynamic value) {
-    if (value == null) return null;
-    final parsed = DateTime.tryParse('$value')?.toLocal();
-    if (parsed == null) return null;
-    return DateTime(
-      parsed.year,
-      parsed.month,
-      parsed.day,
-      parsed.hour,
-      parsed.minute,
-    );
-  }
-
-  Future<void> _resolveSelectedAttendancePolicy(
-    int employeeId,
-    DateTime date,
-  ) async {
-    final workDate = _isoDate(date);
-    final response = await _api.resolveAttendancePolicy(
-      employeeId: employeeId,
-      workDate: workDate,
-    );
-    final policy = _unwrapMap(response);
-    if (int.tryParse('${policy['employee_id']}') != employeeId ||
-        policy['work_date'] != workDate) {
-      throw const FormatException(
-        'The attendance policy response does not match the selected employee and date.',
-      );
-    }
-    if (policy['resolved'] is! bool) {
-      throw const FormatException(
-        'The attendance policy response did not specify whether a policy was resolved.',
-      );
-    }
-    if (policy['resolved'] == true && policy['version'] is! Map) {
-      throw const FormatException(
-        'The resolved attendance policy did not include its version.',
-      );
-    }
-  }
-
-  _AssignedWorkday? _workdayForDate(DateTime date) {
-    final weekday = _weekdayName(date.weekday);
-    Map<String, dynamic>? assignment;
-    for (final item in shiftAssignments) {
-      final effectiveFrom = _parseDateOnly(item['effective_from']);
-      final effectiveTo = _parseDateOnly(item['effective_to']);
-      if (effectiveFrom != null &&
-          !date.isBefore(effectiveFrom) &&
-          (effectiveTo == null || !date.isAfter(effectiveTo))) {
-        assignment = item;
-        break;
-      }
-    }
-    if (assignment == null) return null;
-
-    final weekOffDays = assignment['week_off_days'];
-    final isWeekOff = weekOffDays is List &&
-        weekOffDays.any((day) => '$day'.toUpperCase() == weekday);
-    final shift = assignment['shift'];
-    final shiftId = shift is Map ? int.tryParse('${shift['id']}') : null;
-    if (shiftId == null || shiftId <= 0) {
-      return _AssignedWorkday(
-        isWorking: false,
-        isWeekOff: isWeekOff,
-      );
-    }
-    final detail = shiftDetails[shiftId];
-    final revisions = detail?['schedule_history'];
-    if (revisions is! List) {
-      return _AssignedWorkday(
-        isWorking: false,
-        isWeekOff: isWeekOff,
-      );
-    }
-
-    Map<String, dynamic>? selectedRevision;
-    DateTime? selectedEffectiveFrom;
-    for (final item in revisions.whereType<Map>()) {
-      final revision = Map<String, dynamic>.from(item);
-      final effectiveFrom = _parseDateOnly(revision['effective_from']);
-      if (effectiveFrom == null ||
-          date.isBefore(effectiveFrom) ||
-          (selectedEffectiveFrom != null &&
-              !effectiveFrom.isAfter(selectedEffectiveFrom))) {
-        continue;
-      }
-      selectedRevision = revision;
-      selectedEffectiveFrom = effectiveFrom;
-    }
-    final days = selectedRevision?['days'];
-    if (days is! List) {
-      return _AssignedWorkday(
-        isWorking: false,
-        isWeekOff: isWeekOff,
-      );
-    }
-    Map<String, dynamic>? shiftDay;
-    for (final item in days.whereType<Map>()) {
-      if ('${item['weekday']}'.toUpperCase() == weekday) {
-        shiftDay = Map<String, dynamic>.from(item);
-        break;
-      }
-    }
-    if (shiftDay == null) {
-      return _AssignedWorkday(
-        isWorking: false,
-        isWeekOff: isWeekOff,
-      );
-    }
-
-    final isWorking = shiftDay['is_working'] == true;
-    if (!isWorking) {
-      return _AssignedWorkday(
-        isWorking: false,
-        isWeekOff: isWeekOff,
-      );
-    }
-    final start = _shiftDateTime(date, shiftDay['start_time']);
-    final end = _shiftDateTime(date, shiftDay['end_time']);
-    if (start == null || end == null) {
-      return _AssignedWorkday(
-        isWorking: true,
-        isWeekOff: isWeekOff,
-        shiftStart: start,
-      );
-    }
-    final endsNextDay = shiftDay['ends_next_day'] == true;
-    final shiftEnd = endsNextDay ? end.add(const Duration(days: 1)) : end;
-    if (shiftEnd.isBefore(start)) {
-      return _AssignedWorkday(
-        isWorking: true,
-        isWeekOff: isWeekOff,
-        shiftId: shiftId,
-        shiftStart: start,
-      );
-    }
-
-    final requiredSeconds = _asSeconds(shiftDay['scheduled_working_seconds']);
-    return _AssignedWorkday(
-      isWorking: true,
-      isWeekOff: isWeekOff,
-      shiftId: shiftId,
-      requiredSeconds: requiredSeconds != null && requiredSeconds > 0
-          ? requiredSeconds
-          : null,
-      shiftStart: start,
-      shiftEnd: shiftEnd,
-    );
+    return day?.calculation?['primary_status'] == 'FD';
   }
 
   List<AttendanceDayModel> get selectedMonthDays => attendanceDays
@@ -1059,6 +768,7 @@ class EmployeeInsightsController extends GetxController {
     final counts = <String, int>{};
     final categoriesByDate = <DateTime, String>{};
     final punchErrorDates = <DateTime>{};
+    final insufficientHoursDates = <DateTime>{};
     final lateDates = <DateTime>{};
     final dates = <DateTime>{
       for (final item in selectedMonthDays) _dateKey(item.date),
@@ -1082,6 +792,10 @@ class EmployeeInsightsController extends GetxController {
         punchErrorDates
             .add(DateTime(item.date.year, item.date.month, item.date.day));
       }
+      if (attendanceIssueForDay(item) == 'Insufficient Hours') {
+        insufficientHoursDates
+            .add(DateTime(item.date.year, item.date.month, item.date.day));
+      }
       if (hasLateForDay(item)) {
         lateDates.add(DateTime(item.date.year, item.date.month, item.date.day));
       }
@@ -1091,6 +805,9 @@ class EmployeeInsightsController extends GetxController {
     }
     if (punchErrorDates.isNotEmpty) {
       counts['punch_error'] = punchErrorDates.length;
+    }
+    if (insufficientHoursDates.isNotEmpty) {
+      counts['insufficient_hours'] = insufficientHoursDates.length;
     }
     if (lateDates.isNotEmpty) {
       counts['late'] = lateDates.length;
@@ -1145,6 +862,9 @@ class EmployeeInsightsController extends GetxController {
     }
     if (value == 'a' || value.contains('absent')) {
       return 'absent';
+    }
+    if (value == 'review' || value.contains('incomplete')) {
+      return 'incomplete';
     }
     if (value.contains('punch error')) {
       return 'punch_error';
@@ -1258,32 +978,10 @@ class EmployeeInsightsController extends GetxController {
         : null;
   }
 
-  static DateTime? _shiftDateTime(DateTime date, dynamic value) {
-    if (value == null) return null;
-    final match =
-        RegExp(r'^(\d{2}):(\d{2})(?::(\d{2}))?$').firstMatch('$value');
-    if (match == null) return null;
-    final hour = int.parse(match.group(1)!);
-    final minute = int.parse(match.group(2)!);
-    final second = int.tryParse(match.group(3) ?? '0') ?? 0;
-    if (hour > 23 || minute > 59 || second > 59) return null;
-    return DateTime(date.year, date.month, date.day, hour, minute, second);
-  }
-
   static int? _asSeconds(dynamic value) {
     if (value is num) return value.toInt();
     return value == null ? null : int.tryParse('$value');
   }
-
-  static String _weekdayName(int weekday) => const [
-        'MONDAY',
-        'TUESDAY',
-        'WEDNESDAY',
-        'THURSDAY',
-        'FRIDAY',
-        'SATURDAY',
-        'SUNDAY',
-      ][weekday - 1];
 
   static String _errorMessage(
     Object error, {
@@ -1317,24 +1015,6 @@ class EmployeeInsightsController extends GetxController {
     }
     return fallback;
   }
-}
-
-class _AssignedWorkday {
-  const _AssignedWorkday({
-    required this.isWorking,
-    required this.isWeekOff,
-    this.shiftId,
-    this.requiredSeconds,
-    this.shiftStart,
-    this.shiftEnd,
-  });
-
-  final bool isWorking;
-  final bool isWeekOff;
-  final int? shiftId;
-  final int? requiredSeconds;
-  final DateTime? shiftStart;
-  final DateTime? shiftEnd;
 }
 
 class GetAlertDialog extends StatelessWidget {

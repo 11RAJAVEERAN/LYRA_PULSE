@@ -13,8 +13,26 @@ class AttendanceDayModel {
   final String? checkOut;
   final Map<String, dynamic> raw;
 
+  Map<String, dynamic>? get calculation {
+    final value = raw['calculation'];
+    return value is Map ? Map<String, dynamic>.from(value) : null;
+  }
+
   int? get workingSeconds => _asInt(raw['working_seconds']);
   int? get creditedWorkingSeconds => _asInt(raw['credited_working_seconds']);
+  int? get scheduledWorkingSeconds {
+    final minutes = _asInt(calculation?['scheduled_net_work_minutes']);
+    return minutes == null ? null : minutes * 60;
+  }
+
+  bool get isLate => calculation?['is_late'] == true;
+  bool get hasMissingPunch => calculation?['is_missing_punch'] == true;
+
+  bool hasCalculationReason(String reason) {
+    final reasons = calculation?['review_reasons'];
+    return reasons is List && reasons.any((value) => value == reason);
+  }
+
   bool get hasCheckIn =>
       _parseDateTime(checkIn) != null ||
       sessions.any(
@@ -22,90 +40,6 @@ class AttendanceDayModel {
             _parseDateTime(session['check_in_at'] ?? session['check_in']) !=
             null,
       );
-  bool get hasOpenSession {
-    final daySessions = sessions;
-    if (daySessions.isNotEmpty) {
-      return daySessions.any((session) {
-        final checkIn = _asText(session['check_in_at'] ?? session['check_in']);
-        final checkOut =
-            _asText(session['check_out_at'] ?? session['check_out']);
-        return checkIn != null && checkOut == null;
-      });
-    }
-    return _asText(raw['check_in_at'] ?? raw['check_in']) != null &&
-        _asText(raw['check_out_at'] ?? raw['check_out']) == null;
-  }
-
-  int? get completedWorkingSeconds {
-    if (hasOpenSession) return null;
-    final total = workingSeconds;
-    if (total != null) return total < 0 ? null : total;
-
-    final daySessions = sessions;
-    if (daySessions.isNotEmpty) {
-      var seconds = 0;
-      for (final session in daySessions) {
-        final sessionSeconds = _asInt(session['working_seconds']);
-        if (sessionSeconds != null) {
-          if (sessionSeconds < 0) return null;
-          seconds += sessionSeconds;
-          continue;
-        }
-        final checkIn = _parseDateTime(
-          session['check_in_at'] ?? session['check_in'],
-        );
-        final checkOut = _parseDateTime(
-          session['check_out_at'] ?? session['check_out'],
-        );
-        if (checkIn == null || checkOut == null || checkOut.isBefore(checkIn)) {
-          return null;
-        }
-        seconds += checkOut.difference(checkIn).inSeconds;
-      }
-      return seconds;
-    }
-
-    final checkIn = _parseDateTime(
-      raw['check_in_at'] ?? raw['check_in'] ?? raw['first_punch_at'],
-    );
-    final checkOut = _parseDateTime(
-      raw['check_out_at'] ?? raw['check_out'] ?? raw['last_punch_at'],
-    );
-    if (checkIn == null || checkOut == null || checkOut.isBefore(checkIn)) {
-      return null;
-    }
-    return checkOut.difference(checkIn).inSeconds;
-  }
-
-  int? observedWorkingSecondsAt(DateTime instant) {
-    if (!hasOpenSession) return completedWorkingSeconds;
-    final daySessions = sessions;
-    if (daySessions.isEmpty) {
-      final checkIn = _parseDateTime(raw['check_in_at'] ?? raw['check_in']);
-      if (checkIn == null || instant.isBefore(checkIn)) return null;
-      return instant.difference(checkIn).inSeconds;
-    }
-    var seconds = 0;
-    for (final session in daySessions) {
-      final checkIn = _parseDateTime(
-        session['check_in_at'] ?? session['check_in'],
-      );
-      final checkOut = _parseDateTime(
-        session['check_out_at'] ?? session['check_out'],
-      );
-      if (checkOut == null) {
-        if (checkIn == null || instant.isBefore(checkIn)) return null;
-        seconds += instant.difference(checkIn).inSeconds;
-        continue;
-      }
-      if (checkIn == null || checkOut.isBefore(checkIn)) return null;
-      final sessionSeconds = _asInt(session['working_seconds']);
-      if (sessionSeconds != null && sessionSeconds < 0) return null;
-      seconds += sessionSeconds ?? checkOut.difference(checkIn).inSeconds;
-    }
-    return seconds;
-  }
-
   int? get breakSeconds => _asInt(raw['break_seconds']);
   String? get workingHoursDisplay => _asText(raw['working_hours_display']);
   String? get breakHoursDisplay => _asText(raw['break_hours_display']);
@@ -170,9 +104,13 @@ class AttendanceDayModel {
                 'check_out',
                 'out_time',
               ]));
-    final status = json['status'] ??
-        json['classification_display'] ??
+    final calculation = json['calculation'];
+    final calculatedStatus =
+        calculation is Map ? calculation['primary_status'] : null;
+    final status = calculatedStatus ??
         json['classification'] ??
+        json['status'] ??
+        json['classification_display'] ??
         json['attendance_status'] ??
         json['day_status'];
     return AttendanceDayModel(

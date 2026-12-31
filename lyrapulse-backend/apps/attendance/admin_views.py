@@ -96,8 +96,9 @@ class AdminAttendanceDetailView(AdminAttendanceBaseView):
         parameters=[OpenApiParameter("date", str, description="YYYY-MM-DD. Defaults to today.")],
         responses={200: OpenApiResponse(description="Employee attendance detail"),
                    404: OpenApiResponse(description="Employee not found in your scope"), **_ERRORS},
-        description="Detail panel data: check-in/check-out time, GPS, accuracy, distance, verification and photo URLs. "
-                    "An absent employee returns status ABSENT with null check_in / check_out.",
+        description="Detail panel data: check-in/check-out time, GPS, accuracy, distance, verification, photo URLs, "
+                    "and stored credited_working_seconds for a manual adjustment. An FD adjustment returns status "
+                    "PRESENT even when the underlying check-in/check-out fields are null.",
     )
     def get(self, request, employee_id):
         query = self.query(DetailQuerySerializer)

@@ -26,5 +26,9 @@ void main() {
 
     controller.selectedDayDetails['credited_working_seconds'] = 27000;
     expect(controller.selectedFullDayWorkingSeconds, 27000);
+
+    controller.selectedDayDetails['credited_working_seconds'] = 28800;
+    expect(controller.selectedFullDayWorkingSeconds, 28800);
+    expect(controller.isSelectedFullDayRegularized, isTrue);
   });
 }

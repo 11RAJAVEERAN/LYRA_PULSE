@@ -261,13 +261,20 @@ class AdminAttendanceDetailSerializer(_RowSerializer):
                 "designation": _brief(employee.designation),
             },
             "attendance_date": row.attendance_date,
-            "status": row.status,
+            "status": (
+                "PRESENT"
+                if row.adjustment and row.adjustment.code == "FD"
+                else row.status
+            ),
             "state": attendance.state.value if attendance else Attendance.State.NOT_CHECKED_IN.value,
             "attendance_branch": _branch_location(attendance.branch) if attendance else None,
             "check_in": self._check_in(attendance),
             "check_out": self._check_out(attendance),
             "working_seconds": seconds,
             "working_hours_display": format_duration(seconds),
+            "credited_working_seconds": (
+                row.adjustment.credited_working_seconds if row.adjustment else None
+            ),
             "break_seconds": break_seconds,
             "break_hours_display": format_duration(break_seconds),
             "sessions": [{

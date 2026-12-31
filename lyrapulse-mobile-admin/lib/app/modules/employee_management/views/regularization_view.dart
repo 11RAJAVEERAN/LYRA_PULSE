@@ -42,6 +42,7 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
             'holiday',
             'week_off',
             'half_day',
+            'incomplete',
           }.contains(calendarCategory);
           final status = fullDayRegularized
               ? day?.classificationDisplay ?? 'Full Day'
@@ -49,13 +50,17 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
                   ? 'Present'
                   : calendarCategory == 'absent'
                       ? 'Absent'
-                      : calendarStatusIsPrimary
-                          ? calendarStatus ?? 'No attendance record'
-                          : _readText(details['status']) ??
-                              calendarStatus ??
-                              day?.status ??
-                              'No attendance record';
+                      : calendarCategory == 'incomplete'
+                          ? 'Incomplete'
+                          : calendarStatusIsPrimary
+                              ? calendarStatus ?? 'No attendance record'
+                              : _readText(details['status']) ??
+                                  calendarStatus ??
+                                  day?.status ??
+                                  'No attendance record';
           final statusColor = _statusColor(status);
+          final attendanceIssue = controller.attendanceIssueForDay(day);
+          final isLate = controller.hasLateForDay(day);
 
           return RefreshIndicator(
             onRefresh: controller.refreshAttendance,
@@ -97,6 +102,27 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
                   statusColor,
                   fullDayRegularized: fullDayRegularized,
                 ),
+                if (isLate || attendanceIssue != null) ...[
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      if (isLate)
+                        _attendanceInfoLabel(
+                          'Late',
+                          AppColors.calendarWarning,
+                          Icons.watch_later_rounded,
+                        ),
+                      if (attendanceIssue != null)
+                        _attendanceInfoLabel(
+                          attendanceIssue,
+                          AppColors.error,
+                          Icons.warning_amber_rounded,
+                        ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 14),
                 _workingHoursCard(details, day),
                 const SizedBox(height: 22),
@@ -231,7 +257,7 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
   }) {
     final category = EmployeeInsightsController.statusCategory(status);
     final text = switch (category) {
-      'present' => 'Full day has been marked',
+      'present' => 'Present',
       'half_day' => 'Half day has been marked',
       'absent' => 'Absent',
       _ => status.isEmpty ? 'No attendance record' : status,
@@ -282,6 +308,37 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
             )
           else if (canEdit)
             const Icon(Icons.verified_user_outlined, color: AppColors.muted),
+        ],
+      ),
+    );
+  }
+
+  Widget _attendanceInfoLabel(
+    String label,
+    Color color,
+    IconData icon,
+  ) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: .10),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: color.withValues(alpha: .25)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 15, color: color),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: _inter(
+              AppTextStyles.bodySmall.copyWith(
+                color: color,
+                fontWeight: AppTextStyles.weightSemiBold,
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -935,6 +992,7 @@ class RegularizationView extends GetView<EmployeeInsightsController> {
       case 'late':
         return AppColors.calendarWarning;
       case 'absent':
+      case 'incomplete':
         return AppColors.attendanceAbsent;
       case 'leave':
         return AppColors.attendanceLeave;

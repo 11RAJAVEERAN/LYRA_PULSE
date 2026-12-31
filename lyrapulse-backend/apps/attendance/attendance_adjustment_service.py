@@ -18,6 +18,8 @@ from .models import (
     AttendancePunchAudit,
 )
 
+FULL_DAY_CREDIT_SECONDS = 8 * 60 * 60
+
 
 def week_off_pairs(employee_ids, days):
     days = list(days)
@@ -305,6 +307,19 @@ def get_attendance_log(user, *, employee_id, branch_id, start_date, end_date, se
         week_offs,
         approved_leaves,
     )
+    from .calculation_service import calculate_attendance_day
+
+    calculations = {}
+    for day in dates:
+        adjustment = adjustments.get(day)
+        calculations[day] = calculate_attendance_day(
+            employee,
+            day,
+            by_day.get(day, []),
+            branch_id=employee.branch_id,
+            adjustment=adjustment.code if adjustment else None,
+            week_off=(employee.pk, day) in week_offs,
+        )
     can_edit = user.role == user.Role.SUPERADMIN or user.has_perm("employees.change_employee")
     output = []
     for day in dates:
@@ -330,6 +345,7 @@ def get_attendance_log(user, *, employee_id, branch_id, start_date, end_date, se
             "credited_working_seconds": (
                 adjustment.credited_working_seconds if adjustment else None
             ),
+            "calculation": calculations[day].as_dict(),
             "adjustment_audit": adjustment_audits.get(day, []),
             "sessions": [{
                 "id": session.pk,
@@ -520,21 +536,22 @@ def apply_attendance_adjustments(actor, changes):
             else "LV" if key in approved_leave_keys
             else AttendanceAdjustment.Code.ABSENT
         )
+        credited_working_seconds = (
+            FULL_DAY_CREDIT_SECONDS
+            if item["code"] == AttendanceAdjustment.Code.FULL_DAY
+            else None
+        )
         if adjustment is not None and old_code == item["code"]:
+            if adjustment.credited_working_seconds == credited_working_seconds:
+                continue
+            adjustment.credited_working_seconds = credited_working_seconds
+            adjustment.updated_by = actor
+            adjustment.reason = item.get("reason", "")
+            adjustment.save(update_fields=(
+                "credited_working_seconds", "updated_by", "reason", "updated_at",
+            ))
+            changed += 1
             continue
-        credited_working_seconds = None
-        if item["code"] == AttendanceAdjustment.Code.FULL_DAY:
-            from .calculation_service import calculate_attendance_day
-
-            calculation = calculate_attendance_day(
-                employee_map[item["employee_id"]],
-                item["attendance_date"],
-                [],
-            )
-            if calculation.scheduled_net_work_minutes is not None:
-                credited_working_seconds = (
-                    calculation.scheduled_net_work_minutes * 60
-                )
         if adjustment:
             adjustment.code = item["code"]
             adjustment.credited_working_seconds = credited_working_seconds

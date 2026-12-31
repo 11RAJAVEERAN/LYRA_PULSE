@@ -115,35 +115,104 @@ class BulkAttendanceAdjustmentApiTests(AdminAttendanceTestCase):
             attendance_date=self.today,
         ).count(), attendance_count)
 
-    def test_full_day_adjustment_without_schedule_does_not_invent_credit(self):
+    def test_full_day_adjustment_without_schedule_credits_eight_hours(self):
         response = self.api(self.admin_all).post(SAVE, {"changes": [
             {
-                "employee_id": self.arun.pk,
+                "employee_id": self.karthik.pk,
                 "attendance_date": self.today.isoformat(),
                 "code": "FD",
             },
         ]}, format="json")
         self.assertEqual(response.status_code, 200, response.content)
         adjustment = AttendanceAdjustment.objects.get(
-            employee=self.arun,
+            employee=self.karthik,
             attendance_date=self.today,
         )
-        self.assertIsNone(adjustment.credited_working_seconds)
+        self.assertEqual(adjustment.credited_working_seconds, 8 * 60 * 60)
+
+        adjustment.credited_working_seconds = None
+        adjustment.save(update_fields=("credited_working_seconds", "updated_at"))
+        repeated_save = self.api(self.admin_all).post(SAVE, {"changes": [
+            {
+                "employee_id": self.karthik.pk,
+                "attendance_date": self.today.isoformat(),
+                "code": "FD",
+            },
+        ]}, format="json")
+        self.assertEqual(repeated_save.status_code, 200, repeated_save.content)
+        adjustment.refresh_from_db()
+        self.assertEqual(adjustment.credited_working_seconds, 8 * 60 * 60)
 
         log = self.get(
             "/api/v1/attendance/admin/log/",
             self.admin_all,
-            employee_id=self.arun.pk,
+            employee_id=self.karthik.pk,
             start_date=self.today.isoformat(),
             end_date=self.today.isoformat(),
             selected_date=self.today.isoformat(),
         )
         self.assertEqual(log.status_code, 200, log.content)
         day = log.json()["data"]["dates"][0]
-        self.assertIsNone(day["credited_working_seconds"])
+        self.assertEqual(day["credited_working_seconds"], 8 * 60 * 60)
         self.assertEqual(day["classification"], "FD")
+        self.assertEqual(day["calculation"]["primary_status"], "FD")
+        details = self.get(
+            f"/api/v1/attendance/admin/{self.karthik.pk}/",
+            self.admin_all,
+            date=self.today.isoformat(),
+        )
+        self.assertEqual(details.status_code, 200, details.content)
+        self.assertEqual(details.json()["data"]["status"], "PRESENT")
+        self.assertEqual(
+            details.json()["data"]["credited_working_seconds"],
+            8 * 60 * 60,
+        )
 
-    def test_full_day_adjustment_credits_policy_scheduled_duration(self):
+    def test_full_day_adjustment_with_open_punch_preserves_session_and_credits_eight_hours(self):
+        response = self.api(self.admin_all).post(SAVE, {"changes": [
+            {
+                "employee_id": self.divya.pk,
+                "attendance_date": self.today.isoformat(),
+                "code": "FD",
+            },
+        ]}, format="json")
+        self.assertEqual(response.status_code, 200, response.content)
+
+        adjustment = AttendanceAdjustment.objects.get(
+            employee=self.divya,
+            attendance_date=self.today,
+        )
+        self.assertEqual(adjustment.credited_working_seconds, 8 * 60 * 60)
+        self.divya_att.refresh_from_db()
+        self.assertIsNone(self.divya_att.check_out_at)
+
+        details = self.get(
+            f"/api/v1/attendance/admin/{self.divya.pk}/",
+            self.admin_all,
+            date=self.today.isoformat(),
+        )
+        self.assertEqual(details.status_code, 200, details.content)
+        self.assertEqual(
+            details.json()["data"]["credited_working_seconds"],
+            8 * 60 * 60,
+        )
+        self.assertIsNone(details.json()["data"]["check_out"])
+        log = self.get(
+            "/api/v1/attendance/admin/log/",
+            self.admin_all,
+            employee_id=self.divya.pk,
+            start_date=self.today.isoformat(),
+            end_date=self.today.isoformat(),
+            selected_date=self.today.isoformat(),
+        )
+        self.assertEqual(log.status_code, 200, log.content)
+        day = log.json()["data"]["dates"][0]
+        self.assertEqual(day["classification"], "FD")
+        self.assertEqual(day["calculation"]["primary_status"], "FD")
+        self.assertTrue(day["calculation"]["is_missing_punch"])
+        self.assertEqual(day["credited_working_seconds"], 8 * 60 * 60)
+
+    def test_full_day_adjustment_credit_is_fixed_independent_of_shift_schedule(self):
         self.arun_att.check_out_at = timezone.make_aware(
             dt.datetime.combine(self.today, dt.time(10, 12)),
         )
@@ -206,7 +275,7 @@ class BulkAttendanceAdjustmentApiTests(AdminAttendanceTestCase):
             employee=self.arun,
             attendance_date=self.today,
         )
-        self.assertEqual(adjustment.credited_working_seconds, 7 * 60 * 60 + 30 * 60)
+        self.assertEqual(adjustment.credited_working_seconds, 8 * 60 * 60)
 
         log = self.get(
             "/api/v1/attendance/admin/log/",
@@ -219,8 +288,19 @@ class BulkAttendanceAdjustmentApiTests(AdminAttendanceTestCase):
         self.assertEqual(log.status_code, 200, log.content)
         day = log.json()["data"]["dates"][0]
         self.assertEqual(day["working_seconds"], 60 * 60)
-        self.assertEqual(day["credited_working_seconds"], 7 * 60 * 60 + 30 * 60)
+        self.assertEqual(day["credited_working_seconds"], 8 * 60 * 60)
         self.assertEqual(day["classification"], "FD")
+
+        details = self.get(
+            f"/api/v1/attendance/admin/{self.arun.pk}/",
+            self.admin_all,
+            date=self.today.isoformat(),
+        )
+        self.assertEqual(details.status_code, 200, details.content)
+        self.assertEqual(
+            details.json()["data"]["credited_working_seconds"],
+            8 * 60 * 60,
+        )
 
     def test_absent_adjustment_overrides_punches_and_delete_restores_present(self):
         save = self.api(self.admin_all).post(SAVE, {"changes": [
@@ -371,6 +451,14 @@ class BulkAttendanceAdjustmentApiTests(AdminAttendanceTestCase):
         self.assertEqual(restored_day["classification_display"], "Absent")
         self.assertFalse(restored_day["adjusted"])
         self.assertEqual(restored_day["sessions"], [])
+        details = self.get(
+            f"/api/v1/attendance/admin/{self.arun.pk}/",
+            self.admin_all,
+            date=self.yesterday.isoformat(),
+        )
+        self.assertEqual(details.status_code, 200, details.content)
+        self.assertEqual(details.json()["data"]["status"], "ABSENT")
+        self.assertIsNone(details.json()["data"]["credited_working_seconds"])
 
     def test_batch_is_atomic_and_rejects_out_of_scope_employee(self):
         response = self.api(self.admin_a).post(SAVE, {"changes": [

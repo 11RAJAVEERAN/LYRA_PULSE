@@ -61,6 +61,49 @@ class AttendanceLogApiTests(AdminAttendanceTestCase):
         self.assertEqual(day["working_seconds"], 8 * 3600 + 56 * 60)
         self.assertEqual(day["break_seconds"], 0)
         self.assertEqual(day["sessions"][0]["id"], self.arun_att.pk)
+        self.assertEqual(day["calculation"]["primary_status"], "FD")
+        self.assertEqual(
+            day["calculation"]["actual_work_seconds"],
+            day["working_seconds"],
+        )
+        self.assertIn("scheduled_net_work_minutes", day["calculation"])
+        self.assertIn("is_late", day["calculation"])
+        self.assertIn("is_missing_punch", day["calculation"])
+
+    def test_log_calculation_uses_effective_shift_duration_for_partial_attendance(self):
+        shift = Shift.objects.create(branch=self.branch_a, name="Nine-hour shift")
+        ShiftAssignment.objects.create(
+            employee=self.karthik,
+            shift=shift,
+            effective_from=self.today,
+        )
+        revision = ShiftScheduleRevision.objects.create(
+            shift=shift,
+            effective_from=self.today,
+        )
+        ShiftDaySchedule.objects.create(
+            revision=revision,
+            weekday=self.today.strftime("%A").upper(),
+            is_working=True,
+            start_time="09:00",
+            end_time="18:00",
+        )
+        self.attendance(self.karthik, self.today, (10, 0), (17, 0))
+
+        response = self.api(self.admin_a).get(LOG, {
+            "employee_id": self.karthik.pk,
+            "branch_id": self.branch_a.pk,
+            "start_date": self.today.isoformat(),
+            "end_date": self.today.isoformat(),
+            "selected_date": self.today.isoformat(),
+        })
+
+        self.assertEqual(response.status_code, 200, response.content)
+        calculation = response.json()["data"]["dates"][0]["calculation"]
+        self.assertEqual(calculation["shift_id"], shift.pk)
+        self.assertEqual(calculation["scheduled_net_work_minutes"], 9 * 60)
+        self.assertEqual(calculation["actual_work_seconds"], 7 * 60 * 60)
+        self.assertEqual(calculation["primary_status"], "A")
 
     def test_out_of_scope_employee_is_not_disclosed(self):
         response = self.api(self.admin_a).get(LOG, {

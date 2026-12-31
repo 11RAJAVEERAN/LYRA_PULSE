@@ -221,7 +221,8 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
               final date = DateTime(month.year, month.month, day);
               final attendance = controller.dayFor(date);
               final category = controller.calendarStatusCategoryForDate(date);
-              final hasPunchError = controller.hasPunchErrorForDay(attendance);
+              final attendanceIssue =
+                  controller.attendanceIssueForDay(attendance);
               final hasLate = controller.hasLateForDay(attendance);
               final hasRecordConflict = category == 'conflict';
               final statusColor = _statusColor(category);
@@ -238,6 +239,7 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
               final statusLabel = switch (category) {
                 'present' => 'Present',
                 'absent' => 'Absent',
+                'incomplete' => 'Incomplete',
                 'leave' => 'Leave',
                 'holiday' => 'Holiday',
                 'conflict' => 'Conflicting Leave and Holiday records',
@@ -250,7 +252,7 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
                 button: true,
                 label: '${DateFormat('EEE d MMM yyyy').format(date)}, '
                     '$statusLabel${hasLate ? ', Late' : ''}'
-                    '${hasPunchError ? ', Punch Error' : ''}',
+                    '${attendanceIssue == null ? '' : ', $attendanceIssue'}',
                 child: Material(
                   color: AppColors.transparent,
                   child: InkWell(
@@ -294,7 +296,9 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
                           const SizedBox(height: 5),
                           SizedBox(
                             height: 14,
-                            child: hasPunchError || hasLate || hasRecordConflict
+                            child: attendanceIssue != null ||
+                                    hasLate ||
+                                    hasRecordConflict
                                 ? Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
@@ -311,13 +315,13 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
                                           color: AppColors.calendarWarning,
                                         ),
                                       if ((hasLate || hasRecordConflict) &&
-                                          hasPunchError)
+                                          attendanceIssue != null)
                                         const SizedBox(width: 2),
-                                      if (hasPunchError)
-                                        const _CalendarFlag(
-                                          label: 'Punch Error',
+                                      if (attendanceIssue != null)
+                                        _CalendarFlag(
+                                          label: attendanceIssue,
                                           icon: Icons.warning_amber_rounded,
-                                          color: AppColors.calendarWarning,
+                                          color: AppColors.error,
                                         ),
                                     ],
                                   )
@@ -419,7 +423,9 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
     final summaries = <(String, String, Color)>[
       ('present', 'Present Days', AppColors.attendancePresent),
       ('absent', 'Absent Days', AppColors.attendanceAbsent),
+      ('incomplete', 'Incomplete Days', AppColors.attendanceAbsent),
       ('leave', 'Leave Days', AppColors.employeeCalendarLeave),
+      ('insufficient_hours', 'Insufficient Hours', AppColors.error),
       ('late', 'Late Days', AppColors.calendarWarning),
       ('punch_error', 'Punch Errors', AppColors.error),
       ('holiday', 'Holidays', AppColors.employeeCalendarHoliday),
@@ -458,7 +464,7 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
     Color color,
   ) {
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(20),
@@ -654,6 +660,7 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
       case 'late':
         return AppColors.calendarWarning;
       case 'absent':
+      case 'incomplete':
         return AppColors.attendanceAbsent;
       case 'leave':
         return AppColors.employeeCalendarLeave;
