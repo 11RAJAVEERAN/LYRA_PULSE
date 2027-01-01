@@ -18,8 +18,6 @@ from .models import (
     AttendancePunchAudit,
 )
 
-FULL_DAY_CREDIT_SECONDS = 8 * 60 * 60
-
 
 def week_off_pairs(employee_ids, days):
     days = list(days)
@@ -137,6 +135,32 @@ def _label(code):
         "WO": "Week Off",
         "LV": "Leave",
     }.get(code, code)
+
+
+def _full_day_credited_working_seconds(employee, attendance_date):
+    from .calculation_service import calculate_attendance_day
+
+    calculation = calculate_attendance_day(
+        employee,
+        attendance_date,
+        [],
+        branch_id=employee.branch_id,
+    )
+    scheduled_minutes = calculation.scheduled_net_work_minutes
+    if (
+        calculation.shift_id is None
+        or calculation.scheduled_start is None
+        or calculation.scheduled_end is None
+        or scheduled_minutes is None
+        or scheduled_minutes <= 0
+    ):
+        raise ValidationError({
+            "attendance_date": (
+                "A valid working shift must be assigned to this employee "
+                "for the selected date before marking Full Day."
+            )
+        })
+    return scheduled_minutes * 60
 
 
 def _schedule_for_day(employee, attendance_date, assignments=None, revisions=None):
@@ -537,7 +561,10 @@ def apply_attendance_adjustments(actor, changes):
             else AttendanceAdjustment.Code.ABSENT
         )
         credited_working_seconds = (
-            FULL_DAY_CREDIT_SECONDS
+            _full_day_credited_working_seconds(
+                employee_map[item["employee_id"]],
+                item["attendance_date"],
+            )
             if item["code"] == AttendanceAdjustment.Code.FULL_DAY
             else None
         )

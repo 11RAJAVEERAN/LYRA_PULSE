@@ -30,6 +30,41 @@ EXPORT = f"{GRID}export/"
 
 
 class BulkAttendanceAdjustmentApiTests(AdminAttendanceTestCase):
+    def assign_shift(
+        self,
+        employee,
+        *,
+        attendance_date=None,
+        start_time=dt.time(9),
+        end_time=dt.time(17),
+        break_start_time=None,
+        break_end_time=None,
+    ):
+        attendance_date = attendance_date or self.today
+        shift = Shift.objects.create(
+            branch=employee.branch,
+            name=f"{employee.employee_code} test shift",
+        )
+        revision = ShiftScheduleRevision.objects.create(
+            shift=shift,
+            effective_from=attendance_date,
+            created_by=self.superadmin,
+        )
+        ShiftDaySchedule.objects.create(
+            revision=revision,
+            weekday=attendance_date.strftime("%A").upper(),
+            is_working=True,
+            start_time=start_time,
+            end_time=end_time,
+            break_start_time=break_start_time,
+            break_end_time=break_end_time,
+        )
+        return ShiftAssignment.objects.create(
+            employee=employee,
+            shift=shift,
+            effective_from=attendance_date,
+        )
+
     def test_grid_is_scoped_and_maps_existing_attendance(self):
         response = self.get(GRID, self.admin_a, start_date=self.yesterday, end_date=self.today, page=1, page_size=50)
         self.assertEqual(response.status_code, 200, response.content)
@@ -67,6 +102,13 @@ class BulkAttendanceAdjustmentApiTests(AdminAttendanceTestCase):
         self.assertEqual(self.arun_att.check_in_at, before)
 
     def test_full_day_regularization_can_be_removed_without_deleting_punches(self):
+        self.assign_shift(
+            self.arun,
+            start_time=dt.time(9),
+            end_time=dt.time(17),
+            break_start_time=dt.time(12),
+            break_end_time=dt.time(12, 30),
+        )
         check_in = self.arun_att.check_in_at
         attendance_count = Attendance.objects.filter(
             employee=self.arun,
@@ -115,7 +157,7 @@ class BulkAttendanceAdjustmentApiTests(AdminAttendanceTestCase):
             attendance_date=self.today,
         ).count(), attendance_count)
 
-    def test_full_day_adjustment_without_schedule_credits_eight_hours(self):
+    def test_full_day_adjustment_without_valid_shift_is_rejected(self):
         response = self.api(self.admin_all).post(SAVE, {"changes": [
             {
                 "employee_id": self.karthik.pk,
@@ -123,12 +165,38 @@ class BulkAttendanceAdjustmentApiTests(AdminAttendanceTestCase):
                 "code": "FD",
             },
         ]}, format="json")
-        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertIn(
+            "valid working shift",
+            str(response.json()["errors"]),
+        )
+        self.assertFalse(AttendanceAdjustment.objects.filter(
+            employee=self.karthik,
+            attendance_date=self.today,
+        ).exists())
+
+    def test_full_day_credit_uses_effective_shift_duration_in_get_responses(self):
+        self.assign_shift(
+            self.karthik,
+            start_time=dt.time(9, 15),
+            end_time=dt.time(17, 45),
+            break_start_time=dt.time(12, 30),
+            break_end_time=dt.time(13, 15),
+        )
+        expected_seconds = 7 * 60 * 60 + 45 * 60
+        repeated_save = self.api(self.admin_all).post(SAVE, {"changes": [
+            {
+                "employee_id": self.karthik.pk,
+                "attendance_date": self.today.isoformat(),
+                "code": "FD",
+            },
+        ]}, format="json")
+        self.assertEqual(repeated_save.status_code, 200, repeated_save.content)
         adjustment = AttendanceAdjustment.objects.get(
             employee=self.karthik,
             attendance_date=self.today,
         )
-        self.assertEqual(adjustment.credited_working_seconds, 8 * 60 * 60)
+        self.assertEqual(adjustment.credited_working_seconds, expected_seconds)
 
         adjustment.credited_working_seconds = None
         adjustment.save(update_fields=("credited_working_seconds", "updated_at"))
@@ -141,7 +209,7 @@ class BulkAttendanceAdjustmentApiTests(AdminAttendanceTestCase):
         ]}, format="json")
         self.assertEqual(repeated_save.status_code, 200, repeated_save.content)
         adjustment.refresh_from_db()
-        self.assertEqual(adjustment.credited_working_seconds, 8 * 60 * 60)
+        self.assertEqual(adjustment.credited_working_seconds, expected_seconds)
 
         log = self.get(
             "/api/v1/attendance/admin/log/",
@@ -153,9 +221,15 @@ class BulkAttendanceAdjustmentApiTests(AdminAttendanceTestCase):
         )
         self.assertEqual(log.status_code, 200, log.content)
         day = log.json()["data"]["dates"][0]
-        self.assertEqual(day["credited_working_seconds"], 8 * 60 * 60)
+        self.assertEqual(day["credited_working_seconds"], expected_seconds)
         self.assertEqual(day["classification"], "FD")
         self.assertEqual(day["calculation"]["primary_status"], "FD")
+        self.assertEqual(day["calculation"]["scheduled_start"][:16], f"{self.today.isoformat()}T09:15")
+        self.assertEqual(day["calculation"]["scheduled_end"][:16], f"{self.today.isoformat()}T17:45")
+        self.assertEqual(
+            day["calculation"]["scheduled_net_work_minutes"] * 60,
+            expected_seconds,
+        )
         details = self.get(
             f"/api/v1/attendance/admin/{self.karthik.pk}/",
             self.admin_all,
@@ -165,10 +239,18 @@ class BulkAttendanceAdjustmentApiTests(AdminAttendanceTestCase):
         self.assertEqual(details.json()["data"]["status"], "PRESENT")
         self.assertEqual(
             details.json()["data"]["credited_working_seconds"],
-            8 * 60 * 60,
+            expected_seconds,
         )
 
-    def test_full_day_adjustment_with_open_punch_preserves_session_and_credits_eight_hours(self):
+    def test_full_day_adjustment_with_open_punch_uses_shift_credit(self):
+        self.assign_shift(
+            self.divya,
+            start_time=dt.time(9),
+            end_time=dt.time(17),
+            break_start_time=dt.time(12, 30),
+            break_end_time=dt.time(13, 15),
+        )
+        expected_seconds = 7 * 60 * 60 + 15 * 60
         response = self.api(self.admin_all).post(SAVE, {"changes": [
             {
                 "employee_id": self.divya.pk,
@@ -182,7 +264,7 @@ class BulkAttendanceAdjustmentApiTests(AdminAttendanceTestCase):
             employee=self.divya,
             attendance_date=self.today,
         )
-        self.assertEqual(adjustment.credited_working_seconds, 8 * 60 * 60)
+        self.assertEqual(adjustment.credited_working_seconds, expected_seconds)
         self.divya_att.refresh_from_db()
         self.assertIsNone(self.divya_att.check_out_at)
 
@@ -194,7 +276,7 @@ class BulkAttendanceAdjustmentApiTests(AdminAttendanceTestCase):
         self.assertEqual(details.status_code, 200, details.content)
         self.assertEqual(
             details.json()["data"]["credited_working_seconds"],
-            8 * 60 * 60,
+            expected_seconds,
         )
         self.assertIsNone(details.json()["data"]["check_out"])
         log = self.get(
@@ -210,9 +292,9 @@ class BulkAttendanceAdjustmentApiTests(AdminAttendanceTestCase):
         self.assertEqual(day["classification"], "FD")
         self.assertEqual(day["calculation"]["primary_status"], "FD")
         self.assertTrue(day["calculation"]["is_missing_punch"])
-        self.assertEqual(day["credited_working_seconds"], 8 * 60 * 60)
+        self.assertEqual(day["credited_working_seconds"], expected_seconds)
 
-    def test_full_day_adjustment_credit_is_fixed_independent_of_shift_schedule(self):
+    def test_full_day_adjustment_credit_uses_effective_policy_shift_duration(self):
         self.arun_att.check_out_at = timezone.make_aware(
             dt.datetime.combine(self.today, dt.time(10, 12)),
         )
@@ -275,7 +357,7 @@ class BulkAttendanceAdjustmentApiTests(AdminAttendanceTestCase):
             employee=self.arun,
             attendance_date=self.today,
         )
-        self.assertEqual(adjustment.credited_working_seconds, 8 * 60 * 60)
+        self.assertEqual(adjustment.credited_working_seconds, 7 * 60 * 60 + 30 * 60)
 
         log = self.get(
             "/api/v1/attendance/admin/log/",
@@ -288,7 +370,7 @@ class BulkAttendanceAdjustmentApiTests(AdminAttendanceTestCase):
         self.assertEqual(log.status_code, 200, log.content)
         day = log.json()["data"]["dates"][0]
         self.assertEqual(day["working_seconds"], 60 * 60)
-        self.assertEqual(day["credited_working_seconds"], 8 * 60 * 60)
+        self.assertEqual(day["credited_working_seconds"], 7 * 60 * 60 + 30 * 60)
         self.assertEqual(day["classification"], "FD")
 
         details = self.get(
@@ -299,7 +381,7 @@ class BulkAttendanceAdjustmentApiTests(AdminAttendanceTestCase):
         self.assertEqual(details.status_code, 200, details.content)
         self.assertEqual(
             details.json()["data"]["credited_working_seconds"],
-            8 * 60 * 60,
+            7 * 60 * 60 + 30 * 60,
         )
 
     def test_absent_adjustment_overrides_punches_and_delete_restores_present(self):
@@ -339,6 +421,14 @@ class BulkAttendanceAdjustmentApiTests(AdminAttendanceTestCase):
         self.assertFalse(restored.json()["data"]["dates"][0]["adjusted"])
 
     def test_deleting_leave_correction_restores_approved_leave(self):
+        self.assign_shift(
+            self.arun,
+            attendance_date=self.yesterday,
+            start_time=dt.time(9),
+            end_time=dt.time(17),
+            break_start_time=dt.time(12),
+            break_end_time=dt.time(12, 30),
+        )
         leave = LeaveRequest.objects.create(
             employee=self.arun,
             branch=self.branch_a,
@@ -386,6 +476,14 @@ class BulkAttendanceAdjustmentApiTests(AdminAttendanceTestCase):
         self.assertEqual(log.json()["data"]["dates"][0]["classification"], "LV")
 
     def test_removing_full_day_regularization_restores_absence(self):
+        self.assign_shift(
+            self.arun,
+            attendance_date=self.yesterday,
+            start_time=dt.time(9),
+            end_time=dt.time(17),
+            break_start_time=dt.time(12),
+            break_end_time=dt.time(12, 30),
+        )
         self.assertFalse(Attendance.objects.filter(
             employee=self.arun,
             attendance_date=self.yesterday,

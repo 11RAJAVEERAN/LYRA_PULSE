@@ -51,8 +51,14 @@ class EmployeeInsightsController extends GetxController {
             DateTime.now().year, DateTime.now().month, DateTime.now().day));
   }
 
-  bool get isSelectedFullDayRegularized =>
-      isFullDayRegularized(selectedAttendanceDay);
+  bool get isSelectedFullDayRegularized {
+    final detailStatus = selectedDayDetails['status'];
+    if (_asSeconds(selectedDayDetails['credited_working_seconds']) != null &&
+        statusCategory('$detailStatus') == 'present') {
+      return true;
+    }
+    return isFullDayRegularized(selectedAttendanceDay);
+  }
 
   bool get hasSelectedAttendanceAdjustment =>
       selectedAttendanceDay?.raw['adjusted'] == true;
@@ -477,8 +483,8 @@ class EmployeeInsightsController extends GetxController {
         }
         if (selectedFullDayWorkingSeconds == null) {
           attendanceActionError.value =
-              'The attendance GET response did not include the saved Full Day '
-              'credit.';
+              'The attendance GET response did not include the saved '
+              'credited_working_seconds value.';
           return false;
         }
       }
@@ -991,8 +997,6 @@ class EmployeeInsightsController extends GetxController {
     if (error is DioException) {
       final response = error.response?.data;
       if (response is Map) {
-        final message = response['message'] ?? response['detail'];
-        if (message != null && '$message'.trim().isNotEmpty) return '$message';
         final nested = response['data'];
         final errors = response['errors'] ??
             (nested is Map ? nested['errors'] ?? nested : null) ??
@@ -1010,6 +1014,8 @@ class EmployeeInsightsController extends GetxController {
               .toList();
           if (messages.isNotEmpty) return messages.join(' ');
         }
+        final message = response['message'] ?? response['detail'];
+        if (message != null && '$message'.trim().isNotEmpty) return '$message';
       }
       if (error.message?.trim().isNotEmpty == true) return error.message!;
     }

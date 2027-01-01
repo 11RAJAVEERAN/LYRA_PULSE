@@ -103,7 +103,7 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
                 _calendarCard(context, month),
                 if (counts.isNotEmpty) ...[
                   const SizedBox(height: 18),
-                  _summaryCards(counts),
+                  // _summaryCards(counts),
                 ],
                 const SizedBox(height: 28),
                 Padding(
@@ -140,7 +140,7 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
       padding: const EdgeInsets.fromLTRB(12, 16, 12, 18),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(color: AppColors.calendarBorder),
         boxShadow: [
           BoxShadow(
@@ -235,7 +235,6 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
                   selected.year == date.year &&
                   selected.month == date.month &&
                   selected.day == date.day;
-              final hasStatus = category != null;
               final statusLabel = switch (category) {
                 'present' => 'Present',
                 'absent' => 'Absent',
@@ -248,6 +247,15 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
                     : 'No attendance record',
               };
 
+              final hasFlag =
+                  attendanceIssue != null || hasLate || hasRecordConflict;
+              // Bottom strip colour: error > late > HR conflict
+              final flagColor = attendanceIssue != null
+                  ? AppColors.error
+                  : hasLate
+                      ? AppColors.calendarWarning
+                      : AppColors.textSecondary;
+
               return Semantics(
                 button: true,
                 label: '${DateFormat('EEE d MMM yyyy').format(date)}, '
@@ -257,13 +265,14 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
                   color: AppColors.transparent,
                   child: InkWell(
                     onTap: () => controller.openRegularization(date),
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(6),
                     child: Container(
+                      clipBehavior: Clip.antiAlias,
                       decoration: BoxDecoration(
                         color: category == null
                             ? AppColors.surfaceMuted
                             : statusColor.withValues(alpha: .12),
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(6),
                         border: isSelected
                             ? Border.all(
                                 color: AppColors.primaryBlue,
@@ -279,60 +288,62 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
                                   ),
                       ),
                       child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text(
-                            '$day',
-                            style: _inter(
-                              AppTextStyles.label.copyWith(
-                                fontSize: AppTextStyles.size15,
-                                fontWeight: isToday
-                                    ? AppTextStyles.weightExtraBold
-                                    : AppTextStyles.weightSemiBold,
-                                color: category == null ? ink : statusColor,
+                          // Date number
+                          Expanded(
+                            child: Center(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  '$day',
+                                  style: _inter(
+                                    AppTextStyles.label.copyWith(
+                                      fontSize: AppTextStyles.size15,
+                                      fontWeight: isToday
+                                          ? AppTextStyles.weightExtraBold
+                                          : AppTextStyles.weightSemiBold,
+                                      color:
+                                          category == null ? ink : statusColor,
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
                           ),
-                          const SizedBox(height: 5),
-                          SizedBox(
-                            height: 14,
-                            child: attendanceIssue != null ||
-                                    hasLate ||
-                                    hasRecordConflict
-                                ? Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      if (hasRecordConflict)
-                                        const _CalendarFlag(
-                                          label: 'HR conflict',
-                                          icon: Icons.warning_amber_rounded,
-                                          color: AppColors.textSecondary,
-                                        ),
-                                      if (hasLate)
-                                        const _CalendarFlag(
-                                          label: 'Late',
-                                          icon: Icons.watch_later_rounded,
-                                          color: AppColors.calendarWarning,
-                                        ),
-                                      if ((hasLate || hasRecordConflict) &&
-                                          attendanceIssue != null)
-                                        const SizedBox(width: 2),
-                                      if (attendanceIssue != null)
-                                        _CalendarFlag(
-                                          label: attendanceIssue,
-                                          icon: Icons.warning_amber_rounded,
-                                          color: AppColors.error,
-                                        ),
-                                    ],
-                                  )
-                                : hasStatus
-                                    ? _StatusMark(
-                                        category: category,
-                                        color: AppColors.surface,
-                                        size: 14,
-                                      )
-                                    : null,
-                          ),
+                          // Bottom widget with Late / Error symbols
+                          if (hasFlag)
+                            Container(
+                              height: 15,
+                              alignment: Alignment.center,
+                              color: flagColor.withValues(alpha: .22),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (hasRecordConflict)
+                                    const _CalendarFlag(
+                                      label: 'HR conflict',
+                                      icon: Icons.warning_amber_rounded,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  if (hasLate)
+                                    const _CalendarFlag(
+                                      label: 'Late',
+                                      icon: Icons.watch_later_rounded,
+                                      color: AppColors.calendarWarning,
+                                    ),
+                                  if ((hasLate || hasRecordConflict) &&
+                                      attendanceIssue != null)
+                                    const SizedBox(width: 2),
+                                  if (attendanceIssue != null)
+                                    _CalendarFlag(
+                                      label: attendanceIssue,
+                                      icon: Icons.warning_amber_rounded,
+                                      color: AppColors.error,
+                                    ),
+                                ],
+                              ),
+                            ),
                         ],
                       ),
                     ),
@@ -407,7 +418,7 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
                 'Punch Error',
                 _StatusMark(
                   category: 'punch_error',
-                  color: AppColors.calendarWarning,
+                  color: AppColors.error,
                 ),
               ),
             ],
@@ -419,43 +430,43 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
 
   // ───────────────────────── Summary cards ─────────────────────────
 
-  Widget _summaryCards(Map<String, int> counts) {
-    final summaries = <(String, String, Color)>[
-      ('present', 'Present Days', AppColors.attendancePresent),
-      ('absent', 'Absent Days', AppColors.attendanceAbsent),
-      ('incomplete', 'Incomplete Days', AppColors.attendanceAbsent),
-      ('leave', 'Leave Days', AppColors.employeeCalendarLeave),
-      ('insufficient_hours', 'Insufficient Hours', AppColors.error),
-      ('late', 'Late Days', AppColors.calendarWarning),
-      ('punch_error', 'Punch Errors', AppColors.error),
-      ('holiday', 'Holidays', AppColors.employeeCalendarHoliday),
-    ];
-    final available =
-        summaries.where((summary) => counts.containsKey(summary.$1)).toList();
+  // Widget _summaryCards(Map<String, int> counts) {
+  //   final summaries = <(String, String, Color)>[
+  //     ('present', 'Present Days', AppColors.attendancePresent),
+  //     ('absent', 'Absent Days', AppColors.attendanceAbsent),
+  //     ('incomplete', 'Incomplete Days', AppColors.attendanceAbsent),
+  //     ('leave', 'Leave Days', AppColors.employeeCalendarLeave),
+  //     ('insufficient_hours', 'Insufficient Hours', AppColors.error),
+  //     ('late', 'Late Days', AppColors.calendarWarning),
+  //     ('punch_error', 'Punch Errors', AppColors.error),
+  //     ('holiday', 'Holidays', AppColors.employeeCalendarHoliday),
+  //   ];
+  //   final available =
+  //       summaries.where((summary) => counts.containsKey(summary.$1)).toList();
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = (constraints.maxWidth - 12) / 2;
-        return Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: available
-              .map(
-                (summary) => SizedBox(
-                  width: width,
-                  child: _summaryCard(
-                    summary.$1,
-                    summary.$2,
-                    '${counts[summary.$1]}',
-                    summary.$3,
-                  ),
-                ),
-              )
-              .toList(),
-        );
-      },
-    );
-  }
+  //   return LayoutBuilder(
+  //     builder: (context, constraints) {
+  //       final width = (constraints.maxWidth - 12) / 2;
+  //       return Wrap(
+  //         spacing: 12,
+  //         runSpacing: 12,
+  //         children: available
+  //             .map(
+  //               (summary) => SizedBox(
+  //                 width: width,
+  //                 child: _summaryCard(
+  //                   summary.$1,
+  //                   summary.$2,
+  //                   '${counts[summary.$1]}',
+  //                   summary.$3,
+  //                 ),
+  //               ),
+  //             )
+  //             .toList(),
+  //       );
+  //     },
+  //   );
+  // }
 
   Widget _summaryCard(
     String category,
@@ -690,11 +701,11 @@ class _CalendarFlag extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Tooltip(
         message: label,
-        child: Icon(icon, color: color, size: 14),
+        child: Icon(icon, color: color, size: 12),
       );
 }
 
-/// Status logo used in calendar cells, legend and summary cards.
+/// Status logo used in the legend and summary cards.
 class _StatusMark extends StatelessWidget {
   const _StatusMark({
     required this.category,
