@@ -4,6 +4,38 @@ import { X } from 'lucide-react'
 import { SearchInput } from '../../../components/common/SearchInput'
 import { COLUMNS, REQUIRED_COLUMN_IDS, normalizeVisibleIds } from '../employeeColumns'
 
+// Same toggle as the one in the Department page's Actions column.
+const switchSx = (theme) => ({
+  width: 34,
+  height: '1.25rem',
+  p: 0,
+  display: 'flex',
+  '& .MuiSwitch-switchBase': {
+    p: '3px',
+    transitionDuration: '150ms',
+    '&.Mui-checked': {
+      transform: 'translateX(14px)',
+      color: theme.palette.background.paper,
+      '& + .MuiSwitch-track': { backgroundColor: theme.palette.primary.light, opacity: 1, border: 0 },
+    },
+    '&.Mui-disabled': { opacity: 0.55 },
+  },
+  '& .MuiSwitch-thumb': {
+    width: 14,
+    height: 14,
+    boxSizing: 'border-box',
+    backgroundColor: theme.palette.background.paper,
+    boxShadow: theme.shadows[1],
+  },
+  '& .MuiSwitch-track': {
+    borderRadius: 10,
+    backgroundColor: theme.palette.action.disabled,
+    opacity: 1,
+    transition: 'background-color 150ms ease',
+  },
+  '&:hover .MuiSwitch-track': { filter: 'brightness(0.97)' },
+})
+
 const sameSet = (a, b) => a.length === b.length && a.every((id) => b.includes(id))
 
 // Draft state lives here and is discarded when the panel closes; only Save calls onSave.
@@ -38,10 +70,10 @@ function Panel({ visibleIds, defaultIds, onSave, onClose }) {
           return (
             <Box component="li" key={column.id} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: 2.5, minHeight: '2.75rem', borderBottom: '1px solid', borderColor: 'divider', '&:hover': { bgcolor: 'action.hover' } }}>
               <Box sx={{ minWidth: 0 }}>
-                <Typography variant="body2" sx={{ color: locked ? 'text.secondary' : 'text.primary' }}>{column.label}</Typography>
+                <Typography variant="body2" sx={{ fontWeight: 600, lineHeight: 1.35, color: locked ? 'text.secondary' : 'text.primary' }}>{column.label}</Typography>
                 {locked ? <Typography variant="caption" color="text.secondary">Always shown</Typography> : null}
               </Box>
-              <Switch checked={draft.includes(column.id)} disabled={locked} onChange={() => toggle(column.id)} slotProps={{ input: { 'aria-label': `Show ${column.label} column` } }} />
+              <Switch size="small" sx={switchSx} checked={draft.includes(column.id)} disabled={locked} onChange={() => toggle(column.id)} slotProps={{ input: { 'aria-label': `Show ${column.label} column` } }} />
             </Box>
           )
         })}
