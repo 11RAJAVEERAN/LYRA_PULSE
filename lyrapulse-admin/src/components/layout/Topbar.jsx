@@ -19,6 +19,7 @@ import {
 import { Bell, ChevronDown, LogOut, Menu as MenuIcon, Moon, Sun } from 'lucide-react'
 import lyraPulseLogo from '../../assets/lyra-pulse-horizontal.png'
 import { useNavigate } from 'react-router-dom'
+import { ROUTES } from '../../constants/routes'
 import { useThemeMode } from '../../app/providers/ThemeProvider'
 import { useAuth } from '../../features/auth/hooks/useAuth'
 import apiClient, {
@@ -206,17 +207,29 @@ export function Topbar({ onMenu, showMenu = false, collapsed = false, onToggle }
           ) : null}
 
           <Box
+            component="button"
+            type="button"
+            onClick={() => {
+              if (window.location.pathname !== ROUTES.dashboard) navigate(ROUTES.dashboard)
+            }}
+            aria-label="Go to dashboard"
             sx={{
               display: 'flex',
               alignItems: 'center',
               flexShrink: 0,
+              cursor: 'pointer',
+              border: 0,
+              p: 0,
+              bgcolor: 'transparent',
+              borderRadius: 1,
               // The logo artwork has a white background, so in dark mode it sits on a soft light tile.
-              ...(mode === 'dark' ? { bgcolor: 'common.white', borderRadius: 1, px: 1, py: 0.5 } : null),
+              ...(mode === 'dark' ? { bgcolor: 'common.white', px: 1, py: 0.5 } : null),
             }}
           >
             <Box
               component="img"
               src={lyraPulseLogo}
+              draggable={false}
               alt="LYRA PULSE"
               sx={{
                 display: 'block',
