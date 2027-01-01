@@ -468,7 +468,7 @@ class EmployeeInsightsView extends GetView<EmployeeInsightsController> {
   //   );
   // }
 
-  Widget _summaryCard(
+  Widget summaryCard(
     String category,
     String title,
     String value,
