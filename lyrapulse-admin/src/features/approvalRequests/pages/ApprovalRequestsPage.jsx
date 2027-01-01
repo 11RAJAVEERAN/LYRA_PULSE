@@ -148,6 +148,7 @@ export function ApprovalRequestsPage() {
                     minHeight: '2rem', minWidth: 0, px: 1.75, py: 0.5, borderRadius: 1,
                     color: 'text.primary',
                     '&.Mui-selected': { color: 'primary.contrastText', background: theme.palette.lyra.primaryGradient },
+                    '&.Mui-selected:hover': { boxShadow: 'inset 0 0 0 100vmax rgba(0, 0, 0, 0.22)' },
                   })}
                 />
               ))}

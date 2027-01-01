@@ -165,7 +165,7 @@ export function createAppTheme(mode = 'light') {
               background: palette.lyra.primaryGradient,
               boxShadow: palette.lyra.actionShadow,
               fontWeight: typography.button.fontWeight,
-              '&:hover': { background: palette.lyra.primaryGradient, boxShadow: palette.lyra.actionShadow },
+              '&:hover': { background: palette.lyra.primaryGradient, boxShadow: `inset 0 0 0 100vmax rgba(0, 0, 0, 0.22), ${palette.lyra.actionShadow}` },
               '&.Mui-disabled': { color: colors.surface, background: colors.disabled, boxShadow: 'none' },
             },
           },
@@ -313,4 +313,3 @@ export function createAppTheme(mode = 'light') {
 const theme = createAppTheme('light')
 
 export default theme
-  

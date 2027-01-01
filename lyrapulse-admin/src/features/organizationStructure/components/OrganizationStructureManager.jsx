@@ -6,7 +6,6 @@ import {
   TableBody, TableCell, TableContainer, TableHead, TablePagination, TableRow, TextField,
   Typography,
 } from '@mui/material'
-import { alpha } from '@mui/material/styles'
 import { ArrowLeft, Plus } from 'lucide-react'
 
 
@@ -25,23 +24,6 @@ import { DEFAULT_ROWS_PER_PAGE, ROWS_PER_PAGE_OPTIONS, fullName, isFilterActive 
 // Same row and pagination styling as the Employees table.
 const bodyRowSx = { height: '4rem', '& td': { py: 1.25, px: 1.5, fontSize: '0.875rem', verticalAlign: 'middle', whiteSpace: 'nowrap' } }
 const paginationSx = { borderTop: '1px solid', borderColor: 'divider', '& .MuiTablePagination-toolbar': { minHeight: '3.25rem', alignItems: 'center' }, '& .MuiTablePagination-selectLabel, & .MuiTablePagination-displayedRows': { m: 0 } }
-
-// Same model as the Reset button on the Attendance Permission page.
-const addButtonSx = (theme) => ({
-  height: '2rem',
-  px: 1.5,
-  flexShrink: 0,
-  borderRadius: '8px',
-  textTransform: 'none',
-  fontSize: theme.typography.caption.fontSize,
-  fontWeight: 500,
-  '& .MuiButton-startIcon': { mr: 0.75, ml: 0 },
-  color: theme.palette.primary.light,
-  bgcolor: theme.palette.background.paper,
-  borderColor: alpha(theme.palette.primary.light, 0.32),
-  boxShadow: 'none',
-  '&:hover': { borderColor: theme.palette.primary.light, bgcolor: theme.palette.action.selected, boxShadow: 'none' },
-})
 
 // Same model as the toggles on the Attendance Permission page.
 const switchSx = (theme) => ({
@@ -270,7 +252,7 @@ export function OrganizationStructureManager({ page, api }) {
                   label={'Search ' + page.title.toLowerCase()} placeholder={'Search ' + page.title.toLowerCase() + '...'} />
               </Box>
               {canAdd ? (
-                <Button variant="outlined" startIcon={<Plus size={15} aria-hidden="true" />} onClick={openCreate} sx={addButtonSx}
+                <Button variant="contained" startIcon={<Plus size={16} aria-hidden="true" />} onClick={openCreate}
                   disabled={parentQuery.isLoading || !parents.some((parent) => parent.is_active)}>
                   Add {page.singular}
                 </Button>
@@ -443,4 +425,3 @@ export function OrganizationStructureManager({ page, api }) {
     </Box>
   )
 }
-

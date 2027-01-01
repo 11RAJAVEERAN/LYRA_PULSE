@@ -104,14 +104,14 @@ const navButtonSx = (collapsed) => ({
   px: 1.5,
   justifyContent: collapsed ? 'center' : 'flex-start',
   color: 'text.secondary',
-  transition: 'background-color 150ms ease, color 150ms ease',
+  transition: 'background-color 150ms ease, color 150ms ease, box-shadow 150ms ease',
   '& .MuiListItemIcon-root': { color: 'text.secondary', transition: 'color 150ms ease' },
   '& .MuiListItemText-root': { ml: 0.5 },
   '& .MuiListItemText-primary': { fontSize: '0.875rem', fontWeight: 500, lineHeight: 1.4286, letterSpacing: 0 },
   // Selected item: filled with the brand gradient. Hovered item: light highlight.
   '&.active': { ...filledSx, '& .MuiListItemText-primary': { fontWeight: 600 } },
   '&:hover': { bgcolor: 'action.hover', color: 'text.primary', '& .MuiListItemIcon-root': { color: 'text.primary' } },
-  '&.active:hover': filledSx,
+  '&.active:hover': { ...filledSx, boxShadow: 'inset 0 0 0 100vmax rgba(0, 0, 0, 0.22)' },
   '&.active:hover .MuiListItemIcon-root': { color: 'common.white' },
   '&:active:not(.active)': { bgcolor: 'action.selected' },
   '&:focus-visible': { outline: '2px solid', outlineColor: 'info.main', outlineOffset: -2 },
@@ -273,7 +273,7 @@ export function Sidebar({ collapsed, onToggle, onNavigate, belowHeader = false }
                 sx={{
                   ...navButtonSx(visuallyCollapsed),
                   // Parent of the current page: filled with the brand gradient.
-                  ...(childActive ? { ...filledSx, '&:hover': filledSx, '& .MuiListItemText-primary': { fontWeight: 600 } } : null),
+                  ...(childActive ? { ...filledSx, '&:hover': { ...filledSx, boxShadow: 'inset 0 0 0 100vmax rgba(0, 0, 0, 0.22)' }, '& .MuiListItemText-primary': { fontWeight: 600 } } : null),
                 }}
               >
                 <ListItemIcon sx={{ color: 'inherit', minWidth: visuallyCollapsed ? 0 : 36, justifyContent: 'center' }}>

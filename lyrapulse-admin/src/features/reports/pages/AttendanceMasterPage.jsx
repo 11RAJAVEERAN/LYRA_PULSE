@@ -277,8 +277,7 @@ export default function AttendanceMasterPage() {
         }
 
         .am-export-btn:hover {
-          opacity: 0.94;
-          box-shadow: ${palette?.lyra?.actionShadow || "0 4px 10px rgba(37, 99, 235, 0.28)"};
+          box-shadow: inset 0 0 0 100vmax rgba(0, 0, 0, 0.22), ${palette?.lyra?.actionShadow || "0 4px 10px rgba(37, 99, 235, 0.28)"};
         }
 
         .am-export-btn:active {
@@ -430,7 +429,7 @@ export default function AttendanceMasterPage() {
 
         .am-search:hover {
           background: ${palette.lyra.primaryGradient};
-          box-shadow: ${palette.lyra.actionShadow};
+          box-shadow: inset 0 0 0 100vmax rgba(0, 0, 0, 0.22), ${palette.lyra.actionShadow};
         }
 
         .am-button:hover:not(.am-search) {

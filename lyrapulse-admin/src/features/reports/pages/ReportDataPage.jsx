@@ -503,6 +503,7 @@ export default function ReportDataPage({ report, title }) {
         .rd-title { margin:0; color:${colors.primary}; font-size:1.5rem; font-weight:700; line-height:1.25; }
         .rd-actions { display:flex; gap:0.5rem; }
         .rd-export,.rd-search { height:2.5rem; padding:0 0.875rem; display:inline-flex; align-items:center; gap:0.5rem; border:1px solid ${colors.border}; border-radius:8px; background:${palette?.lyra?.primaryGradient || colors.primaryBlue}; color:${colors.surface}; font:inherit; font-weight:600; cursor:pointer; }
+        .rd-export:hover:not(:disabled),.rd-search:hover { box-shadow:inset 0 0 0 100vmax rgba(0, 0, 0, 0.22); }
         .rd-export:disabled { opacity:.55; cursor:default; }
         .rd-card { width:100%; margin-bottom:0.875rem; background:${colors.surface}; border:1px solid ${colors.border}; border-radius:10px; }
         .rd-filters { display:flex; align-items:center; flex-wrap:wrap; gap:0.5625rem; padding:1rem; }
