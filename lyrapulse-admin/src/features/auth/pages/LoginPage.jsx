@@ -52,7 +52,7 @@ const primaryButtonSx = {
 
   '&:hover': {
     background: `linear-gradient(90deg, ${colors.primary}, ${colors.secondary})`,
-    boxShadow: `0 14px 28px ${alpha(colors.primaryBlue, 0.32)}`,
+    boxShadow: `inset 0 0 0 100vmax rgba(0, 0, 0, 0.22), 0 14px 28px ${alpha(colors.primaryBlue, 0.32)}`,
     transform: 'translateY(-1px)',
   },
 
